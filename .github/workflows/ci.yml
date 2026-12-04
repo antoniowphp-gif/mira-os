@@ -386,7 +386,9 @@ jobs:
   ensure-release:
     if: ${{ github.event_name == 'workflow_dispatch' }}
     permissions:
-      contents: read
+      # `write` so the built-in GITHUB_TOKEN can create the tag/release in THIS
+      # repo — the path a fork without configurable secrets depends on.
+      contents: write
     runs-on: ubuntu-latest
     outputs:
       release_ref: ${{ steps.release_meta.outputs.release_ref }}
@@ -445,23 +447,40 @@ jobs:
 
       - name: Ensure release tag is available
         env:
-          GH_TOKEN: ${{ secrets.MIRAOS_RELEASES_REPO_TOKEN }}
+          # Prefer an explicit PAT (needed only when releases live in a DIFFERENT
+          # repo). Publishing to THIS repository works with the built-in token,
+          # so a fork whose owner has no way to add secrets can still release.
+          GH_TOKEN: ${{ secrets.MIRAOS_RELEASES_REPO_TOKEN || secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ steps.release_meta.outputs.release_tag }}
           RELEASE_GH_REPO: ${{ vars.MIRAOS_RELEASES_REPO || github.repository }}
         run: |
           if [ -z "${GH_TOKEN}" ]; then
-            echo "manual release publishing to ${RELEASE_GH_REPO} requires MIRAOS_RELEASES_REPO_TOKEN" >&2
+            echo "no GitHub token available for ${RELEASE_GH_REPO}; add MIRAOS_RELEASES_REPO_TOKEN or grant the workflow contents: write" >&2
             exit 1
           fi
 
+          # A tag that already exists is REUSED when it points at the same commit
+          # (a re-run of the same release), and rejected only when it would
+          # overwrite a different commit. `git ls-remote` alone cannot tell the
+          # two apart.
           if git ls-remote --tags "https://github.com/${RELEASE_GH_REPO}.git" "refs/tags/${RELEASE_TAG}" | grep -q .; then
-            echo "release tag ${RELEASE_TAG} already exists in ${RELEASE_GH_REPO}" >&2
-            exit 1
+            remote_sha="$(git ls-remote "https://github.com/${RELEASE_GH_REPO}.git" "refs/tags/${RELEASE_TAG}^{}" | cut -f1)"
+            if [ -z "${remote_sha}" ]; then
+              remote_sha="$(git ls-remote "https://github.com/${RELEASE_GH_REPO}.git" "refs/tags/${RELEASE_TAG}" | cut -f1)"
+            fi
+            local_sha="$(git rev-parse HEAD)"
+            if [ "${remote_sha}" = "${local_sha}" ]; then
+              echo "reusing existing release tag ${RELEASE_TAG} (same commit)"
+            else
+              echo "release tag ${RELEASE_TAG} already exists in ${RELEASE_GH_REPO} at a different commit" >&2
+              exit 1
+            fi
           fi
 
+          # Reuse an existing release for the same tag: a re-run must be able to
+          # add or replace assets rather than fail on "already exists".
           if gh release view "${RELEASE_TAG}" --repo "${RELEASE_GH_REPO}" >/dev/null 2>&1; then
-            echo "release ${RELEASE_TAG} already exists in ${RELEASE_GH_REPO}" >&2
-            exit 1
+            echo "reusing existing release ${RELEASE_TAG} in ${RELEASE_GH_REPO}"
           fi
 
   release-linux-runtime:
