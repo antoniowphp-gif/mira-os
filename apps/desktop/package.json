@@ -51,6 +51,7 @@
     "dist:mac:dmg:local": "npm run prepare:runtime:local:macos && npm run prepare:packaged-config && npm run build && node scripts/run-electron-builder.mjs --mac dmg zip --arm64 --config.mac.identity=-",
     "dist:win": "npm run prepare:runtime:local:windows && npm run prepare:runtime:archive:windows && npm run prepare:packaged-config && npm run build && node scripts/run-electron-builder.mjs --win nsis --x64",
     "dist:win:local": "npm run prepare:runtime:local:windows && npm run prepare:runtime:archive:windows && npm run prepare:packaged-config && npm run build && node scripts/run-electron-builder.mjs --win nsis --x64",
+    "dist:win:ci": "npm run prepare:runtime:local:windows && npm run prepare:runtime:archive:windows && npm run prepare:packaged-config && npm run build && node scripts/run-electron-builder.mjs --win nsis --x64 --publish never",
     "packaged:run": "node scripts/run-packaged.mjs",
     "packaged:run:local": "cross-env MIRAOS_INTERNAL_DEV=1 MIRAOS_DESKTOP_USER_DATA_DIR=miraos-local-packaged npm run packaged:run",
     "packaged:run:local:verbose": "cross-env MIRAOS_INTERNAL_DEV=1 MIRAOS_VERBOSE_TELEMETRY=1 MIRAOS_DESKTOP_USER_DATA_DIR=miraos-local-packaged npm run packaged:run",
