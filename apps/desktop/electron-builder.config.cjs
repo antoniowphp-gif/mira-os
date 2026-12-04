@@ -325,6 +325,38 @@ module.exports = {
       }
     }
   },
+  // electron-builder's default rebuild walks EVERY native addon it can reach,
+  // including optional ones. That drags in `cpu-features`, a purely optional
+  // ssh2 dependency (required inside a try/catch to tune cipher throughput)
+  // whose published tarball is missing `buildcheck.gypi` — so `gyp` aborts with
+  // "buildcheck.gypi not found" and the whole packaging step dies before the
+  // AppImage is even started. Leaving it unbuilt is correct: ssh2 falls back to
+  // pure JS. Returning false from beforeBuild tells electron-builder the
+  // node_modules are handled outside of it, which is true — scripts/rebuild-native.mjs
+  // rebuilds the exact allowlist below against the Electron ABI.
+  beforeBuild: async () => {
+    const { rebuild } = await import("@electron/rebuild");
+    const packageDirNames = ["better-sqlite3", "node-mac-permissions"];
+    const nativeModules = packageDirNames.filter((name) => {
+      try {
+        require.resolve(`${name}/package.json`, { paths: [__dirname] });
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    if (nativeModules.length === 0) {
+      return false;
+    }
+    await rebuild({
+      buildPath: __dirname,
+      electronVersion: require("electron/package.json").version,
+      arch: process.arch,
+      onlyModules: nativeModules,
+      force: true
+    });
+    return false;
+  },
   beforePack: async () => {
     if (!fs.existsSync(runtimeBundlePath)) {
       throw new Error(
