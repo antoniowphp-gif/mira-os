@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "mimosa-finding-ledger-batch/v1",
+  "batchId": "stop-20261203T225305456Z-28480-ba9515ddca50",
+  "runId": "20261203T225305456Z-28480-ba9515ddca50",
+  "runStatus": "inconclusive",
+  "coverage": {
+    "status": "partial",
+    "reasons": [
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "runtime/deploy/package_linux_runtime.sh",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "runtime/deploy/package_macos_runtime.sh",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "stop_budget_exhausted",
+        "stage": "supply-chain-check",
+        "target": ".",
+        "detail": "focused supply-chain check was not run before the gate budget",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "runtime/deploy/package_linux_runtime.sh",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "runtime/deploy/package_macos_runtime.sh",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "supply-chain-check",
+        "target": ".",
+        "detail": "stop_budget_exhausted: focused supply-chain check was not run before the gate budget",
+        "affectsCompletion": true
+      }
+    ]
+  },
+  "source": {
+    "component": "zcode-hook",
+    "operationId": "Stop"
+  },
+  "revision": "4684714ee133794cdbb86630e42b7d93447fb2e2",
+  "diffHash": "0805b52ba5809e9e65667411085b7b85f7bcdd008ac230be1fa07c09f5030dcc",
+  "rulesVersion": "unavailable",
+  "sessionHash": "f204802124db5e939ec97c801bfd453004748902f13178b19548c07d283cc688",
+  "reportRef": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228-20261203T225305456Z-28480-ba9515ddca50.json",
+  "events": [],
+  "observedFindingIds": [],
+  "verifiedFiles": [],
+  "recordedAt": "2026-12-03T22:53:06.685Z"
+}

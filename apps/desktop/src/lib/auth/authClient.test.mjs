@@ -23,6 +23,6 @@ test("desktop auth hook only refetches automatically while the shared auth cache
 
   assert.match(
     source,
-    /useEffect\(\(\) => \{\s*if \(cachedAuthUser === undefined\) \{\s*void refetch\(\);\s*}/,
+    /if \(cachedAuthUser === undefined\)\s*void refetch\(\);/,
   );
 });

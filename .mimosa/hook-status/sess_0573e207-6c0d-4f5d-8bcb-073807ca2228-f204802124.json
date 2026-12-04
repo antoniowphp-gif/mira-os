@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "mimosa-hook-status/v1",
+  "recordedAt": "2026-12-04T21:21:00.891Z",
+  "sessionId": "sess_0573e207-6c0d-4f5d-8bcb-073807ca2228",
+  "event": "PostToolUse",
+  "toolName": "Edit",
+  "file": ".github/workflows/ci.yml",
+  "outcome": "clear",
+  "coverage": "complete",
+  "findingCount": 0,
+  "durationMs": 19,
+  "hostState": "hook_complete",
+  "reportHint": ".mimosa/reports/"
+}

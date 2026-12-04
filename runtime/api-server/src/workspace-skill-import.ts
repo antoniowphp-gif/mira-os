@@ -1,10 +1,19 @@
+import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 import yaml from "js-yaml";
 import JSZip from "jszip";
-import * as tar from "tar";
+
+import {
+  canonicalGithubSourceId,
+  downloadGithubRepositoryArchive,
+  extractGithubRepositoryArchive,
+  GithubRepositoryImportError,
+  parseGithubRepositoryRef,
+  type GithubRepositoryRef,
+} from "./workspace-github-import.js";
 
 /**
  * Import an open-source skill (a folder containing SKILL.md, optionally with
@@ -13,13 +22,13 @@ import * as tar from "tar";
  * folder-aware sibling of `materializeSkill`, which only lands a single body.
  *
  * Foreign SKILL.md files (Anthropic / Claude Code format) are accepted as-is;
- * `allowed-tools` is mapped to `holaboss_granted_tools` and the frontmatter
+ * `allowed-tools` is mapped to `miraos_granted_tools` and the frontmatter
  * `name` is aligned to the installed skill id. Unknown fields are preserved.
  */
 
-const MAX_TARBALL_BYTES = 25 * 1024 * 1024;
 const MAX_SKILL_BYTES = 8 * 1024 * 1024;
 const MAX_FILES = 300;
+const GITHUB_SOURCE_FILE = ".miraos-source.json";
 // Uploads ride base64-encoded inside the remote-api body, which the runtime caps
 // at 10 MB — 6 MB of file grows to ~8 MB encoded and still fits.
 const MAX_UPLOAD_BYTES = 6 * 1024 * 1024;
@@ -33,12 +42,7 @@ export class SkillImportError extends Error {
   }
 }
 
-export interface GithubSkillRef {
-  owner: string;
-  repo: string;
-  ref: string;
-  subPath: string;
-}
+export type GithubSkillRef = GithubRepositoryRef;
 
 export interface SkillImportFile {
   path: string;
@@ -57,10 +61,15 @@ export interface SkillImportPreview {
   ref: string;
 }
 
+export interface SkillImportCandidatePreview extends SkillImportPreview {
+  skillPath: string;
+}
+
 export interface SkillImportResult {
   id: string;
   name: string;
   description: string;
+  content?: string;
   granted_tools: string[];
   files: SkillImportFile[];
   source_url: string;
@@ -105,42 +114,7 @@ export function slugifySkillId(name: string): string {
  * single URL segment; pass `refOverride` for branches whose name has a slash.
  */
 export function parseGithubSkillRef(rawUrl: string, refOverride?: string): GithubSkillRef {
-  const url = rawUrl.trim();
-  const withoutProto = url.replace(/^https?:\/\/github\.com\//, "");
-  if (withoutProto === url) {
-    throw new SkillImportError(
-      400,
-      "not a github.com URL (expected https://github.com/owner/repo/tree/<ref>/<path>)",
-    );
-  }
-  const parts = withoutProto.replace(/\/+$/, "").split("/");
-  const owner = parts[0];
-  const repo = (parts[1] ?? "").replace(/\.git$/, "");
-  if (!owner || !repo) {
-    throw new SkillImportError(400, "github URL is missing owner/repo");
-  }
-
-  const kind = parts[2];
-  const refInUrl = parts[3];
-  let subPath = parts.slice(4).join("/");
-  if (kind === "blob") {
-    subPath = subPath.replace(/\/?SKILL\.md$/i, "");
-    if (/\.[a-z0-9]+$/i.test(subPath)) {
-      subPath = subPath.replace(/\/[^/]+$/, "");
-    }
-  } else if (kind && kind !== "tree") {
-    throw new SkillImportError(400, `unsupported github URL segment "${kind}" (use /tree/ or /blob/)`);
-  }
-
-  const ref = (refOverride?.trim() || refInUrl || "HEAD").trim();
-  if (!/^[A-Za-z0-9._/-]+$/.test(ref)) {
-    throw new SkillImportError(400, `invalid git ref "${ref}"`);
-  }
-  subPath = subPath.replace(/^\/+|\/+$/g, "");
-  if (subPath.split("/").includes("..")) {
-    throw new SkillImportError(400, "path traversal not allowed in skill path");
-  }
-  return { owner, repo, ref, subPath };
+  return mapGithubImportError(() => parseGithubRepositoryRef(rawUrl, refOverride));
 }
 
 interface MappedSkill {
@@ -183,7 +157,7 @@ function parseSkillMarkdown(raw: string): ParsedSkill {
 /**
  * Normalize a foreign SKILL.md so the runtime loader accepts it: the
  * frontmatter `name` is forced to the installed `id`, and `allowed-tools` is
- * folded into `holaboss_granted_tools`. When nothing needs changing the raw
+ * folded into `miraos_granted_tools`. When nothing needs changing the raw
  * body is kept verbatim to preserve fidelity.
  */
 export function mapSkillFrontmatter(raw: string, id: string): MappedSkill {
@@ -191,7 +165,7 @@ export function mapSkillFrontmatter(raw: string, id: string): MappedSkill {
   if (!description) {
     throw new SkillImportError(422, "SKILL.md frontmatter must include a non-empty 'description'");
   }
-  const grantedTools = toStringArray(frontmatter.holaboss_granted_tools ?? frontmatter["allowed-tools"]);
+  const grantedTools = toStringArray(frontmatter.miraos_granted_tools ?? frontmatter["allowed-tools"]);
 
   const needsRewrite = name !== id || "allowed-tools" in frontmatter;
   if (!needsRewrite) {
@@ -200,8 +174,8 @@ export function mapSkillFrontmatter(raw: string, id: string): MappedSkill {
 
   const next: Record<string, unknown> = { ...frontmatter, name: id };
   if ("allowed-tools" in next) {
-    if (next.holaboss_granted_tools === undefined && grantedTools.length > 0) {
-      next.holaboss_granted_tools = grantedTools;
+    if (next.miraos_granted_tools === undefined && grantedTools.length > 0) {
+      next.miraos_granted_tools = grantedTools;
     }
     delete next["allowed-tools"];
   }
@@ -216,30 +190,36 @@ function bodyPreview(content: string): string {
   return body.replace(/^\r?\n/, "").slice(0, 1500);
 }
 
-async function downloadTarball(ref: GithubSkillRef): Promise<Buffer> {
-  const url = `https://codeload.github.com/${ref.owner}/${ref.repo}/tar.gz/${ref.ref}`;
-  let response: Response;
+function mapGithubImportError<T>(action: () => T): T {
   try {
-    response = await fetch(url, { redirect: "follow" });
+    return action();
   } catch (error) {
-    throw new SkillImportError(502, `failed to reach GitHub: ${error instanceof Error ? error.message : error}`);
+    if (error instanceof GithubRepositoryImportError) {
+      throw new SkillImportError(error.statusCode, error.message);
+    }
+    throw error;
   }
-  if (response.status === 404) {
-    throw new SkillImportError(404, `repo or ref not found: ${ref.owner}/${ref.repo}@${ref.ref}`);
+}
+
+async function mapGithubImportErrorAsync<T>(action: () => Promise<T>): Promise<T> {
+  try {
+    return await action();
+  } catch (error) {
+    if (error instanceof GithubRepositoryImportError) {
+      throw new SkillImportError(error.statusCode, error.message);
+    }
+    throw error;
   }
-  if (!response.ok) {
-    throw new SkillImportError(502, `GitHub returned HTTP ${response.status}`);
-  }
-  const buffer = Buffer.from(await response.arrayBuffer());
-  if (buffer.byteLength > MAX_TARBALL_BYTES) {
-    throw new SkillImportError(400, `tarball too large (${Math.round(buffer.byteLength / 1024 / 1024)} MB)`);
-  }
-  return buffer;
 }
 
 interface ExtractedSkill {
-  tmpRoot: string;
   skillSrc: string;
+  cleanup: () => void;
+}
+
+interface ExtractedGithubSkill extends ExtractedSkill {
+  skillPath: string;
+  repoSkillCount: number;
 }
 
 // Find folders that directly contain a SKILL.md, looking at the repo root's
@@ -266,50 +246,73 @@ function findSkillDirs(repoRoot: string): string[] {
   return found;
 }
 
-async function extractSkillFolder(buffer: Buffer, ref: GithubSkillRef): Promise<ExtractedSkill> {
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "hb-skill-import-"));
-  try {
-    const tarPath = path.join(tmpRoot, "archive.tgz");
-    fs.writeFileSync(tarPath, buffer);
-    const outDir = path.join(tmpRoot, "x");
-    fs.mkdirSync(outDir);
-    await tar.x({ file: tarPath, cwd: outDir });
+function findAllSkillDirs(repoRoot: string): string[] {
+  if (fs.existsSync(path.join(repoRoot, "SKILL.md"))) {
+    return [repoRoot];
+  }
+  return findSkillDirs(repoRoot);
+}
 
-    const roots = fs.readdirSync(outDir, { withFileTypes: true }).filter((entry) => entry.isDirectory());
-    if (roots.length !== 1) {
-      throw new SkillImportError(502, "unexpected tarball layout from GitHub");
+function findSkillDirsForRef(repoRoot: string, contentRoot: string, subPath: string): string[] {
+  if (fs.existsSync(path.join(contentRoot, "SKILL.md"))) {
+    return [contentRoot];
+  }
+  return subPath ? [] : findAllSkillDirs(repoRoot);
+}
+
+function resolveSelectedSkillPath(repoRoot: string, candidates: string[], skillPath?: string): string {
+  if (skillPath === undefined) {
+    if (candidates.length === 1 && candidates[0]) {
+      return candidates[0];
     }
-    const repoRoot = path.join(outDir, roots[0].name);
-    let skillSrc = ref.subPath ? path.resolve(repoRoot, ref.subPath) : repoRoot;
-    if (skillSrc !== repoRoot && !skillSrc.startsWith(`${repoRoot}${path.sep}`)) {
-      throw new SkillImportError(400, "resolved skill path escapes the repository");
+    if (candidates.length > 1) {
+      const rels = candidates.map((candidate) => path.relative(repoRoot, candidate).split(path.sep).join("/")).join(", ");
+      throw new SkillImportError(
+        422,
+        `repo has ${candidates.length} skills (${rels}); point the URL at one skill folder`,
+      );
     }
-    if (!fs.existsSync(path.join(skillSrc, "SKILL.md"))) {
-      // No SKILL.md where the URL pointed. When the URL was a bare repo (no
-      // sub-path), it's often a plugin/collection repo whose skill lives in
-      // `skills/<name>/` — auto-discover a LONE skill so it still installs. If
-      // there are several, we can't guess: tell the user to pick one.
-      if (!ref.subPath) {
-        const candidates = findSkillDirs(repoRoot);
-        const [only] = candidates;
-        if (candidates.length === 1 && only) {
-          skillSrc = only;
-        } else if (candidates.length > 1) {
-          const rels = candidates.map((d) => path.relative(repoRoot, d)).join(", ");
-          throw new SkillImportError(
-            422,
-            `repo has ${candidates.length} skills (${rels}); point the URL at one skill folder`,
-          );
-        }
-      }
-      if (!fs.existsSync(path.join(skillSrc, "SKILL.md"))) {
-        const where = ref.subPath ? `"${ref.subPath}"` : "the repository root";
-        throw new SkillImportError(404, `no SKILL.md found at ${where}; point the URL at the skill folder`);
-      }
+    throw new SkillImportError(404, "no SKILL.md found; point the URL at the skill folder");
+  }
+
+  if (skillPath && !skillPath.split("/").every((part) => part && part !== "." && part !== "..") ||
+    skillPath.startsWith("/") || skillPath.includes("\\")) {
+    throw new SkillImportError(400, "invalid selected skill path");
+  }
+  const resolved = path.resolve(repoRoot, ...skillPath.split("/").filter(Boolean));
+  if (resolved !== repoRoot && !resolved.startsWith(`${repoRoot}${path.sep}`)) {
+    throw new SkillImportError(400, "selected skill path escapes the repository");
+  }
+  const selected = candidates.find((candidate) => candidate === resolved);
+  if (!selected) {
+    throw new SkillImportError(404, `selected skill not found at "${skillPath}"`);
+  }
+  return selected;
+}
+
+async function extractSkillFolder(
+  buffer: Buffer,
+  ref: GithubSkillRef,
+  skillPath?: string,
+): Promise<ExtractedGithubSkill> {
+  const extracted = await mapGithubImportErrorAsync(() => extractGithubRepositoryArchive(buffer, ref));
+  try {
+    const candidates = findSkillDirsForRef(extracted.repoRoot, extracted.contentRoot, ref.subPath);
+    if (candidates.length === 0 && ref.subPath) {
+      throw new SkillImportError(
+        404,
+        `no SKILL.md found at "${ref.subPath}"; point the URL at the skill folder`,
+      );
     }
-    return { tmpRoot, skillSrc };
+    const selected = resolveSelectedSkillPath(extracted.repoRoot, candidates, skillPath);
+    return {
+      skillSrc: selected,
+      skillPath: path.relative(extracted.repoRoot, selected).split(path.sep).join("/"),
+      repoSkillCount: findAllSkillDirs(extracted.repoRoot).length,
+      cleanup: extracted.cleanup,
+    };
   } catch (error) {
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    extracted.cleanup();
     throw error;
   }
 }
@@ -349,32 +352,118 @@ function collectFiles(root: string): SkillImportFile[] {
   return files;
 }
 
-function readSkill(skillSrc: string): { id: string; mapped: MappedSkill; files: SkillImportFile[] } {
+function readSkill(
+  skillSrc: string,
+  idOverride?: string,
+): { id: string; mapped: MappedSkill; files: SkillImportFile[] } {
   const raw = fs.readFileSync(path.join(skillSrc, "SKILL.md"), "utf8");
   const head = parseSkillMarkdown(raw);
-  const id = slugifySkillId(head.name || head.description.slice(0, 40));
+  const id = idOverride ?? slugifySkillId(head.name || head.description.slice(0, 40));
   const mapped = mapSkillFrontmatter(raw, id);
   return { id, mapped, files: collectFiles(skillSrc) };
 }
 
-export async function previewSkillFromGithub(params: { url: string; ref?: string }): Promise<SkillImportPreview> {
-  const ref = parseGithubSkillRef(params.url, params.ref);
-  const buffer = await downloadTarball(ref);
-  const { tmpRoot, skillSrc } = await extractSkillFolder(buffer, ref);
+function readGithubSourceId(skillDir: string): string | null {
+  const sourceFile = path.join(skillDir, GITHUB_SOURCE_FILE);
+  let raw: string;
   try {
-    const { id, mapped, files } = readSkill(skillSrc);
-    return {
-      id,
-      name: mapped.name,
-      description: mapped.description,
-      granted_tools: mapped.grantedTools,
-      files,
-      body_preview: bodyPreview(mapped.content),
-      source_url: params.url.trim(),
-      ref: ref.ref,
-    };
+    const stats = fs.lstatSync(sourceFile);
+    if (!stats.isFile()) {
+      return null;
+    }
+    raw = fs.readFileSync(sourceFile, "utf8");
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "ENOENT"
+    ) {
+      return null;
+    }
+    throw error;
+  }
+  try {
+    const data: unknown = JSON.parse(raw);
+    return isRecord(data) && typeof data.sourceId === "string" ? data.sourceId : null;
+  } catch {
+    return null;
+  }
+}
+
+function findGithubSourceDir(skillsRoot: string, sourceId: string): string | null {
+  for (const entry of fs.readdirSync(skillsRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory()) {
+      continue;
+    }
+    const candidate = path.join(skillsRoot, entry.name);
+    if (readGithubSourceId(candidate) === sourceId) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function disambiguateGithubSkillId(skillsRoot: string, baseId: string, sourceId: string): string {
+  const digest = createHash("sha256").update(sourceId).digest("hex");
+  for (let length = 8; length <= digest.length; length += 4) {
+    const candidateId = `${baseId}-${digest.slice(0, length)}`;
+    const candidateDir = path.join(skillsRoot, candidateId);
+    if (!fs.existsSync(candidateDir) || readGithubSourceId(candidateDir) === sourceId) {
+      return candidateId;
+    }
+  }
+  throw new SkillImportError(409, "could not find a unique skill directory for this GitHub source");
+}
+
+function repoSkillId(repo: string): string {
+  const normalized = slugifySkillId(repo.replace(/^claude-skill-/i, ""));
+  return normalized.endsWith("-skills") ? normalized : `${normalized}-skills`;
+}
+
+export async function previewSkillFromGithub(params: { url: string; ref?: string }): Promise<SkillImportPreview> {
+  const candidates = await previewSkillsFromGithub(params);
+  if (candidates.length !== 1) {
+    const paths = candidates.map((candidate) => candidate.skillPath || "repository root").join(", ");
+    throw new SkillImportError(
+      422,
+      `repo has ${candidates.length} skills (${paths}); point the URL at one skill folder`,
+    );
+  }
+  const { skillPath: _skillPath, ...preview } = candidates[0]!;
+  return preview;
+}
+
+export async function previewSkillsFromGithub(params: {
+  url: string;
+  ref?: string;
+}): Promise<SkillImportCandidatePreview[]> {
+  const ref = parseGithubSkillRef(params.url, params.ref);
+  const buffer = await mapGithubImportErrorAsync(() => downloadGithubRepositoryArchive(ref));
+  const extracted = await mapGithubImportErrorAsync(() => extractGithubRepositoryArchive(buffer, ref));
+  try {
+    const skillDirs = findSkillDirsForRef(extracted.repoRoot, extracted.contentRoot, ref.subPath);
+    if (skillDirs.length === 0) {
+      const where = ref.subPath ? ` at "${ref.subPath}"` : "";
+      throw new SkillImportError(404, `no SKILL.md found${where}; point the URL at the skill folder`);
+    }
+
+    return skillDirs.map((skillSrc) => {
+      const { id, mapped, files } = readSkill(skillSrc);
+      return {
+        skillPath: path.relative(extracted.repoRoot, skillSrc).split(path.sep).join("/"),
+        id,
+        name: mapped.name,
+        description: mapped.description,
+        granted_tools: mapped.grantedTools,
+        files,
+        body_preview: bodyPreview(mapped.content),
+        source_url: params.url.trim(),
+        ref: ref.ref,
+      };
+    });
   } finally {
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    extracted.cleanup();
   }
 }
 
@@ -389,38 +478,116 @@ function installSkillFolder(params: {
   skillSrc: string;
   sourceUrl: string;
   ref: string;
+  includeContent?: boolean;
+  skillId?: string;
+  sourceId?: string;
 }): SkillImportResult {
-  const { id, mapped, files } = readSkill(params.skillSrc);
-  const skillDir = path.resolve(params.workspaceDir, "skills", id);
   const skillsRoot = path.resolve(params.workspaceDir, "skills");
+  fs.mkdirSync(skillsRoot, { recursive: true });
+  let { id } = readSkill(params.skillSrc, params.skillId);
+  let skillDir = path.resolve(skillsRoot, id);
+  let replaced = false;
+
+  if (params.sourceId) {
+    const existing = findGithubSourceDir(skillsRoot, params.sourceId);
+    if (existing) {
+      skillDir = existing;
+      id = path.basename(existing);
+      replaced = true;
+    } else if (fs.existsSync(skillDir)) {
+      id = disambiguateGithubSkillId(skillsRoot, id, params.sourceId);
+      skillDir = path.join(skillsRoot, id);
+    }
+  } else {
+    replaced = fs.existsSync(skillDir);
+  }
+
   if (skillDir !== path.join(skillsRoot, id)) {
     throw new SkillImportError(400, "resolved skill id is not a safe directory name");
   }
-  const replaced = fs.existsSync(skillDir);
-  if (replaced) {
-    fs.rmSync(skillDir, { recursive: true, force: true });
+  const { mapped, files } = readSkill(params.skillSrc, id);
+  if (params.sourceId && files.some((file) => file.path === GITHUB_SOURCE_FILE)) {
+    throw new SkillImportError(400, `${GITHUB_SOURCE_FILE} is reserved for GitHub source ownership`);
   }
 
-  for (const file of files) {
-    const dest = path.resolve(skillDir, file.path);
-    if (dest !== skillDir && !dest.startsWith(`${skillDir}${path.sep}`)) {
-      throw new SkillImportError(400, `path traversal not allowed: ${file.path}`);
+  const stageRoot = fs.mkdtempSync(path.join(params.workspaceDir, ".miraos-skill-stage-"));
+  const stagedSkillDir = path.join(stageRoot, id);
+  const backupDir = path.join(params.workspaceDir, `.miraos-skill-backup-${randomUUID()}`);
+  let movedOldInstall = false;
+  try {
+    fs.mkdirSync(stagedSkillDir, { recursive: true });
+    for (const file of files) {
+      const dest = path.resolve(stagedSkillDir, file.path);
+      if (dest !== stagedSkillDir && !dest.startsWith(`${stagedSkillDir}${path.sep}`)) {
+        throw new SkillImportError(400, `path traversal not allowed: ${file.path}`);
+      }
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      if (file.path === "SKILL.md") {
+        fs.writeFileSync(dest, mapped.content, "utf8");
+      } else {
+        fs.copyFileSync(path.join(params.skillSrc, file.path), dest);
+      }
+      if (file.executable) {
+        fs.chmodSync(dest, fs.statSync(dest).mode | 0o111);
+      }
     }
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    if (file.path === "SKILL.md") {
-      fs.writeFileSync(dest, mapped.content, "utf8");
-    } else {
-      fs.copyFileSync(path.join(params.skillSrc, file.path), dest);
+
+    if (params.sourceId) {
+      fs.writeFileSync(
+        path.join(stagedSkillDir, GITHUB_SOURCE_FILE),
+        JSON.stringify({ sourceId: params.sourceId }, null, 2),
+        "utf8",
+      );
     }
-    if (file.executable) {
-      fs.chmodSync(dest, fs.statSync(dest).mode | 0o111);
+
+    if (fs.existsSync(skillDir)) {
+      fs.renameSync(skillDir, backupDir);
+      movedOldInstall = true;
     }
+    try {
+      fs.renameSync(stagedSkillDir, skillDir);
+    } catch (error) {
+      if (movedOldInstall) {
+        try {
+          fs.renameSync(backupDir, skillDir);
+          movedOldInstall = false;
+        } catch (rollbackError) {
+          throw new AggregateError(
+            [error, rollbackError],
+            "skill installation failed and the previous install could not be restored",
+          );
+        }
+      }
+      throw error;
+    }
+    if (movedOldInstall) {
+      fs.rmSync(backupDir, { recursive: true, force: true });
+      movedOldInstall = false;
+    }
+  } catch (error) {
+    if (movedOldInstall) {
+      try {
+        if (fs.existsSync(skillDir)) {
+          fs.rmSync(skillDir, { recursive: true, force: true });
+        }
+        fs.renameSync(backupDir, skillDir);
+      } catch (rollbackError) {
+        throw new AggregateError(
+          [error, rollbackError],
+          "skill installation failed and the previous install could not be restored",
+        );
+      }
+    }
+    throw error;
+  } finally {
+    fs.rmSync(stageRoot, { recursive: true, force: true });
   }
 
   return {
     id,
     name: mapped.name,
     description: mapped.description,
+    ...(params.includeContent ? { content: mapped.content } : {}),
     granted_tools: mapped.grantedTools,
     files,
     source_url: params.sourceUrl,
@@ -445,13 +612,14 @@ async function unpackUploadedSkill(
   data: Buffer,
 ): Promise<ExtractedSkill> {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "hb-skill-upload-"));
+  const cleanup = (): void => fs.rmSync(tmpRoot, { recursive: true, force: true });
   try {
     const skillSrc = path.join(tmpRoot, "skill");
     fs.mkdirSync(skillSrc);
 
     if (UPLOAD_MARKDOWN_EXTENSIONS.test(fileName)) {
       fs.writeFileSync(path.join(skillSrc, "SKILL.md"), data);
-      return { tmpRoot, skillSrc };
+      return { skillSrc, cleanup };
     }
     if (!UPLOAD_ARCHIVE_EXTENSIONS.test(fileName)) {
       throw new SkillImportError(400, "upload a .md, .zip or .skill file");
@@ -499,7 +667,7 @@ async function unpackUploadedSkill(
     }
 
     if (fs.existsSync(path.join(skillSrc, "SKILL.md"))) {
-      return { tmpRoot, skillSrc };
+      return { skillSrc, cleanup };
     }
     const roots = fs
       .readdirSync(skillSrc, { withFileTypes: true })
@@ -507,7 +675,7 @@ async function unpackUploadedSkill(
     if (roots.length === 1) {
       const nested = path.join(skillSrc, roots[0].name);
       if (fs.existsSync(path.join(nested, "SKILL.md"))) {
-        return { tmpRoot, skillSrc: nested };
+        return { skillSrc: nested, cleanup };
       }
     }
     throw new SkillImportError(
@@ -515,7 +683,7 @@ async function unpackUploadedSkill(
       "no SKILL.md found — the archive needs one at its root or in a single top-level folder",
     );
   } catch (error) {
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    cleanup();
     throw error;
   }
 }
@@ -532,7 +700,7 @@ export async function importSkillFromUpload(params: {
       `upload too large (>${Math.round(MAX_UPLOAD_BYTES / 1024 / 1024)} MB)`,
     );
   }
-  const { tmpRoot, skillSrc } = await unpackUploadedSkill(params.fileName, params.data);
+  const { skillSrc, cleanup } = await unpackUploadedSkill(params.fileName, params.data);
   try {
     return installSkillFolder({
       workspaceDir: params.workspaceDir,
@@ -541,7 +709,7 @@ export async function importSkillFromUpload(params: {
       ref: "upload",
     });
   } finally {
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    cleanup();
   }
 }
 
@@ -549,18 +717,32 @@ export async function importSkillFromGithub(params: {
   workspaceDir: string;
   url: string;
   ref?: string;
+  skillPath?: string;
+  includeContent?: boolean;
 }): Promise<SkillImportResult> {
   const ref = parseGithubSkillRef(params.url, params.ref);
-  const buffer = await downloadTarball(ref);
-  const { tmpRoot, skillSrc } = await extractSkillFolder(buffer, ref);
+  const buffer = await mapGithubImportErrorAsync(() => downloadGithubRepositoryArchive(ref));
+  const { skillSrc, skillPath, repoSkillCount, cleanup } = await extractSkillFolder(
+    buffer,
+    ref,
+    params.skillPath,
+  );
   try {
+    const raw = fs.readFileSync(path.join(skillSrc, "SKILL.md"), "utf8");
+    const skillName = parseSkillMarkdown(raw).name || path.basename(skillSrc);
+    const skillId =
+      repoSkillCount === 1 ? repoSkillId(ref.repo) : slugifySkillId(skillName);
+    const sourceId = mapGithubImportError(() => canonicalGithubSourceId(ref, skillPath));
     return installSkillFolder({
       workspaceDir: params.workspaceDir,
       skillSrc,
       sourceUrl: params.url.trim(),
       ref: ref.ref,
+      includeContent: params.includeContent,
+      skillId,
+      sourceId,
     });
   } finally {
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    cleanup();
   }
 }

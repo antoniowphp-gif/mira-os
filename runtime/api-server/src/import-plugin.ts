@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import type { RuntimeStateStore } from "@holaboss/runtime-state-store";
+import type { RuntimeStateStore } from "@miraos/runtime-state-store";
 
 import {
   type CapabilityInstallResult,
@@ -9,6 +9,11 @@ import {
   installCapability,
   loadCapabilityCatalog,
 } from "./workspace-capabilities.js";
+import {
+  downloadGithubRepositoryArchive,
+  extractGithubRepositoryArchive,
+  parseGithubRepositoryRef,
+} from "./workspace-github-import.js";
 
 function slugify(value: string): string {
   return (
@@ -18,6 +23,13 @@ function slugify(value: string): string {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "") || "imported-capability"
   );
+}
+
+export function pluginIconFromManifest(
+  manifest: Record<string, unknown>,
+): string | undefined {
+  const icon = typeof manifest.icon === "string" ? manifest.icon.trim() : "";
+  return /^ph:[a-z0-9-]+$/i.test(icon) ? icon : undefined;
 }
 
 /**
@@ -30,9 +42,44 @@ export async function importPluginAsCapability(params: {
   store: RuntimeStateStore;
   workspaceId: string;
   workspaceDir: string;
+  pluginPath?: string;
+  pluginUrl?: string;
+  ref?: string;
+}): Promise<CapabilityInstallResult> {
+  if (Boolean(params.pluginPath?.trim()) === Boolean(params.pluginUrl?.trim())) {
+    throw new Error("provide exactly one of pluginPath or pluginUrl");
+  }
+  if (params.pluginPath?.trim()) {
+    return await installPluginDirectory({
+      ...params,
+      pluginPath: params.pluginPath.trim(),
+    });
+  }
+
+  const pluginUrl = params.pluginUrl?.trim();
+  if (!pluginUrl) {
+    throw new Error("provide exactly one of pluginPath or pluginUrl");
+  }
+  const githubRef = parseGithubRepositoryRef(pluginUrl, params.ref);
+  const archive = await downloadGithubRepositoryArchive(githubRef);
+  const extracted = await extractGithubRepositoryArchive(archive, githubRef);
+  try {
+    return await installPluginDirectory({
+      ...params,
+      pluginPath: extracted.contentRoot,
+    });
+  } finally {
+    extracted.cleanup();
+  }
+}
+
+async function installPluginDirectory(params: {
+  store: RuntimeStateStore;
+  workspaceId: string;
+  workspaceDir: string;
   pluginPath: string;
 }): Promise<CapabilityInstallResult> {
-  const pluginPath = path.resolve(params.pluginPath.trim());
+  const pluginPath = path.resolve(params.pluginPath);
   if (!fs.existsSync(pluginPath)) {
     throw new Error(`plugin path not found: ${pluginPath}`);
   }
@@ -60,6 +107,7 @@ export async function importPluginAsCapability(params: {
     throw new Error("plugin.json declares no name");
   }
   const description = typeof manifest.description === "string" ? manifest.description.trim() : "";
+  const icon = pluginIconFromManifest(manifest);
 
   const skills: CapabilitySkillRef[] = [];
   const skillsDir = path.join(pluginPath, "skills");
@@ -94,6 +142,7 @@ export async function importPluginAsCapability(params: {
       id,
       name,
       description: description || name,
+      icon,
       skills,
       integrations: [],
       sourceDir: pluginPath,

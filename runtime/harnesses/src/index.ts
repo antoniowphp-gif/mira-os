@@ -1,6 +1,4 @@
 export { piHarnessDefinition } from "./pi.js";
-export { claudeCodeHarnessDefinition } from "./claude-code.js";
-export { codexHarnessDefinition } from "./codex.js";
 export * from "./cli-harness-definition.js";
 export * from "./harness-mcp.js";
 export * from "./browser-capability-tools.js";
@@ -25,13 +23,12 @@ export * from "./workspace-boundary.js";
 export * from "./workspace-skills.js";
 
 import { piHarnessDefinition } from "./pi.js";
-import { claudeCodeHarnessDefinition } from "./claude-code.js";
-import { codexHarnessDefinition } from "./codex.js";
 
 export const DEFAULT_HARNESS_ID = "pi";
 
-export const HARNESS_DEFINITIONS = [
-  piHarnessDefinition,
-  claudeCodeHarnessDefinition,
-  codexHarnessDefinition,
-] as const;
+/**
+ * The only harness this fork ships. Claude Code and Codex definitions still
+ * exist in this package for their model catalogs, but they are deliberately
+ * unregistered: an external CLI subscription is not part of the MiraOS product.
+ */
+export const HARNESS_DEFINITIONS = [piHarnessDefinition] as const;

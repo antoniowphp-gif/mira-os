@@ -1,7 +1,7 @@
 import { atom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 import type { ExplorerAttachmentDragPayload } from "@/lib/attachmentDrag";
-import type { ApiKeyInstall } from "@/lib/holaAppMarketplace";
+import type { ApiKeyInstall } from "@/lib/miraAppMarketplace";
 import type { ChatMessage } from "@/components/panes/ChatPane/types";
 import { overlayOpenCountAtom } from "../overlay-presence";
 import type { InternalTab } from "./internalTabs";
@@ -11,11 +11,11 @@ import type { InternalTab } from "./internalTabs";
  * The app-open collapse is kept out of here so it can't outlive the app that
  * caused it — see `sidebarCollapsedAtom`. */
 const sidebarCollapsedPreferenceAtom = atomWithStorage(
-  "holaboss-new-shell-sidebar-collapsed-v1",
+  "miraos-new-shell-sidebar-collapsed-v1",
   false,
 );
 
-/** Transient, in-memory collapse forced while a HolaApp surface is open. `null`
+/** Transient, in-memory collapse forced while a MiraApp surface is open. `null`
  * means "follow the user's preference". Never persisted, so quitting with an app
  * open leaves nothing behind on relaunch. */
 const sidebarCollapseOverrideAtom = atom<boolean | null>(null);
@@ -37,18 +37,18 @@ export const sidebarCollapsedAtom = atom(
 );
 
 /** Which context the sidebar shows: `local` = the personal workspace (Home,
- * Marketplace, Projects, HolaApps, sessions…); `employee` = the AI-employee surface
+ * Marketplace, Projects, MiraApps, sessions…); `employee` = the AI-employee surface
  * (its Home + the employee roster + threads). Persists across launches; `getOnInit`
  * reads the stored choice on first render so the shell mounts in the right mode. */
 export type SidebarMode = "local" | "employee";
 export const sidebarModeAtom = atomWithStorage<SidebarMode>(
-  "holaboss-sidebar-mode-v1",
+  "miraos-sidebar-mode-v1",
   "local",
   undefined,
   { getOnInit: true },
 );
 
-/** Transiently collapse the sidebar because a HolaApp surface just opened. Not
+/** Transiently collapse the sidebar because a MiraApp surface just opened. Not
  * persisted and cleared by any explicit user toggle, so it never survives a
  * quit-while-app-open into the next launch. */
 export const collapseSidebarForAppSurfaceAtom = atom(null, (_get, set) => {
@@ -84,7 +84,7 @@ export const centerFullscreenAtom = atom(false);
  */
 export const contextCardCollapsedBySessionAtom = atomWithStorage<
   Record<string, boolean>
->("holaboss.chat.contextCardCollapsedBySession", {});
+>("miraos.chat.contextCardCollapsedBySession", {});
 
 /**
  * Sidebar width when expanded. Resizable via the right-edge drag handle.
@@ -95,7 +95,7 @@ export const SIDEBAR_MIN_WIDTH = 220;
 export const SIDEBAR_MAX_WIDTH = 480;
 export const SIDEBAR_DEFAULT_WIDTH = 260;
 export const sidebarWidthAtom = atomWithStorage<number>(
-  "holaboss-new-shell-sidebar-width-v1",
+  "miraos-new-shell-sidebar-width-v1",
   SIDEBAR_DEFAULT_WIDTH,
 );
 
@@ -105,7 +105,7 @@ export const sidebarWidthAtom = atomWithStorage<number>(
  */
 export type SidebarSection = "home" | "issues" | "inbox";
 export const sidebarSectionAtom = atomWithStorage<SidebarSection>(
-  "holaboss-new-shell-sidebar-section-v1",
+  "miraos-new-shell-sidebar-section-v1",
   "home",
 );
 
@@ -133,13 +133,13 @@ export const shortcutsHelpOpenAtom = atom(false);
 
 /** Is the Apps expandable group in the sidebar expanded? Persists. */
 export const appsExpandedAtom = atomWithStorage(
-  "holaboss-new-shell-apps-expanded-v1",
+  "miraos-new-shell-apps-expanded-v1",
   true,
 );
 
 /** Is the Output section (formerly Library/Artifacts) expanded? Persists. */
 export const outputExpandedAtom = atomWithStorage(
-  "holaboss-new-shell-output-expanded-v1",
+  "miraos-new-shell-output-expanded-v1",
   true,
 );
 
@@ -156,7 +156,7 @@ export const outputExpandedAtom = atomWithStorage(
 // with the atom defaults, lock the seed ref to the current workspace,
 // and never reconcile against the real persisted preferences.
 export const focusModeAtom = atomWithStorage(
-  "holaboss-new-shell-focus-mode-v1",
+  "miraos-new-shell-focus-mode-v1",
   false,
   undefined,
   { getOnInit: true },
@@ -178,9 +178,9 @@ export type WorkspaceMainViewMode = "workspace" | "chat";
 // Exported so AppShell's migration code can read the legacy key
 // directly from localStorage without instantiating its atom.
 export const DEFAULT_MAIN_VIEW_MODE_STORAGE_KEY =
-  "holaboss.default-main-view-mode-v1";
+  "miraos.default-main-view-mode-v1";
 export const LEGACY_WORKSPACE_MAIN_VIEW_MODE_MAP_STORAGE_KEY =
-  "holaboss-new-shell-workspace-main-view-v1";
+  "miraos-new-shell-workspace-main-view-v1";
 
 /**
  * The user's single preference for which view a workspace opens to.
@@ -222,13 +222,13 @@ export const CHAT_PANEL_MIN_WIDTH = 420;
 export const CHAT_PANEL_MAX_WIDTH = 720;
 export const CHAT_PANEL_DEFAULT_WIDTH = 480;
 export const chatPanelWidthAtom = atomWithStorage<number>(
-  "holaboss-new-shell-chat-panel-width-v1",
+  "miraos-new-shell-chat-panel-width-v1",
   CHAT_PANEL_DEFAULT_WIDTH,
 );
 
 /** Is the right-hand chat panel hidden in split mode? Persists. */
 export const chatPanelHiddenAtom = atomWithStorage(
-  "holaboss-new-shell-chat-panel-hidden-v1",
+  "miraos-new-shell-chat-panel-hidden-v1",
   false,
 );
 
@@ -251,7 +251,7 @@ export const chatPanelViewAtom = atom<ChatPanelView>("chat");
  * survives restarts (outputs created while away still read as new).
  */
 export const lastSeenOutputsCountAtom = atomWithStorage<Record<string, number>>(
-  "holaboss.chat.lastSeenOutputsCount",
+  "miraos.chat.lastSeenOutputsCount",
   {},
 );
 
@@ -282,22 +282,21 @@ export type WorkspaceOverlay =
   | "profiles"
   | "apps"
   | "members"
-  // HolaEmployee is a first-class surface (like Home), NOT a HolaApp opened in the
+  // HolaEmployee is a first-class surface (like Home), NOT a MiraApp opened in the
   // center with app chrome — so it rides the workspace-overlay track, rendered as
   // a chromeless full-width web surface with the sidebar as its exit.
   | "holaemployee"
-  | "rewards"
   | "holahub"
-  // Full-page WYSIWYG "Share to HolaHub" composer — pick turns/outputs, toggle the
+  // Full-page WYSIWYG "Share to MiraHub" composer — pick turns/outputs, toggle the
   // model annotation, write a caption, then hand off to the hub to publish. The
   // conversation to share rides in `shareSessionPayloadAtom`.
   | "holahub-share";
-// The app opens to Home (the HolaHub surface) — it's the first-class landing.
-// This only decides the initial screen: it's cleared the moment the user starts
-// a chat/session, so nobody's trapped.
-export const workspaceOverlayAtom = atom<WorkspaceOverlay | null>("holahub");
+// The app opens to a clean conversation surface, NOT a hosted feed. The fork
+// has no cloud, and the MiraHub host (hub.miraos.ai) does not resolve — landing
+// there meant the first thing a user saw was a connection error.
+export const workspaceOverlayAtom = atom<WorkspaceOverlay | null>(null);
 
-/** The conversation staged for the full-page "Share to HolaHub" composer. Set by
+/** The conversation staged for the full-page "Share to MiraHub" composer. Set by
  *  `useOpenSharePreview` right before flipping the overlay to "holahub-share". */
 export interface ShareSessionPayload {
   messages: ChatMessage[];
@@ -329,7 +328,7 @@ export interface ChatModelRequest {
 }
 export const chatModelRequestAtom = atom<ChatModelRequest | null>(null);
 
-/** How the "Share to HolaHub" composer opens: the whole conversation (a
+/** How the "Share to MiraHub" composer opens: the whole conversation (a
  *  transcript "session" post) or just the produced artifacts (a media "post"). */
 export type ShareMode = "conversation" | "outputs";
 
@@ -337,7 +336,7 @@ export type ShareMode = "conversation" | "outputs";
  *  before it stages the payload. SharePreviewPane seeds its initial tab from it. */
 export const shareInitialModeAtom = atom<ShareMode>("conversation");
 
-/** The active chat's "Share to HolaHub" action, published by ChatPane when the
+/** The active chat's "Share to MiraHub" action, published by ChatPane when the
  *  session has messages (else null). The shell's chat toolbar reads it so the
  *  Share control sits with the other header actions on the right — a dropdown
  *  that opens the composer straight into the chosen mode. `hasOutputs` gates the
@@ -348,12 +347,12 @@ export const chatShareActionAtom = atom<{
 } | null>(null);
 
 // The Customize tabs (Apps first, then the agent-building blocks). Kept here so
-// entry points outside CustomizePane — e.g. the sidebar HolaApps section — can
+// entry points outside CustomizePane — e.g. the sidebar MiraApps section — can
 // land the overlay on a specific tab.
 export type CustomizeTab = "apps" | "capabilities" | "skills" | "mcps";
 export const customizeTabAtom = atom<CustomizeTab>("apps");
 
-// When set, the Discover (holahub) overlay opens navigated to this path (e.g.
+// When set, the MiraHub overlay opens navigated to this path (e.g.
 // `/threads/<postId>` to jump straight to a post an agent just published)
 // instead of its home feed. Cleared on a plain Discover open from the sidebar.
 export const holahubPendingPathAtom = atom<string | null>(null);
@@ -368,7 +367,7 @@ export const holahubPendingPathAtom = atom<string | null>(null);
 export type CloudSection = "home" | "catalog" | "members";
 export const cloudSectionAtom = atom<CloudSection>("home");
 
-/** A pending "install this catalog item" intent from a hosted page (HolaHub's
+/** A pending "install this catalog item" intent from a hosted page (MiraHub's
  * install op → HOST_INSTALL_EVENT). CustomizePane consumes it: opens the item's
  * tab + focuses its native install detail, then clears this. */
 export type PendingHubInstall = {
@@ -377,17 +376,17 @@ export type PendingHubInstall = {
 };
 export const pendingHubInstallAtom = atom<PendingHubInstall | null>(null);
 
-/** A pending HolaApp install intent from a hosted page (HolaHub), for the flavors
+/** A pending MiraApp install intent from a hosted page (MiraHub), for the flavors
  * the HeadlessInstaller can't complete headlessly (connection-tier / hosted-MCP
- * that need credentials up front). The HolaApp store (HolaAppMarketplacePane)
+ * that need credentials up front). The MiraApp store (MiraAppMarketplacePane)
  * consumes it: opens that app's own install gate, then clears this. Holds the
  * holaAppId. */
 export const pendingHubAppInstallAtom = atom<string | null>(null);
 
-/** A HolaApp whose detail page the store should open on arrival. Set by
- * `useHostOpenApp` when HolaHub asks to open a connection-tier app — it has no
+/** A MiraApp whose detail page the store should open on arrival. Set by
+ * `useHostOpenApp` when MiraHub asks to open a connection-tier app — it has no
  * surface, so "Manage" lands on its ConnectionAppDetail (connected accounts,
- * add/refresh/disconnect). Consumed and cleared by HolaAppMarketplacePane. */
+ * add/refresh/disconnect). Consumed and cleared by MiraAppMarketplacePane. */
 export const pendingHubAppDetailAtom = atom<string | null>(null);
 
 
@@ -398,7 +397,7 @@ export const pendingHubAppDetailAtom = atom<string | null>(null);
  */
 export const chatReturnTargetAtom = atom<WorkspaceOverlay | null>(null);
 
-/** A web HolaApp open as its own dedicated center-column pane (NOT a tab).
+/** A web MiraApp open as its own dedicated center-column pane (NOT a tab).
  * Takes the middle column while the chat panel stays beside it (so Discuss
  * lands in context). Cleared by its close button or by opening a browser
  * tab / file in the center. */
@@ -435,7 +434,7 @@ export const activeWebAppSurfaceAtom = atom<ActiveWebAppSurface | null>(null);
  * again). Because both "surface open" and "connected" are durable, the gate
  * survives navigation and restarts without any per-session bookkeeping. */
 export const apiKeyConnectedAppsAtom = atomWithStorage<Record<string, boolean>>(
-  "holaboss-apikey-connected-apps-v1",
+  "miraos-apikey-connected-apps-v1",
   {},
 );
 
@@ -446,7 +445,7 @@ export const apiKeyConnectedAppsAtom = atomWithStorage<Record<string, boolean>>(
  * creating a session.
  */
 export const selectedWorkspaceIdAtom = atomWithStorage<string>(
-  "holaboss-selected-workspace-v1",
+  "miraos-selected-workspace-v1",
   "",
 );
 
@@ -455,7 +454,7 @@ export const selectedWorkspaceIdAtom = atomWithStorage<string>(
  *  all read/write it through selectedSessionIdAtom, so they never diverge. */
 export const selectedSessionByWorkspaceAtom = atomWithStorage<
   Record<string, string>
->("holaboss-selected-session-by-workspace-v1", {});
+>("miraos-selected-session-by-workspace-v1", {});
 
 /** The selected session for the CURRENT workspace. Writing it updates the
  *  per-workspace map, so switching workspace restores that workspace's own
@@ -546,7 +545,7 @@ export const activeInternalTabIdAtom = atom(
  * session. Persisted so the dot survives reloads.
  */
 export const sessionLastViewedAtAtom = atomWithStorage<Record<string, string>>(
-  "holaboss-session-last-viewed-v1",
+  "miraos-session-last-viewed-v1",
   {},
 );
 
@@ -556,7 +555,7 @@ export const sessionLastViewedAtAtom = atomWithStorage<Record<string, string>>(
  * collapsedFavoriteGroupsAtom for the Pinned section.
  */
 export const collapsedSessionGroupsAtom = atomWithStorage<string[]>(
-  "holaboss-session-groups-collapsed-v1",
+  "miraos-session-groups-collapsed-v1",
   [],
 );
 
@@ -639,15 +638,33 @@ export interface ChatSessionOpenRequest {
    *  (e.g. schedule edit) seeds the composer and must keep its content. */
   clearComposer?: boolean;
 }
+
+/**
+ * Monotonic key for a new chat-session open request.
+ *
+ * Must NOT be a bare `Date.now()`: ChatPane remembers consumed keys, so two
+ * requests created in the same millisecond produced the SAME key — the second
+ * one was treated as already consumed and the click did nothing. That is
+ * exactly what made switching between conversations feel broken (highlighting a
+ * row in the sidebar, especially during a run, sometimes just didn't switch).
+ */
+let lastSessionOpenRequestKey = 0;
+export function nextSessionOpenRequestKey(): number {
+  const now = Date.now();
+  lastSessionOpenRequestKey =
+    now > lastSessionOpenRequestKey ? now : lastSessionOpenRequestKey + 1;
+  return lastSessionOpenRequestKey;
+}
+
 export const chatSessionOpenRequestAtom = atom<ChatSessionOpenRequest | null>(
   null,
 );
 
-/** The chat session that was active before a HolaApp surface took over the
+/** The chat session that was active before a MiraApp surface took over the
  *  middle column. Opening an app swaps the chat to its own fresh draft, so
  *  closing the app restores this session — returning to the "latest session
  *  page" instead of the app's now-orphaned draft. */
-export const preHolaAppSessionIdAtom = atom<string | null>(null);
+export const preMiraAppSessionIdAtom = atom<string | null>(null);
 
 
 /**
@@ -663,7 +680,7 @@ export const browserViewSuspendedAtom = atom(
     get(settingsOpenAtom) ||
     get(shortcutsHelpOpenAtom) ||
     // An internal tab (e.g. a PDF preview) renders in the center/chat column and
-    // must not be painted over by that column's native web-HolaApp BrowserView.
+    // must not be painted over by that column's native web-MiraApp BrowserView.
     // But it is NOT rendered while a full-area workspace overlay (Discover/
     // HolaEmployee/…) is open — those live in a different render branch — so it
     // must not suspend the OVERLAY's own web surface, or opening a preview then

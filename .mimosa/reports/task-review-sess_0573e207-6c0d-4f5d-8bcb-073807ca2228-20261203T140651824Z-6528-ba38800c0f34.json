@@ -1,0 +1,403 @@
+{
+  "schema_version": "mimosa-task-review/v2",
+  "run_id": "20261203T140651824Z-6528-ba38800c0f34",
+  "run_status": "inconclusive",
+  "errors": [
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/layout/shell/Sidebar.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/App.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/layout/shell/AppShell.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/panes/ChatPane/AssistantTurn/Outputs.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/panes/ChatPane/index.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/settings/LocalProviderSettingsPanel.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/electron/main.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/lib/analytics/umami.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    }
+  ],
+  "coverage": {
+    "schema_version": "mimosa-hook-coverage/v1",
+    "status": "partial",
+    "scope": "hook_observed_diff",
+    "baseline": {
+      "complete": true,
+      "captured_files": 1435,
+      "candidate_limit": 5000,
+      "truncated": false,
+      "enumeration_error_count": 0,
+      "snapshot_error_count": 0,
+      "compensated_target_count": 10
+    },
+    "change_tracking": {
+      "touched_observed": 10,
+      "touched_retained": 10,
+      "truncated": false,
+      "bash_mutation": true,
+      "bash_discovered": 10,
+      "bash_discovery_limit": 80,
+      "bash_discovery_truncated": false
+    },
+    "candidates": {
+      "eligible_files": 10,
+      "selected_files": 10,
+      "limit": 20,
+      "truncated": false
+    },
+    "scanning": {
+      "required_files": 8,
+      "scanned_files": 0,
+      "skipped_files": 0,
+      "failed_files": 8,
+      "project_checks_required": 0,
+      "project_checks_completed": 0
+    },
+    "notification": {
+      "eligible_findings": 0,
+      "detailed_findings": 0,
+      "detail_limit": 3,
+      "truncated": false
+    },
+    "reason_counts": {
+      "scanner_failed": 8,
+      "project_check_failed": 8
+    },
+    "reasons": [
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/Sidebar.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/App.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/AppShell.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/panes/ChatPane/AssistantTurn/Outputs.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/panes/ChatPane/index.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/settings/LocalProviderSettingsPanel.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/main.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/lib/analytics/umami.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/Sidebar.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/App.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/AppShell.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/panes/ChatPane/AssistantTurn/Outputs.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/panes/ChatPane/index.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/settings/LocalProviderSettingsPanel.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/main.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/lib/analytics/umami.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      }
+    ],
+    "reasons_truncated": false
+  },
+  "generated_at": "2026-12-03T14:06:51.824Z",
+  "session_id": "sess_0573e207-6c0d-4f5d-8bcb-073807ca2228",
+  "target": ".",
+  "revision": "4684714ee133794cdbb86630e42b7d93447fb2e2",
+  "rules_version": "unavailable",
+  "diff_hash": "ef9ca11240728393c45cc4e816804c3235e7a56f318432a5f78139e36c4a92dd",
+  "diff": {
+    "algorithm": "sha256",
+    "changed_file_count": 8,
+    "changed_files": [
+      {
+        "file": "apps/desktop/electron/main.ts",
+        "ranges": [
+          {
+            "start": 9547,
+            "end": 9560
+          },
+          {
+            "start": 9573,
+            "end": 9580
+          }
+        ],
+        "before_hash": "d6121c2244733778dd6dd36b8d7b7fce9bbd349924dc9e973b9ba4f48c56d6da",
+        "after_hash": "142d33c059463317982217ca5ed870268666d1deec193b11b7a8c0983fbffccb"
+      },
+      {
+        "file": "apps/desktop/src/App.tsx",
+        "ranges": [
+          {
+            "start": 9,
+            "end": 106
+          }
+        ],
+        "before_hash": "c557bc85df8a4c94a2e4da2a7bb497d13688dba1bffb3e8a8d638cf061ea70c9",
+        "after_hash": "f53125fccc41e91f58bdfd112684c6b42eda6656ccc76c13f113e319b8b4acca"
+      },
+      {
+        "file": "apps/desktop/src/components/layout/shell/AppShell.tsx",
+        "ranges": [
+          {
+            "start": 30,
+            "end": 648
+          }
+        ],
+        "before_hash": "67525883ab46ee643fe33ca2895be3a30df49d4509e9f11a0afc7a6d627d21c2",
+        "after_hash": "56a9af92baef8c5306e2924d9550b2a5d63a4224beb158f3e615eb54c5c45f65"
+      },
+      {
+        "file": "apps/desktop/src/components/layout/shell/Sidebar.tsx",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 595
+          }
+        ],
+        "before_hash": "d1a255f1db42aaa829c73c68d78739c62f321830cef3319530619a4bdbdc2ce9",
+        "after_hash": "107179af0cecde2a40fe8769f6f994237dbab9df7b899e40013c2ca7487d6526"
+      },
+      {
+        "file": "apps/desktop/src/components/panes/ChatPane/AssistantTurn/Outputs.tsx",
+        "ranges": [
+          {
+            "start": 287,
+            "end": 300
+          }
+        ],
+        "before_hash": "b2f1d80f9af68dac20c0f5426bcde6e0c5faada52cfe3e9c8b9c296450eb94aa",
+        "after_hash": "9fb4c1ab6eb492c87e2714593b8f925c3174ea02453b1f81bc1fe9220f80af3b"
+      },
+      {
+        "file": "apps/desktop/src/components/panes/ChatPane/index.tsx",
+        "ranges": [
+          {
+            "start": 1793,
+            "end": 1795
+          },
+          {
+            "start": 1797,
+            "end": 1797
+          }
+        ],
+        "before_hash": "7bc68cbf07dc2f09e7efee3b81d36a0b49c817ce90033e8a6080a5474cf9197b",
+        "after_hash": "a0a06bdc95f5acca0637ddf9de0ae9f4e4c7997b5075b10238f60369803a808b"
+      },
+      {
+        "file": "apps/desktop/src/components/settings/LocalProviderSettingsPanel.tsx",
+        "ranges": [
+          {
+            "start": 21,
+            "end": 28
+          },
+          {
+            "start": 33,
+            "end": 33
+          },
+          {
+            "start": 35,
+            "end": 35
+          },
+          {
+            "start": 155,
+            "end": 155
+          },
+          {
+            "start": 158,
+            "end": 158
+          },
+          {
+            "start": 162,
+            "end": 162
+          },
+          {
+            "start": 190,
+            "end": 190
+          },
+          {
+            "start": 193,
+            "end": 199
+          },
+          {
+            "start": 202,
+            "end": 202
+          }
+        ],
+        "before_hash": "554518dbd368967a43f30b00e542fa8a53bfaa24b4fe8d77729ad2d829e1ba55",
+        "after_hash": "c99f403ebb49de3772990bb2cce856bd0ea49a2900df911e18f93492fed084f8"
+      },
+      {
+        "file": "apps/desktop/src/lib/analytics/umami.ts",
+        "ranges": [
+          {
+            "start": 10,
+            "end": 19
+          },
+          {
+            "start": 73,
+            "end": 75
+          }
+        ],
+        "before_hash": "b9a8465aaeb0ee9ef6bad395a363b7734792bcfa1ee73431c0c271f536853893",
+        "after_hash": "cdf704615384bf272ac8b882fbf44155541682f133081f46b304cd0abb98c32c"
+      }
+    ]
+  },
+  "timing": {
+    "started_at": "2026-12-03T14:06:45.868Z",
+    "completed_at": "2026-12-03T14:06:51.824Z",
+    "duration_ms": 5956,
+    "measurement": "hook_wall_clock"
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "model_calls": 0,
+    "measurement": "known-zero"
+  },
+  "telemetry": {
+    "schemaVersion": "mimosa-gate-telemetry/v1",
+    "profile": "gate",
+    "operation": "Stop",
+    "outcome": "partial/INCONCLUSIVE",
+    "latencyMs": 5956,
+    "peakMemoryBytes": 114323456,
+    "memoryMeasurement": "max-observed-process-rss",
+    "scannedFiles": 0,
+    "cache": {
+      "hits": 0,
+      "misses": 0,
+      "measurement": "not-applicable"
+    },
+    "denyCount": 0,
+    "tokens": {
+      "input": 0,
+      "output": 0,
+      "total": 0,
+      "modelCalls": 0,
+      "measurement": "known-zero"
+    }
+  },
+  "finding_count": 0,
+  "rewake_finding_count": 0,
+  "evidence_boundary": {
+    "scan": "candidate",
+    "static_fix_verification": "observed_static_only",
+    "runtime_verification": "not_performed"
+  },
+  "finding_events": [],
+  "findings": [],
+  "artifacts": {
+    "immutable_report": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228-20261203T140651824Z-6528-ba38800c0f34.json",
+    "latest_report": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228.json",
+    "history_summary": ".mimosa/history/run-20261203T140651824Z-6528-ba38800c0f34.json"
+  }
+}

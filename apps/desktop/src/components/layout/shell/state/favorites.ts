@@ -93,7 +93,7 @@ export function favoriteKey(
 }
 
 export const favoritesAtom = atomWithStorage<FavoriteItem[]>(
-  "holaboss-shell-favorites-v1",
+  "miraos-shell-favorites-v1",
   [],
 );
 

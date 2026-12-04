@@ -4,7 +4,7 @@ import { catalogMetadataForProviderModel } from "../../../shared/model-catalog";
  * Model options for an automation, scoped to its selected agent (harness).
  *
  * Each harness reports `supported_models`: EMPTY means it uses the runtime
- * model catalogue (pi/Hola), so the automation offers the same models as the
+ * model catalogue (pi/Mira), so the automation offers the same models as the
  * chat composer; NON-EMPTY means the harness ships its OWN namespace
  * (claude-code, codex) and only those models are valid. So changing the agent
  * changes which models are selectable — mirroring the composer
@@ -116,7 +116,7 @@ export function automationThinkingChoiceForModel(params: {
     };
   }
   const fallback = catalogMetadataForProviderModel(
-    "holaboss_model_proxy",
+    "miraos_model_proxy",
     token,
   );
   if (fallback) {

@@ -43,12 +43,12 @@ export function ConversationTurns<Message extends ChatMessage>({
    *  persistent face. */
   workspaceId,
   /** Brands the assistant avatar by the session's harness (Claude/Codex
-   *  show their own mark; pi keeps the Hola monogram). */
+   *  show their own mark; pi keeps the Mira monogram). */
   harnessId = null,
   /** When set (a HolaEmployee chat), render this identity avatar instead of the
    *  harness/workspace-seeded one. */
   assistantAvatar = null,
-  /** True for the preset "Hola" employee — render the canonical Hola mascot for
+  /** True for the preset "Mira" employee — render the canonical Mira mascot for
    *  every assistant turn instead of the color+emoji identity avatar. */
   assistantAvatarPreset = false,
   onPreviewAttachment,
@@ -293,7 +293,10 @@ export function ConversationTurns<Message extends ChatMessage>({
           onToggleTraceStep={onToggleTraceStep}
           onLinkClick={onLinkClick}
           onLocalLinkClick={onLocalLinkClick}
-          showAvatar={liveIsFirstInAssistantGroup}
+          // No avatar on the live turn: its header slot is the ACTIVE status
+          // ("Working"), and an identity icon there reads as part of the status
+          // and then disappears when the turn settles — a jump with no meaning.
+          showAvatar={false}
           workspaceId={workspaceId ?? null}
           harnessId={harnessId}
           assistantAvatar={assistantAvatar}

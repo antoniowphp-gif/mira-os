@@ -24,6 +24,7 @@ import {
   type ShareSessionPayload,
 } from "@/components/layout/shell/state/ui";
 import { useOpenSharePreview } from "@/components/layout/shell/useOpenSharePreview";
+import { HUB_FEATURES_ENABLED } from "@/lib/hubFeatures";
 import { cn } from "@/lib/utils";
 import { useAtomValue, useSetAtom } from "jotai";
 import { type CSSProperties, useCallback, useEffect, useRef } from "react";
@@ -41,7 +42,7 @@ interface ChatHeaderProps {
   subtitle?: string;
   /**
    * Harness driving the session — brands the leading avatar (Claude/Codex
-   * show their own mark; pi keeps the Hola monogram).
+   * show their own mark; pi keeps the Mira monogram).
    */
   harnessId?: string | null;
   /**
@@ -92,7 +93,7 @@ export function ChatHeader({
   );
 }
 
-/** Publishes the active chat's "share to HolaHub" action to the shell, so the
+/** Publishes the active chat's "share to MiraHub" action to the shell, so the
  *  Share control can live in the right-side toolbar instead of the identity
  *  block. Renders nothing. `buildPayload` may be recreated each render (kept in a
  *  ref); the published action stays stable and is only (un)set as `enabled` /
@@ -125,14 +126,16 @@ export function ChatSharePublisher({
 const SHARE_BTN =
   "flex h-7 items-center gap-1.5 rounded-lg px-2 text-muted-foreground transition-colors hover:bg-fg-6 hover:text-foreground";
 
-/** Share to HolaHub — a labeled action grouped with the other header controls on
+/** Share to MiraHub — a labeled action grouped with the other header controls on
  *  the right. Reads the action ChatPane publishes to `chatShareActionAtom`. When
  *  the conversation produced shareable outputs it's a dropdown ("Share
  *  conversation" / "Share outputs"); otherwise a plain button that shares the
  *  conversation. Renders nothing when there's nothing to share. */
 function ShareSessionButton() {
   const action = useAtomValue(chatShareActionAtom);
-  if (!action) return null;
+  // Publishing targets MiraHub, which this fork does not have. Offering the
+  // button would send the user to a surface that cannot load.
+  if (!action || !HUB_FEATURES_ENABLED) return null;
   if (!action.hasOutputs) {
     return (
       <Tooltip>
@@ -140,7 +143,7 @@ function ShareSessionButton() {
           render={
             <button
               type="button"
-              aria-label="Share conversation to HolaHub"
+              aria-label="Share conversation to MiraHub"
               onClick={() => action.open("conversation")}
               className={SHARE_BTN}
             />
@@ -149,13 +152,13 @@ function ShareSessionButton() {
           <Upload className="size-4" strokeWidth={1.75} />
           <span className="text-xs font-medium">Share</span>
         </TooltipTrigger>
-        <TooltipContent>Share conversation to HolaHub</TooltipContent>
+        <TooltipContent>Share conversation to MiraHub</TooltipContent>
       </Tooltip>
     );
   }
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger aria-label="Share to HolaHub" className={SHARE_BTN}>
+      <DropdownMenuTrigger aria-label="Share to MiraHub" className={SHARE_BTN}>
         <Upload className="size-4" strokeWidth={1.75} />
         <span className="text-xs font-medium">Share</span>
       </DropdownMenuTrigger>

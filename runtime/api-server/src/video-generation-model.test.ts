@@ -12,14 +12,14 @@ import {
 const tempDirs: string[] = [];
 const ORIGINAL_ENV = {
   HB_SANDBOX_ROOT: process.env.HB_SANDBOX_ROOT,
-  HOLABOSS_RUNTIME_CONFIG_PATH: process.env.HOLABOSS_RUNTIME_CONFIG_PATH,
+  MIRAOS_RUNTIME_CONFIG_PATH: process.env.MIRAOS_RUNTIME_CONFIG_PATH,
 };
 
 afterEach(() => {
   for (const dir of tempDirs.splice(0)) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
-  for (const key of ["HB_SANDBOX_ROOT", "HOLABOSS_RUNTIME_CONFIG_PATH"] as const) {
+  for (const key of ["HB_SANDBOX_ROOT", "MIRAOS_RUNTIME_CONFIG_PATH"] as const) {
     if (ORIGINAL_ENV[key] === undefined) {
       delete process.env[key];
     } else {
@@ -39,15 +39,15 @@ function writeRuntimeConfig(root: string, document: Record<string, unknown>): vo
   fs.mkdirSync(path.dirname(configPath), { recursive: true });
   fs.writeFileSync(configPath, `${JSON.stringify(document, null, 2)}\n`, "utf8");
   process.env.HB_SANDBOX_ROOT = root;
-  process.env.HOLABOSS_RUNTIME_CONFIG_PATH = configPath;
+  process.env.MIRAOS_RUNTIME_CONFIG_PATH = configPath;
 }
 
 test("seedance-2.0 is the default proxy video model", () => {
   assert.equal(
-    defaultVideoGenerationModelForProvider("holaboss_model_proxy"),
+    defaultVideoGenerationModelForProvider("miraos_model_proxy"),
     "bytedance/seedance-2.0",
   );
-  assert.equal(defaultVideoGenerationModelForProvider("holaboss"), "bytedance/seedance-2.0");
+  assert.equal(defaultVideoGenerationModelForProvider("miraos"), "bytedance/seedance-2.0");
   // Unknown / unsupported providers have no default.
   assert.equal(defaultVideoGenerationModelForProvider("anthropic"), null);
 });
@@ -56,12 +56,12 @@ test("configured runtime.video_generation resolves the proxy model", () => {
   const root = makeTempDir("hb-video-model-configured-");
   writeRuntimeConfig(root, {
     runtime: {
-      video_generation: { provider: "holaboss_model_proxy", model: "alibaba/happyhorse-1.1" },
+      video_generation: { provider: "miraos_model_proxy", model: "alibaba/happyhorse-1.1" },
     },
-    providers: { holaboss_model_proxy: { base_url: "https://proxy.example/v1" } },
+    providers: { miraos_model_proxy: { base_url: "https://proxy.example/v1" } },
   });
   const selection = resolveVideoGenerationModelSelection({});
-  assert.equal(selection.providerId, "holaboss_model_proxy");
+  assert.equal(selection.providerId, "miraos_model_proxy");
   assert.equal(selection.modelId, "alibaba/happyhorse-1.1");
   assert.equal(selection.source, "configured");
 });
@@ -69,8 +69,8 @@ test("configured runtime.video_generation resolves the proxy model", () => {
 test("configured provider without a model falls back to the proxy default", () => {
   const root = makeTempDir("hb-video-model-default-");
   writeRuntimeConfig(root, {
-    runtime: { video_generation: { provider: "holaboss_model_proxy" } },
-    providers: { holaboss_model_proxy: { base_url: "https://proxy.example/v1" } },
+    runtime: { video_generation: { provider: "miraos_model_proxy" } },
+    providers: { miraos_model_proxy: { base_url: "https://proxy.example/v1" } },
   });
   const selection = resolveVideoGenerationModelSelection({});
   assert.equal(selection.modelId, "bytedance/seedance-2.0");

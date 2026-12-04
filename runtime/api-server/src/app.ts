@@ -38,7 +38,7 @@ import {
   utcNowIso,
   type WorkspaceProjectRecord,
   type WorkspaceRecord
-} from "@holaboss/runtime-state-store";
+} from "@miraos/runtime-state-store";
 import { recordDurableMemoryFromInput } from "./turn-memory-writeback.js";
 import {
   mountRemoteApi,
@@ -54,8 +54,8 @@ import {
   type WorkspaceCapability as RemoteWorkspaceCapability,
   type RemoteApiLogger,
   type RemoteApiContext,
-} from "@holaboss/remote-api/server";
-import { mountRemoteApiMcp } from "@holaboss/remote-api/mcp";
+} from "@miraos/remote-api/server";
+import { mountRemoteApiMcp } from "@miraos/remote-api/mcp";
 import { mountRuntimeToolsMcp } from "./runtime-tools-mcp.js";
 import { resolveProductRuntimeConfig } from "./runtime-config.js";
 
@@ -88,7 +88,7 @@ import {
   validateSlackTokens,
   validateTelegramToken,
   validateWecomCredentials,
-} from "@holaboss/runtime-channel-gateway";
+} from "@miraos/runtime-channel-gateway";
 import { createChannelRuntimePort } from "./channels/runtime-port.js";
 import {
   createDingtalkConnection,
@@ -110,6 +110,7 @@ import { createStoreChannelConfigClient } from "./channels/store-config-client.j
 import {
   type QueueWorkerLike,
   RuntimeQueueWorker,
+  persistPausedQueuedInput,
   runtimeQueueWorkerClaimedBy,
 } from "./queue-worker.js";
 import {
@@ -243,7 +244,13 @@ import {
 import { loadCapabilityCatalog, installCapability, uninstallCapability, setCapabilityEnabled } from "./workspace-capabilities.js";
 import { clearMcpOAuthToken } from "../../harnesses/src/index.js";
 import { materializeSkill } from "./workspace-skills-catalog.js";
-import { importSkillFromGithub, importSkillFromUpload, previewSkillFromGithub, SkillImportError } from "./workspace-skill-import.js";
+import {
+  importSkillFromGithub,
+  importSkillFromUpload,
+  previewSkillFromGithub,
+  previewSkillsFromGithub,
+  SkillImportError,
+} from "./workspace-skill-import.js";
 import { importPluginAsCapability } from "./import-plugin.js";
 import {
   NativeRunnerExecutor,
@@ -303,13 +310,23 @@ export interface BuildRuntimeApiServerOptions {
   enableDbMaintenance?: boolean;
 }
 
+type QueueWorkerMode = "embedded" | "external";
+
+function resolveQueueWorkerMode(value = process.env.MIRAOS_QUEUE_WORKER_MODE): QueueWorkerMode {
+  return value?.trim().toLowerCase() === "external" ? "external" : "embedded";
+}
+
 function resolveQueueWorker(
   options: BuildRuntimeApiServerOptions,
   app: FastifyInstance,
   store: RuntimeStateStore,
   memoryService: MemoryServiceLike,
-  durableMemoryWorker: DurableMemoryWorkerLike | null
+  durableMemoryWorker: DurableMemoryWorkerLike | null,
+  mode: QueueWorkerMode
 ): QueueWorkerLike | null {
+  if (mode === "external") {
+    return null;
+  }
   if (options.queueWorker !== undefined) {
     return options.queueWorker;
   }
@@ -445,13 +462,13 @@ function optionalString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-// When the runtime is bound to a specific user via HOLABOSS_USER_ID
+// When the runtime is bound to a specific user via MIRAOS_USER_ID
 // (managed/sandbox mode), reject mismatching owner_user_id values from
 // request bodies so a caller can't write integrations under another user's
 // identity. In OSS local mode (env unset) accept whatever the caller
 // provides for backwards compatibility with single-user installs.
 function resolveOwnerUserId(provided: unknown): { ok: true; userId: string } | { ok: false; error: string } {
-  const expected = (process.env.HOLABOSS_USER_ID ?? "").trim() || null;
+  const expected = (process.env.MIRAOS_USER_ID ?? "").trim() || null;
   const trimmed = typeof provided === "string" ? provided.trim() : "";
   if (expected) {
     if (!trimmed || trimmed === "local") {
@@ -629,7 +646,7 @@ function capabilityWorkspaceId(params: {
   body?: Record<string, unknown> | null;
 }): string {
   return (
-    headerString(params.headers, "x-holaboss-workspace-id") ||
+    headerString(params.headers, "x-miraos-workspace-id") ||
     optionalString(params.query?.workspace_id) ||
     optionalString(params.body?.workspace_id) ||
     ""
@@ -654,7 +671,7 @@ function optionalCapabilityActorId(params: {
   body?: Record<string, unknown> | null;
 }): string | undefined {
   return (
-    headerString(params.headers, "x-holaboss-actor") ||
+    headerString(params.headers, "x-miraos-actor") ||
     optionalString(params.query?.actor) ||
     optionalString(params.body?.actor) ||
     undefined
@@ -685,7 +702,7 @@ function capabilitySessionId(params: {
   body?: Record<string, unknown> | null;
 }): string {
   return (
-    headerString(params.headers, "x-holaboss-session-id") ||
+    headerString(params.headers, "x-miraos-session-id") ||
     optionalString(params.query?.session_id) ||
     optionalString(params.body?.session_id) ||
     ""
@@ -698,7 +715,7 @@ function capabilityBrowserSpace(params: {
   body?: Record<string, unknown> | null;
 }): "agent" | null {
   const value =
-    headerString(params.headers, "x-holaboss-browser-space") ||
+    headerString(params.headers, "x-miraos-browser-space") ||
     optionalString(params.query?.browser_space) ||
     optionalString(params.body?.browser_space) ||
     "";
@@ -711,7 +728,7 @@ function capabilityBrowserProfileId(params: {
   body?: Record<string, unknown> | null;
 }): string {
   return (
-    headerString(params.headers, "x-holaboss-browser-profile-id") ||
+    headerString(params.headers, "x-miraos-browser-profile-id") ||
     optionalString(params.query?.browser_profile_id) ||
     optionalString(params.body?.browser_profile_id) ||
     ""
@@ -724,7 +741,7 @@ function capabilitySelectedModel(params: {
   body?: Record<string, unknown> | null;
 }): string {
   return (
-    headerString(params.headers, "x-holaboss-selected-model") ||
+    headerString(params.headers, "x-miraos-selected-model") ||
     optionalString(params.query?.selected_model) ||
     optionalString(params.body?.selected_model) ||
     ""
@@ -737,7 +754,7 @@ function capabilityInputId(params: {
   body?: Record<string, unknown> | null;
 }): string {
   return (
-    headerString(params.headers, "x-holaboss-input-id") ||
+    headerString(params.headers, "x-miraos-input-id") ||
     optionalString(params.query?.input_id) ||
     optionalString(params.body?.input_id) ||
     ""
@@ -1299,7 +1316,41 @@ function agentSessionPayload(
     | "getLatestInputForSession"
     | "getCronjob"
   > | null,
+  /**
+   * `summary` skips the per-session lookups that make LISTING slow.
+   *
+   * Each derived field costs a query: `getSubagentRunByChildSession`,
+   * `getCronjob` and `getLatestInputForSession` (itself `limit: 50`). The
+   * sidebar list returns up to 500 sessions and polls every 5s, so the full
+   * payload meant ~1500 queries per poll — the "takes forever to load the
+   * conversations" report. The sidebar renders none of those derived fields, so
+   * it asks for the summary and pays only the single list query.
+   *
+   * A single-session read (open, create, update) keeps the full payload.
+   */
+  detail: "full" | "summary" = "full",
 ): Record<string, unknown> {
+  if (detail === "summary") {
+    return {
+      workspace_id: record.workspaceId,
+      session_id: record.sessionId,
+      kind: record.kind,
+      title: record.title,
+      parent_session_id: record.parentSessionId,
+      created_by: record.createdBy,
+      source_type: null,
+      cronjob_id: null,
+      proposal_id: null,
+      project_id: record.projectId,
+      harness_id: record.harnessId,
+      selected_model: null,
+      owning_app_id: record.owningAppId,
+      created_at: record.createdAt,
+      updated_at: record.updatedAt,
+      archived_at: record.archivedAt,
+      active_user_question: parseStoredUserQuestion(record.activeUserQuestion),
+    };
+  }
   const linkedSubagentRun = runtimeStore?.getSubagentRunByChildSession({
     workspaceId: record.workspaceId,
     childSessionId: record.sessionId,
@@ -2198,7 +2249,7 @@ function reconcileFileBackedOutputs(
 }
 
 function isPreservedWorkspaceEntryForReplaceExisting(entryName: string): boolean {
-  return entryName === ".holaboss" || entryName === "workspace.json";
+  return entryName === ".miraos" || entryName === "workspace.json";
 }
 
 function workspaceReplaceExistingWouldDeleteEntries(workspaceDir: string): boolean {
@@ -2380,13 +2431,13 @@ export function isAllowedArchivePath(p: string): boolean {
   const abs = path.resolve(p);
   const candidates: string[] = [];
   candidates.push(path.resolve(os.tmpdir()));
-  const envOverride = process.env.HOLABOSS_APP_ARCHIVE_DIR;
+  const envOverride = process.env.MIRAOS_APP_ARCHIVE_DIR;
   if (envOverride && envOverride.trim().length > 0) {
     candidates.push(path.resolve(envOverride.trim()));
   }
   const home = process.env.HOME || process.env.USERPROFILE;
   if (home && home.trim().length > 0) {
-    candidates.push(path.resolve(home.trim(), ".holaboss", "downloads"));
+    candidates.push(path.resolve(home.trim(), ".miraos", "downloads"));
   }
   for (const root of candidates) {
     if (abs === root || abs.startsWith(root + path.sep)) {
@@ -2409,7 +2460,7 @@ export function isAllowedArchiveUrl(url: string): boolean {
   }
 
   const defaultPrefixes: string[] = [];
-  const envOverride = process.env.HOLABOSS_APP_ARCHIVE_URL_ALLOWLIST;
+  const envOverride = process.env.MIRAOS_APP_ARCHIVE_URL_ALLOWLIST;
   const extraPrefixes = envOverride
     ? envOverride.split(",").map((p) => p.trim()).filter((p) => p.length > 0)
     : [];
@@ -2443,7 +2494,7 @@ export function isAllowedArchiveUrl(url: string): boolean {
 }
 
 async function downloadArchiveToTemp(url: string, appId: string): Promise<string> {
-  const dir = path.join(os.tmpdir(), "holaboss-app-archives");
+  const dir = path.join(os.tmpdir(), "miraos-app-archives");
   fs.mkdirSync(dir, { recursive: true });
   const filePath = path.join(dir, `${appId}-${Date.now()}.tar.gz`);
 
@@ -2644,9 +2695,9 @@ async function runAppSetup(params: {
   };
 }): Promise<void> {
   const appDir = path.join(params.workspaceDir, "apps", params.appId);
-  // Per-app log dir: <appDir>/.holaboss/logs. Survives across runtime
+  // Per-app log dir: <appDir>/.miraos/logs. Survives across runtime
   // restarts; timestamped + "latest" mirror for easy tail by UI/CLI.
-  const logDir = path.join(appDir, ".holaboss", "logs");
+  const logDir = path.join(appDir, ".miraos", "logs");
   const runTimestamp = new Date().toISOString().replace(/[:.]/g, "-");
   const logPath = path.join(logDir, `setup-${runTimestamp}.log`);
   const latestLogPath = path.join(logDir, "setup.latest.log");
@@ -3045,7 +3096,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
   app.addHook("onRequest", async (request) => {
     const canonicalWorkspaceId = resolveCanonicalWorkspaceId(store, warnAmbiguousWorkspaces);
     if (canonicalWorkspaceId) {
-      request.headers["x-holaboss-workspace-id"] = canonicalWorkspaceId;
+      request.headers["x-miraos-workspace-id"] = canonicalWorkspaceId;
     }
   });
 
@@ -3624,6 +3675,8 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
             workspaceId: ws,
             workspaceDir: store.workspaceDir(ws),
             pluginPath: input.pluginPath,
+            pluginUrl: input.pluginUrl,
+            ref: input.ref,
           });
           return result.record as unknown as RemoteWorkspaceCapability;
         },
@@ -3665,7 +3718,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
         },
         // Shares the folder-aware path with the GitHub import, so an uploaded
         // skill gets the same frontmatter mapping (allowed-tools →
-        // holaboss_granted_tools) and the same traversal/size guards.
+        // miraos_granted_tools) and the same traversal/size guards.
         importUpload: async (input) => {
           const ws = resolveCanonicalWs();
           const result = await importSkillFromUpload({
@@ -3682,6 +3735,21 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
             replaced: result.replaced,
           };
         },
+        importGithub: async (input) => {
+          const ws = resolveCanonicalWs();
+          const result = await importSkillFromGithub({
+            workspaceDir: store.workspaceDir(ws),
+            url: input.url,
+            ref: input.ref,
+            skillPath: input.skillPath,
+            includeContent: true,
+          });
+          if (typeof result.content !== "string") {
+            throw new Error("GitHub skill import did not return SKILL.md content.");
+          }
+          return { ...result, content: result.content };
+        },
+        previewGithub: async (input) => previewSkillsFromGithub(input),
       },
     });
   // workspace-removal Piece 3: services resolve the single workspace directly
@@ -3692,9 +3760,9 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
     logger: remoteApiLogger,
   });
   mountRemoteApiMcp(app, { context: buildRemoteApiBaseContext });
-  // Exposes the Holaboss runtime-tool surface (web_search, image/video gen,
+  // Exposes the MiraOS runtime-tool surface (web_search, image/video gen,
   // reports, memory, cronjobs, …) to CLI harnesses over MCP; context flows via
-  // the x-holaboss-* headers the harness injects. See runtime-tools-mcp.ts.
+  // the x-miraos-* headers the harness injects. See runtime-tools-mcp.ts.
   mountRuntimeToolsMcp(app);
 
   const backgroundTasks = new Set<Promise<void>>();
@@ -3792,8 +3860,8 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
     },
   });
   // workspaceIntegrationsService initialized after composioService below.
-  const honoBaseUrl = process.env.HOLABOSS_AUTH_BASE_URL ?? "";
-  const authCookie = process.env.HOLABOSS_AUTH_COOKIE ?? "";
+  const honoBaseUrl = process.env.MIRAOS_AUTH_BASE_URL ?? "";
+  const authCookie = process.env.MIRAOS_AUTH_COOKIE ?? "";
   const composioService = honoBaseUrl && authCookie
     ? new ComposioService({ honoBaseUrl, authCookie })
     : null;
@@ -3863,7 +3931,15 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
   const oauthService = new OAuthService(store);
   const runnerExecutor = options.runnerExecutor ?? new NativeRunnerExecutor();
   const durableMemoryWorker = resolveDurableMemoryWorker(options, app, store, memoryService);
-  const queueWorker = resolveQueueWorker(options, app, store, memoryService, durableMemoryWorker);
+  const queueWorkerMode = resolveQueueWorkerMode();
+  const queueWorker = resolveQueueWorker(
+    options,
+    app,
+    store,
+    memoryService,
+    durableMemoryWorker,
+    queueWorkerMode,
+  );
   queueWorkerHolder.worker = queueWorker;
   const runtimeAgentToolsService = new RuntimeAgentToolsService(store, {
     workspaceRoot: store.workspaceRoot,
@@ -5110,7 +5186,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
   });
 
   app.get("/api/v1/capabilities/browser", async (request, reply) => {
-    const workspaceId = headerString(request.headers as Record<string, unknown>, "x-holaboss-workspace-id");
+    const workspaceId = headerString(request.headers as Record<string, unknown>, "x-miraos-workspace-id");
     const sessionId = capabilitySessionId({
       headers: request.headers as Record<string, unknown>,
       query: isRecord(request.query) ? request.query : null,
@@ -5184,7 +5260,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
     }
     const params = request.params as { toolId: string };
     const toolId = requiredString(params.toolId, "toolId");
-    const workspaceId = headerString(request.headers as Record<string, unknown>, "x-holaboss-workspace-id");
+    const workspaceId = headerString(request.headers as Record<string, unknown>, "x-miraos-workspace-id");
     const sessionId = capabilitySessionId({
       headers: request.headers as Record<string, unknown>,
       body: request.body,
@@ -5197,7 +5273,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
       headers: request.headers as Record<string, unknown>,
       body: request.body,
     });
-    // HolaApp-owned sessions drive their OWN Electron app surface (the view the
+    // MiraApp-owned sessions drive their OWN Electron app surface (the view the
     // user is looking at), not the separate agent-profile browser. Force the
     // `app` space + the owning app id as the target so the desktop routes browser
     // ops to that app's BrowserView. Overrides whatever space the harness sent.
@@ -5220,7 +5296,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
             workspaceId,
             sessionId,
             inputId:
-              headerString(request.headers as Record<string, unknown>, "x-holaboss-input-id") ||
+              headerString(request.headers as Record<string, unknown>, "x-miraos-input-id") ||
               nullableString(request.body.input_id),
           })
         : null;
@@ -6192,7 +6268,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
 
   // The desktop pushes a rotated session cookie here.
   //
-  // HOLABOSS_AUTH_COOKIE is read once, from the spawn environment, so the
+  // MIRAOS_AUTH_COOKIE is read once, from the spawn environment, so the
   // runtime held whatever the session was when it started. Better-auth rotates
   // that cookie silently (the backend reissues it on get-session and most
   // auth-touching endpoints), and the desktop follows the rotation — its
@@ -8414,7 +8490,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
           400,
           error instanceof Error
             ? error.message
-            : "holaboss_workspace_integrations_propose_connect failed",
+            : "miraos_workspace_integrations_propose_connect failed",
         );
       }
     },
@@ -8449,7 +8525,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
           400,
           error instanceof Error
             ? error.message
-            : "holaboss_workspace_integrations_set_default_account failed",
+            : "miraos_workspace_integrations_set_default_account failed",
         );
       }
     },
@@ -8855,7 +8931,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
       return sendError(reply, 404, "workspace not found");
     }
 
-    // `?app_id=<id>` lists strictly that HolaApp's own sessions (for the app
+    // `?app_id=<id>` lists strictly that MiraApp's own sessions (for the app
     // session dropdown, most-recent first). Absent it, this is the workspace
     // sidebar list, which must EXCLUDE app-owned sessions entirely.
     const appId =
@@ -8902,7 +8978,10 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
         return true;
       })
       .map((session) => ({
-        ...agentSessionPayload(session, store),
+        // `summary`: this is the sidebar list (up to 500 rows, polled every 5s).
+        // Its derived fields cost three queries per session and are never
+        // rendered there — see agentSessionPayload's `detail` contract.
+        ...agentSessionPayload(session, store, "summary"),
         is_active: session.sessionId === activeSessionId,
       }));
 
@@ -8912,7 +8991,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
   // Read-only diagnostic: the raw workspace.yaml as it sits on disk. This is
   // the ground truth the runner compiles into the harness MCP/tool config, so
   // surfacing it verbatim lets the desktop's Settings → Diagnostics confirm
-  // e.g. whether an installed HolaApp actually wrote its mcp_registry entry.
+  // e.g. whether an installed MiraApp actually wrote its mcp_registry entry.
   app.get("/api/v1/workspaces/:workspaceId/config-yaml", async (request, reply) => {
     const params = request.params as { workspaceId: string };
     const workspace = store.getWorkspace(params.workspaceId);
@@ -9008,12 +9087,12 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
     }
     const resolvedHarnessId =
       validateRequestedHarnessId(rawHarnessId) ?? resolvedWorkspaceHarness(workspace);
-    // A HolaApp session belongs to its app: it is NOT promoted to the workspace's
+    // A MiraApp session belongs to its app: it is NOT promoted to the workspace's
     // active main_session (that would hijack what the workspace resumes on
     // reload) and is listed/tracked under the app instead.
     const owningAppId = optionalString(body.app_id)?.trim() || null;
 
-    // A HolaApp hand-off (host chat.start) with new_session:false continues the
+    // A MiraApp hand-off (host chat.start) with new_session:false continues the
     // app's existing chat so the conversation + attached context accumulate in
     // one place instead of spawning a fresh session per action. Reuse the app's
     // most recent non-archived chat in the current org; fall through to creating
@@ -9241,7 +9320,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
       if (!rawProjectPath) {
         return sendError(reply, 400, "project_path is required");
       }
-      // Renderer-side defaults can land here as `~/Holaboss/Projects/<Name>`
+      // Renderer-side defaults can land here as `~/MiraOS/Projects/<Name>`
       // because the Electron renderer doesn't always expose process.env.HOME.
       // Expand the tilde here so we always persist a real absolute path; the
       // shell does not expand it when the runtime later passes the path as
@@ -9343,12 +9422,12 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
     },
   );
 
-  app.post("/api/v1/sandbox/users/:holabossUserId/workspaces/:workspaceId/exec", async (request, reply) => {
+  app.post("/api/v1/sandbox/users/:miraosUserId/workspaces/:workspaceId/exec", async (request, reply) => {
     if (!isRecord(request.body)) {
       return sendError(reply, 400, "request body must be an object");
     }
-    const params = request.params as { holabossUserId: string; workspaceId: string };
-    void params.holabossUserId;
+    const params = request.params as { miraosUserId: string; workspaceId: string };
+    void params.miraosUserId;
     const workspace = store.getWorkspace(params.workspaceId);
     if (!workspace) {
       return sendError(reply, 404, "workspace not found");
@@ -9371,7 +9450,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
   });
 
   // Workspaces activated in the current runtime boot. First activation
-  // per workspace per boot reads the .holaboss/state/workspace_id identity file
+  // per workspace per boot reads the .miraos/state/workspace_id identity file
   // to confirm the folder on disk really belongs to this workspace. We
   // don't re-check on every write — users are free to edit AGENTS.md,
   // skills, workspace.yaml, apps, etc.
@@ -9518,7 +9597,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
       return sendError(reply, 400, error instanceof Error ? error.message : "url is not allowed");
     }
 
-    const zipPath = path.join(os.tmpdir(), `holaboss-template-${params.workspaceId}-${Date.now()}.zip`);
+    const zipPath = path.join(os.tmpdir(), `miraos-template-${params.workspaceId}-${Date.now()}.zip`);
     try {
       // Follow redirects manually and re-validate each hop (SSRF), and only
       // forward the caller api_key while we remain on the requested origin — a
@@ -9647,8 +9726,12 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
     }
     const url = requiredString(request.body.url, "url");
     const ref = typeof request.body.ref === "string" ? request.body.ref : undefined;
+    const skillPath = typeof request.body.skillPath === "string" ? request.body.skillPath : undefined;
+    const includeContent = request.body.includeContent === true;
     try {
-      return reply.send(await importSkillFromGithub({ workspaceDir, url, ref }));
+      return reply.send(
+        await importSkillFromGithub({ workspaceDir, url, ref, skillPath, includeContent }),
+      );
     } catch (error) {
       if (error instanceof SkillImportError) {
         return sendError(reply, error.statusCode, error.message);
@@ -9774,7 +9857,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
       return sendError(reply, statusCode, error instanceof Error ? error.message : "invalid app metadata");
     }
     try {
-      const holabossUserId = optionalString(request.body.holaboss_user_id);
+      const miraosUserId = optionalString(request.body.miraos_user_id);
       const build = store.getAppBuild({ workspaceId, appId });
       const needsSetup =
         !appBuildHasCompletedSetup(build?.status) &&
@@ -9792,7 +9875,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
             appDir: resolvedApp.appDir,
             httpPort: resolvedApp.ports.http,
             mcpPort: resolvedApp.ports.mcp,
-            holabossUserId,
+            miraosUserId,
             resolvedApp: resolvedApp.resolvedApp,
             skipSetup: false
           })
@@ -9832,7 +9915,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
         appDir: resolvedApp.appDir,
         httpPort: resolvedApp.ports.http,
         mcpPort: resolvedApp.ports.mcp,
-        holabossUserId,
+        miraosUserId,
         workspaceId,
         resolvedApp: resolvedApp.resolvedApp,
         skipSetup: appBuildHasCompletedSetup(build?.status)
@@ -9922,7 +10005,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
     }
     const workspaceDir = store.workspaceDir(workspaceId);
     const appDir = path.join(workspaceDir, "apps", appId);
-    const logDir = path.join(appDir, ".holaboss", "logs");
+    const logDir = path.join(appDir, ".miraos", "logs");
     const latest = path.join(logDir, "setup.latest.log");
     if (!fs.existsSync(latest)) {
       return sendError(reply, 404, "no setup log found for this app");
@@ -10276,6 +10359,8 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
           // `node_modules/.bin/*` shebang scripts that need +x to run
           // (`npm run build` → `vite`), and turning them into plain
           // files would break every app that uses pnpm/vite/esbuild.
+          // Stays on tar 7: tar 8 dropped `portable` from the extract options
+          // and broke node-gyp's own tar usage, so this codebase pins 7.5.x.
           portable: true,
           filter: (entryPath) => {
             const normalized = path.posix.normalize(entryPath);
@@ -10763,7 +10848,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
 
     const workspaceDir = store.workspaceDir(executionWorkspaceId);
     const trimmedText = (optionalString(request.body.text) ?? "").trim();
-    // Ambient context about the open HolaApp/surface. Folded into the agent's
+    // Ambient context about the open MiraApp/surface. Folded into the agent's
     // turn instruction (instructionWithAppContext) but never persisted as the
     // user message — the displayed bubble stays exactly what the user typed.
     const appContextText = (
@@ -10840,7 +10925,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
       kind: inferredKind,
       title: existingSession?.title?.trim() ? undefined : generatedSessionTitle,
       // Stamped only when this lazily creates a fresh session (immutable on an
-      // existing one), so a first-message app draft stays owned by its HolaApp.
+      // existing one), so a first-message app draft stays owned by its MiraApp.
       owningAppId: nullableString(request.body.app_id) ?? null,
       orgId: currentActiveOrgId()
     });
@@ -10887,6 +10972,21 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
         image_urls: imageUrls,
         model: nullableString(request.body.model) ?? null,
         thinking_value: nullableString(request.body.thinking_value) ?? null,
+        // Present only for a conversation bound to an SSH workspace. Carried on
+        // the queued input so the executor can hand the host to the harness —
+        // and dropped with the input, so credentials never persist.
+        ...(isRecord(request.body.remote_ssh)
+          ? {
+              remote_ssh: request.body.remote_ssh,
+              ...(nullableString(request.body.remote_agent_cwd)
+                ? {
+                    remote_agent_cwd: nullableString(
+                      request.body.remote_agent_cwd,
+                    ),
+                  }
+                : {}),
+            }
+          : {}),
         context: {
           ...(appContextText ? { app_context_text: appContextText } : {}),
           ...(inlineBackgroundUpdateIds.length > 0
@@ -10981,15 +11081,84 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
     if (!workspace) {
       return sendError(reply, 404, "workspace not found");
     }
-    if (!queueWorker?.pauseSessionRun) {
-      return sendError(reply, 409, "runtime pause is not available");
-    }
     const scope = resolveSessionWorkspaceScope({
       store,
       workspaceId,
       sessionId: params.sessionId,
     });
     const effectiveWorkspaceId = scope?.workspaceId ?? workspaceId;
+
+    if (!queueWorker?.pauseSessionRun) {
+      if (queueWorkerMode !== "external") {
+        return sendError(reply, 409, "runtime pause is not available");
+      }
+
+      const runtimeState = store.getRuntimeState({
+        workspaceId: effectiveWorkspaceId,
+        sessionId: params.sessionId,
+      });
+      const inputId = runtimeState?.currentInputId?.trim() || "";
+      const record = inputId
+        ? store.getInput({ workspaceId: effectiveWorkspaceId, inputId })
+        : null;
+      if (
+        !record ||
+        record.workspaceId !== effectiveWorkspaceId ||
+        record.sessionId !== params.sessionId
+      ) {
+        return sendError(reply, 409, "session is not currently running");
+      }
+
+      if (record.status === "QUEUED") {
+        if (persistPausedQueuedInput(store, record)) {
+          return {
+            input_id: record.inputId,
+            session_id: record.sessionId,
+            status: "PAUSED",
+          };
+        }
+
+        const currentRecord = store.getInput({
+          workspaceId: effectiveWorkspaceId,
+          inputId: record.inputId,
+        });
+        if (
+          !currentRecord ||
+          currentRecord.sessionId !== params.sessionId ||
+          currentRecord.status !== "CLAIMED"
+        ) {
+          return sendError(reply, 409, "session is not currently running");
+        }
+        const pauseRequest = store.requestInputPause({
+          workspaceId: effectiveWorkspaceId,
+          inputId: currentRecord.inputId,
+        });
+        if (!pauseRequest) {
+          return sendError(reply, 409, "session is not currently running");
+        }
+        return {
+          input_id: currentRecord.inputId,
+          session_id: currentRecord.sessionId,
+          status: "PAUSING",
+        };
+      }
+      if (record.status !== "CLAIMED") {
+        return sendError(reply, 409, "session is not currently running");
+      }
+
+      const pauseRequest = store.requestInputPause({
+        workspaceId: effectiveWorkspaceId,
+        inputId: record.inputId,
+      });
+      if (!pauseRequest) {
+        return sendError(reply, 409, "session is not currently running");
+      }
+      return {
+        input_id: record.inputId,
+        session_id: record.sessionId,
+        status: "PAUSING",
+      };
+    }
 
     const paused = await queueWorker.pauseSessionRun({
       workspaceId: effectiveWorkspaceId,
@@ -12889,7 +13058,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
 
   // Diagnostic route — exercises the full runtime → Hono → Composio
   // path through ComposioApiClient using the env-injected
-  // HOLABOSS_AUTH_BEARER_TOKEN. Called by the IntegrationsPane debug
+  // MIRAOS_AUTH_BEARER_TOKEN. Called by the IntegrationsPane debug
   // button so we can confirm desktop-side env injection + runtime SDK
   // + Hono /internal/* + bearer plugin all line up end-to-end.
   app.post("/api/v1/debug/composio-runtime-test", async (request, reply) => {
@@ -12917,7 +13086,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
         ok: false,
         stage: "client_init",
         error:
-          "HOLABOSS_AUTH_BEARER_TOKEN and/or HOLABOSS_AUTH_BASE_URL not set — desktop hasn't injected the session token yet (sign in first, then restart the runtime).",
+          "MIRAOS_AUTH_BEARER_TOKEN and/or MIRAOS_AUTH_BASE_URL not set — desktop hasn't injected the session token yet (sign in first, then restart the runtime).",
       });
     }
 

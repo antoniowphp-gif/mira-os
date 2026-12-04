@@ -14,7 +14,7 @@ const ICON_SIZE_BY_AVATAR_SIZE: Record<HarnessAvatarSize, HarnessIconSize> = {
 
 /**
  * Avatar for the agent, branded by the session's harness. Harnesses with a
- * dedicated favicon (Claude, Codex) render that mark; pi/Hola (and any
+ * dedicated favicon (Claude, Codex) render that mark; pi/Mira (and any
  * unmapped harness) keeps the generated AgentAvatar so existing sessions look
  * exactly as before. Mirrors AgentAvatar's box sizing so the two are
  * interchangeable.

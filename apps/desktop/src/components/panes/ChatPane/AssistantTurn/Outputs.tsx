@@ -18,15 +18,13 @@ import {
   Download,
   Eye,
   Folder,
-  Gift,
   LayoutGrid,
   Loader2,
   Sparkles,
   Upload,
 } from "@/components/ui/icons";
-import { useShareToHolahub } from "@/components/layout/shell/useShareToHolahub";
-import { billingRpcFetch } from "@/lib/app-sdk-client";
-import { useQuery } from "@tanstack/react-query";
+import { useShareToMiraHub } from "@/components/layout/shell/useShareToMiraHub";
+import { HUB_FEATURES_ENABLED } from "@/lib/hubFeatures";
 import {
   enrichOutputs,
   gatherQuotedToolItems,
@@ -87,7 +85,7 @@ export function AssistantTurnOutputs({
   const setComposerPrefill = useSetAtom(chatComposerPrefillAtom);
   const { workspaces, installedApps } = useWorkspaceDesktop();
   const { openUrlInBrowserTab } = useOpenWorkspaceOutput();
-  const shareToHolahub = useShareToHolahub();
+  const shareToHolahub = useShareToMiraHub();
   const shareContext = useAtomValue(shareContextAtom);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -98,7 +96,7 @@ export function AssistantTurnOutputs({
   );
 
   // Multi-share: when a turn produced ≥2 shareable artifacts, let the user
-  // pick a subset and post them together to HolaHub (a single turn-level Share
+  // pick a subset and post them together to MiraHub (a single turn-level Share
   // still handles the whole turn from the actions menu).
   const shareableOutputIds = new Set(
     cards
@@ -111,16 +109,6 @@ export function AssistantTurnOutputs({
   // a gallery rather than a column of filenames with checkboxes. A document has
   // no thumbnail to show there — the gallery names it instead.
   const pickable = shareableOutputIds.size >= 2;
-
-  // "Share to win credits": the credits a live campaign grants for sharing an
-  // output, or null when none is running (nudge falls back to plain encourage).
-  const { data: shareReward } = useQuery({
-    queryKey: ["rewards", "shareReward"],
-    queryFn: () =>
-      billingRpcFetch<{ credits: number | null }>("/rpc/rewards/shareReward"),
-    staleTime: 5 * 60 * 1000,
-  });
-  const shareCredits = shareReward?.credits ?? null;
 
   // Stable identity: this is handed to the gallery, whose load effect keys off
   // it — a fresh array every render would restart the load every render.
@@ -140,7 +128,7 @@ export function AssistantTurnOutputs({
   const shareAllLabel =
     shareableCards.length > 1
       ? `Choose from ${shareableCards.length} to share`
-      : "Share to HolaHub";
+      : "Share to MiraHub";
 
   const shareChosen = (chosen: WorkspaceOutputRecordPayload[]) => {
     if (chosen.length === 0 || sharing) {
@@ -296,47 +284,21 @@ export function AssistantTurnOutputs({
         </button>
       ) : null}
 
-      {shareableOutputIds.size >= 1 ? (
-        shareCredits == null ? (
-          <button
-            className="group mt-1 flex h-8 items-center gap-2 self-start rounded-md px-2.5 text-left text-primary text-xs transition-colors hover:bg-primary/10 disabled:opacity-60"
-            disabled={sharing}
-            onClick={pickable ? () => setGalleryOpen(true) : shareAll}
-            type="button"
-          >
-            {sharing ? (
-              <Loader2 className="size-3.5 shrink-0 animate-spin" />
-            ) : (
-              <Upload className="size-3.5 shrink-0" strokeWidth={1.9} />
-            )}
-            <span className="font-medium">{shareAllLabel}</span>
-            <ArrowUpRight className="size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
-          </button>
-        ) : (
-          <button
-            className="group mt-1 flex w-full items-center gap-3 rounded-xl bg-primary px-3.5 py-2.5 text-left text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-60"
-            disabled={sharing}
-            onClick={pickable ? () => setGalleryOpen(true) : shareAll}
-            type="button"
-          >
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/15">
-              {sharing ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Gift className="size-4" strokeWidth={1.9} />
-              )}
-            </span>
-            <span className="min-w-0 flex-1 leading-tight">
-              <span className="block font-semibold text-sm">
-                Share to win {shareCredits} credits
-              </span>
-              <span className="block text-primary-foreground/80 text-xs">
-                Post your creation to HolaHub
-              </span>
-            </span>
-            <ArrowUpRight className="size-4 shrink-0 text-primary-foreground/80 transition-transform group-hover:translate-x-0.5" />
-          </button>
-        )
+      {HUB_FEATURES_ENABLED && shareableOutputIds.size >= 1 ? (
+        <button
+          className="group mt-1 flex h-8 items-center gap-2 self-start rounded-md px-2.5 text-left text-primary text-xs transition-colors hover:bg-primary/10 disabled:opacity-60"
+          disabled={sharing}
+          onClick={pickable ? () => setGalleryOpen(true) : shareAll}
+          type="button"
+        >
+          {sharing ? (
+            <Loader2 className="size-3.5 shrink-0 animate-spin" />
+          ) : (
+            <Upload className="size-3.5 shrink-0" strokeWidth={1.9} />
+          )}
+          <span className="font-medium">{shareAllLabel}</span>
+          <ArrowUpRight className="size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
+        </button>
       ) : null}
 
       <ShareGalleryDialog

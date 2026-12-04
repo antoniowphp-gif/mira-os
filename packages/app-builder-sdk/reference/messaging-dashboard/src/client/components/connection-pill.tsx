@@ -1,4 +1,4 @@
-import { StatusDot } from "@holaboss/ui"
+import { StatusDot } from "@miraos/ui"
 
 type Props = {
   state: "ready" | "needs_connect" | "needs_reauth" | "checking"

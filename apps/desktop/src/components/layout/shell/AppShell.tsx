@@ -6,7 +6,6 @@ import { selectedEmployeeAtom } from "./state/employees";
 import { PanelLeftOpen } from "@/components/ui/icons";
 import { useEffect, useRef } from "react";
 import { PublishScreen } from "@/components/publish/PublishScreen";
-import { DesktopBillingProvider } from "@/lib/billing/useDesktopBilling";
 import {
   StoplightProvider,
   useStoplightCompensation,
@@ -28,7 +27,6 @@ import { ChannelsPane } from "@/components/panes/ChannelsPane";
 import { CustomizePane } from "@/components/panes/CustomizePane";
 import { SharePreviewPane } from "@/components/panes/ChatPane/SharePreviewPane";
 import { ProfilesPane } from "@/components/panes/ProfilesPane";
-import { RewardsPane } from "@/components/panes/RewardsPane";
 import { ChatReturnBanner } from "./ChatReturnBanner";
 import { WebAppSurfacePane } from "@/components/panes/WebAppSurfacePane";
 import { ChatPanel } from "./ChatPanel";
@@ -38,7 +36,7 @@ import { onboardingDismissedAtom } from "@/components/panes/ChatPane/onboarding/
 import { OrgMembersPane } from "@/components/panes/OrgMembersPane";
 import { NewIssueDialog } from "./NewIssueDialog";
 import { NotificationStack } from "./NotificationStack";
-import { HolaAppMarketplacePane } from "./HolaAppMarketplacePane";
+import { MiraAppMarketplacePane } from "./MiraAppMarketplacePane";
 import { Overlays } from "./Overlays";
 import { SearchDialog } from "./SearchDialog";
 import { Sidebar } from "./Sidebar";
@@ -60,7 +58,6 @@ import {
   collapseSidebarForAppSurfaceAtom,
   cloudSectionAtom,
   focusModeAtom,
-  holahubPendingPathAtom,
   LEGACY_WORKSPACE_MAIN_VIEW_MODE_MAP_STORAGE_KEY,
   orgSwitchingAtom,
   projectViewAtom,
@@ -73,7 +70,7 @@ import {
   workspaceOverlayAtom,
   type WorkspaceMainViewMode,
 } from "./state/ui";
-import { useOpenHolaAppClose } from "./useOpenHolaAppClose";
+import { useOpenMiraAppClose } from "./useOpenMiraAppClose";
 import { useStartNewChat } from "./useStartNewChat";
 import { useWorkspaceCronjobs } from "./useWorkspaceLists";
 import { HeadlessInstaller, InstallStatusResponder } from "./HeadlessInstaller";
@@ -90,11 +87,9 @@ export function AppShell() {
     <WorkspaceSelectionProvider>
       <WorkspaceDesktopProvider>
         <BootGate>
-          <DesktopBillingProvider>
-            <StoplightProvider value={true}>
-              <AppShellContent />
-            </StoplightProvider>
-          </DesktopBillingProvider>
+          <StoplightProvider value={true}>
+            <AppShellContent />
+          </StoplightProvider>
         </BootGate>
       </WorkspaceDesktopProvider>
     </WorkspaceSelectionProvider>
@@ -130,7 +125,7 @@ function AppShellContent() {
   );
   const sidebarCollapsed = useAtomValue(sidebarCollapsedAtom);
   const reserveStoplightGutter = useStoplightCompensation();
-  // Receive host-bridge chat.start requests from hosted web HolaApp surfaces.
+  // Receive host-bridge chat.start requests from hosted web MiraApp surfaces.
   useHostOpenChat();
   // Receive host-bridge item.open requests (open an installed holaapp's surface).
   useHostOpenApp();
@@ -157,7 +152,7 @@ function AppShellContent() {
   // The sidebar mode persists across launches but the workspace overlay always
   // defaults to Home = "holahub" (Local's Home). If we relaunched into Employee
   // mode, that leaves the sidebar on Employee while the main area shows Local's
-  // HolaHub Home. "holahub" is never a valid overlay in Employee mode, so point
+  // MiraHub Home. "holahub" is never a valid overlay in Employee mode, so point
   // Home at the employee surface whenever we observe that mismatch (also covers
   // async mode-atom hydration). Cleared to null the moment a chat/session opens,
   // so this only fixes the initial screen.
@@ -192,8 +187,8 @@ function AppShellContent() {
       setCenterFullscreen(false);
     }
   }, [centerFullscreen, hasCenterContent, setCenterFullscreen]);
-  // A HolaApp surface takes over the center column, so collapse the sidebar on
-  // open to give the app the room. Fires only on the transition TO a HolaApp
+  // A MiraApp surface takes over the center column, so collapse the sidebar on
+  // open to give the app the room. Fires only on the transition TO a MiraApp
   // (opening one, or switching between apps) — not while one stays open, and
   // not on close — so if the user re-expands the sidebar it stays put. The
   // floating expand affordance keeps it one click away. This collapse is
@@ -497,7 +492,7 @@ function AppShellContent() {
         </div>
       ) : null}
       <WorkspaceDataWarmers workspaceId={selectedWorkspaceId || null} />
-      {/* Smooth HolaHub install: install keyless items in place, route keyed
+      {/* Smooth MiraHub install: install keyless items in place, route keyed
           ones to the native connect surface, reply to the invoking hub page. */}
       <HeadlessInstaller workspaceId={selectedWorkspaceId || null} />
       {/* Answers the host `install.status` op so hub pages can show "Installed". */}
@@ -561,15 +556,14 @@ function ShellMainArea({
 }) {
   const projectView = useAtomValue(projectViewAtom);
   const [workspaceOverlay, setWorkspaceOverlay] = useAtom(workspaceOverlayAtom);
-  const holahubPendingPath = useAtomValue(holahubPendingPathAtom);
   const cloudSection = useAtomValue(cloudSectionAtom);
   const activeWebAppSurface = useAtomValue(activeWebAppSurfaceAtom);
-  const closeHolaApp = useOpenHolaAppClose();
+  const closeMiraApp = useOpenMiraAppClose();
   const browserViewSuspended = useAtomValue(browserViewSuspendedAtom);
   const selectedEmployee = useAtomValue(selectedEmployeeAtom);
   const setSelectedEmployee = useSetAtom(selectedEmployeeAtom);
   // Employee chat and the other primary surfaces are mutually exclusive: opening
-  // an overlay / project view / HolaApp surface drops the selected employee (the
+  // an overlay / project view / MiraApp surface drops the selected employee (the
   // sidebar clears these when selecting an employee — this is the reverse).
   useEffect(() => {
     if (
@@ -618,11 +612,11 @@ function ShellMainArea({
         ) : workspaceOverlay === "profiles" ? (
           <ProfilesPane />
         ) : workspaceOverlay === "apps" ? (
-          <HolaAppMarketplacePane />
+          <MiraAppMarketplacePane />
         ) : workspaceOverlay === "members" ? (
           <OrgMembersPane />
         ) : workspaceOverlay === "holaemployee" ? (
-          // HolaEmployee is a first-class surface, not a HolaApp: same native
+          // HolaEmployee is a first-class surface, not a MiraApp: same native
           // BrowserView web surface, but chromeless + full-width with the sidebar
           // as its exit (exactly like Home) rather than the center-column app
           // chrome (header/refresh/close + a side chat panel). Keeps holaAppId
@@ -650,27 +644,6 @@ function ShellMainArea({
             suspendNativeView={browserViewSuspended}
             title="HolaEmployee"
           />
-        ) : workspaceOverlay === "rewards" ? (
-          <RewardsPane />
-        ) : workspaceOverlay === "holahub" ? (
-          // HolaHub is a hosted web surface on its own subdomain (hub.holaos.ai /
-          // hub.imerchstaging.com — the main process routes the "holahub" surface
-          // to HUB_APP_BASE_URL). As a workspace overlay it takes the whole main
-          // area (sidebar kept, no chat panel) — like Customize/Browsers —
-          // hosting the same native BrowserView web HolaApps use, so the
-          // Better-Auth session carries in.
-          <WebAppSurfacePane
-            chromeless
-            holaAppId="holahub"
-            onClose={() => setWorkspaceOverlay(null)}
-            path={holahubPendingPath ?? undefined}
-            // HolaHub is a single SPA: navigate its routes (a share → /compose,
-            // an agent deep-link → /threads/:id) client-side instead of cold-
-            // reloading the BrowserView, so re-shares don't flash "Opening…".
-            queryDriven
-            suspendNativeView={browserViewSuspended}
-            title="Discover"
-          />
         ) : workspaceOverlay === "holahub-share" ? (
           <SharePreviewPane />
         ) : null}
@@ -688,7 +661,7 @@ function ShellMainArea({
         {activeWebAppSurface ? (
           <WebAppSurfacePane
             holaAppId={activeWebAppSurface.holaAppId}
-            onClose={closeHolaApp}
+            onClose={closeMiraApp}
             path={activeWebAppSurface.path}
             suspendNativeView={browserViewSuspended}
             title={activeWebAppSurface.title}

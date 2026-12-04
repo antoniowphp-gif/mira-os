@@ -11,6 +11,15 @@ export interface TsRunnerInputAttachment {
   workspace_path: string;
 }
 
+export interface TsRunnerRemoteSshTarget {
+  host: string;
+  port: number;
+  username: string;
+  password?: string;
+  private_key?: string;
+  private_key_passphrase?: string;
+}
+
 export type TsRunnerEventType =
   | "run_claimed"
   | "run_started"
@@ -27,7 +36,7 @@ export type TsRunnerEventType =
   | "run_failed";
 
 export interface TsRunnerRequest {
-  holaboss_user_id?: string;
+  miraos_user_id?: string;
   workspace_id: string;
   /**
    * The freshly resolved cwd for the AGENT's run (where pwd reports from,
@@ -45,6 +54,7 @@ export interface TsRunnerRequest {
    * root for the cwd too.
    */
   agent_cwd?: string | null;
+  remote_ssh?: TsRunnerRemoteSshTarget | null;
   session_id: string;
   session_kind?: string | null;
   /**
@@ -171,6 +181,45 @@ function attachments(value: unknown): TsRunnerInputAttachment[] {
     .filter((item): item is TsRunnerInputAttachment => Boolean(item));
 }
 
+function remoteSshTarget(value: unknown): TsRunnerRemoteSshTarget | null | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (value === null) {
+    return null;
+  }
+  if (!isRecord(value)) {
+    throw new TsRunnerRequestError("remote_ssh must be an object");
+  }
+  const optionalCredential = (field: string): string | undefined => {
+    const credential = value[field];
+    if (credential === undefined || credential === null || credential === "") {
+      return undefined;
+    }
+    if (typeof credential !== "string" || credential.trim().length === 0) {
+      throw new TsRunnerRequestError(`remote_ssh.${field} must be a non-empty string`);
+    }
+    return credential;
+  };
+  const password = optionalCredential("password");
+  const privateKey = optionalCredential("private_key");
+  const privateKeyPassphrase = optionalCredential("private_key_passphrase");
+  return {
+    host: requiredString(value.host, "remote_ssh.host"),
+    port: integerInRange(value.port, "remote_ssh.port", {
+      min: 1,
+      max: 65_535,
+      defaultValue: 22,
+    }),
+    username: requiredString(value.username, "remote_ssh.username"),
+    ...(password !== undefined ? { password } : {}),
+    ...(privateKey !== undefined ? { private_key: privateKey } : {}),
+    ...(privateKeyPassphrase !== undefined
+      ? { private_key_passphrase: privateKeyPassphrase }
+      : {}),
+  };
+}
+
 function stringArray(value: unknown): string[] {
   if (!Array.isArray(value)) {
     return [];
@@ -219,12 +268,13 @@ export function validateTsRunnerRequest(payload: unknown): TsRunnerRequest {
   }
 
   return {
-    holaboss_user_id: optionalNonEmptyString(payload.holaboss_user_id, "holaboss_user_id"),
+    miraos_user_id: optionalNonEmptyString(payload.miraos_user_id, "miraos_user_id"),
     workspace_id: requiredString(payload.workspace_id, "workspace_id"),
     agent_cwd:
       payload.agent_cwd === undefined || payload.agent_cwd === null
         ? null
         : requiredString(payload.agent_cwd, "agent_cwd"),
+    remote_ssh: remoteSshTarget(payload.remote_ssh),
     session_id: requiredString(payload.session_id, "session_id"),
     session_kind: optionalNonEmptyString(payload.session_kind, "session_kind") ?? null,
     harness_timeout_seconds: integerInRange(payload.harness_timeout_seconds, "harness_timeout_seconds", {

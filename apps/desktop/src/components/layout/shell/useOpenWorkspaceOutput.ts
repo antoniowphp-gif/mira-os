@@ -86,9 +86,9 @@ export function useOpenWorkspaceOutput() {
       _opts?: { forceNewTab?: boolean; dedupBy?: "exact" | "origin" },
     ) => {
       if (!url.trim()) return;
-      // Generic (non-HolaApp) links open in the Default Browser Profile's own
-      // window — a Holaboss-managed Chrome — NEVER the OS default browser.
-      // (HolaApp outputs go to the app-surface; see openOutput.)
+      // Generic (non-MiraApp) links open in the Default Browser Profile's own
+      // window — a MiraOS-managed Chrome — NEVER the OS default browser.
+      // (MiraApp outputs go to the app-surface; see openOutput.)
       await window.electronAPI.profiles
         .launch("bprofile_default", url)
         .catch(() => {});
@@ -115,7 +115,7 @@ export function useOpenWorkspaceOutput() {
       setWorkspaceOverlay(null);
       setFocusMode(false);
       // Opening a browser tab / file takes the center column — dismiss any
-      // web HolaApp surface that was occupying it.
+      // web MiraApp surface that was occupying it.
       setActiveWebAppSurface(null);
       const existing = internalTabs.find(
         (t) => t.kind === "file" && t.filePath === decoded,
@@ -177,7 +177,7 @@ export function useOpenWorkspaceOutput() {
           }
         }
         // Module/app outputs open in the app-surface (the same native surface
-        // HolaApps use), not the retired in-app browser.
+        // MiraApps use), not the retired in-app browser.
         setProjectView(null);
         setWorkspaceOverlay(null);
         setFocusMode(false);

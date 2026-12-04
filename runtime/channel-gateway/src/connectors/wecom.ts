@@ -46,7 +46,7 @@ const WECOM_WORKING_TEXT = "🤔 Working on it…";
 // Sent when a user first opens the bot chat (the enter_chat event), within WeCom's
 // 5s welcome window. Plain text (WeCom welcome supports text or template_card).
 const WECOM_WELCOME_TEXT =
-  "👋 Hi, I'm your Hola assistant. Ask me anything — I can research, write, analyze, and generate images. Just send a message to get started.";
+  "👋 Hi, I'm your Mira assistant. Ask me anything — I can research, write, analyze, and generate images. Just send a message to get started.";
 
 interface WecomConnectorOptions {
   config: ChannelConnectionConfig;

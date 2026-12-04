@@ -110,7 +110,7 @@ export type ListMarketplaceTemplates200 = {
         verified?: boolean;
         display_name?: (string | null | null);
         /**
-         * @default "Holaboss"
+         * @default "MiraOS"
          * @type string | undefined
         */
         author_name?: string;

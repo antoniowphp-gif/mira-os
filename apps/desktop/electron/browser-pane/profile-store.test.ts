@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import path from "node:path";
 import { test } from "node:test";
 
 import {
@@ -43,9 +44,9 @@ test("isBrowserProfileId only matches the bprofile_ prefix", () => {
 
 test("profile partition + paths are profile-namespaced and stable", () => {
   const partition = browserProfilePartition(idA);
-  assert.match(partition, /^persist:holaboss-profile-/);
+  assert.match(partition, /^persist:miraos-profile-/);
   // Distinct from the workspace partition namespace.
-  assert.doesNotMatch(partition, /holaboss-browser-/);
+  assert.doesNotMatch(partition, /miraos-browser-/);
   // Stable across calls.
   assert.equal(browserProfilePartition(idA), partition);
   // Distinct ids → distinct partitions.
@@ -55,7 +56,7 @@ test("profile partition + paths are profile-namespaced and stable", () => {
   assert.match(dir, /browser-profiles/);
   assert.equal(
     browserProfileStatePath("/data", idA),
-    `${dir}/browser-state.json`,
+    path.join(dir, "browser-state.json"),
   );
 });
 

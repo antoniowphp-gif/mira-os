@@ -134,7 +134,7 @@ export function browserWorkspaceStatePath(
 
 /** Electron `partition:` value for the workspace's `Session` store. */
 export function browserWorkspacePartition(workspaceId: string): string {
-  return `persist:holaboss-browser-${sanitizeBrowserWorkspaceSegment(workspaceId)}`;
+  return `persist:miraos-browser-${sanitizeBrowserWorkspaceSegment(workspaceId)}`;
 }
 
 // =============================================================================
@@ -181,7 +181,7 @@ export function browserProfileStatePath(
 
 /** Electron `partition:` value for a profile's persistent `Session` store. */
 export function browserProfilePartition(profileId: string): string {
-  return `persist:holaboss-profile-${sanitizeBrowserWorkspaceSegment(profileId)}`;
+  return `persist:miraos-profile-${sanitizeBrowserWorkspaceSegment(profileId)}`;
 }
 
 // =============================================================================

@@ -3,8 +3,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, test } from "node:test";
+import * as tar from "tar";
 
-import { RuntimeStateStore } from "@holaboss/runtime-state-store";
+import {
+  RuntimeStateStore,
+  type WorkspaceCapabilityRecord,
+} from "@miraos/runtime-state-store";
 
 import {
   type CapabilityDefinition,
@@ -37,6 +41,34 @@ function makeStore(): { store: RuntimeStateStore; root: string } {
     workspaceRoot: path.join(root, "workspace"),
   });
   return { store, root };
+}
+
+function makeInMemoryPluginStore(): RuntimeStateStore {
+  const records: WorkspaceCapabilityRecord[] = [];
+  const createWorkspaceCapability: RuntimeStateStore["createWorkspaceCapability"] = (
+    input,
+  ) => {
+    const record: WorkspaceCapabilityRecord = {
+      workspaceId: input.workspaceId,
+      capabilityId: input.capabilityId,
+      version: input.version ?? null,
+      name: input.name,
+      description: input.description ?? null,
+      icon: input.icon ?? null,
+      status: "active",
+      installedSkillIds: input.installedSkillIds ?? [],
+      integrationStatus: input.integrationStatus ?? {},
+      config: input.config ?? {},
+      createdAt: input.createdAt ?? "2026-01-01T00:00:00.000Z",
+      updatedAt: input.updatedAt ?? "2026-01-01T00:00:00.000Z",
+    };
+    records.push(record);
+    return record;
+  };
+  return {
+    listWorkspaceCapabilities: () => records,
+    createWorkspaceCapability,
+  } as unknown as RuntimeStateStore;
 }
 
 function competitorWatchCapability(): CapabilityDefinition {
@@ -412,6 +444,7 @@ test("import-plugin: materializes a Claude plugin's skills as a capability", asy
       name: "sales-pack",
       displayName: "Sales Pack",
       description: "Sales tooling",
+      icon: "ph:robot-fill",
     }),
     "utf8",
   );
@@ -431,6 +464,7 @@ test("import-plugin: materializes a Claude plugin's skills as a capability", asy
   });
 
   assert.equal(result.record.name, "Sales Pack");
+  assert.equal(result.record.icon, "ph:robot-fill");
   assert.deepEqual(result.record.installedSkillIds, ["prep-meeting"]);
   assert.ok(
     fs.existsSync(path.join(workspaceDir, "skills", "prep-meeting", "SKILL.md")),
@@ -438,6 +472,51 @@ test("import-plugin: materializes a Claude plugin's skills as a capability", asy
   );
 
   store.close();
+});
+
+test("import-plugin: imports a public GitHub plugin archive", async (t) => {
+  const store = makeInMemoryPluginStore();
+  const workspaceId = "ws-github-plugin";
+  const archiveRoot = makeTempDir("hb-plugin-archive-");
+  const workspaceDir = path.join(archiveRoot, "workspace", workspaceId);
+  const pluginDir = path.join(archiveRoot, "sales-pack");
+  fs.mkdirSync(path.join(pluginDir, ".claude-plugin"), { recursive: true });
+  fs.writeFileSync(
+    path.join(pluginDir, ".claude-plugin", "plugin.json"),
+    JSON.stringify({
+      name: "sales-pack",
+      displayName: "Sales Pack",
+      description: "Sales tooling",
+      icon: "ph:robot-fill",
+    }),
+    "utf8",
+  );
+  const skillDir = path.join(pluginDir, "skills", "prep-meeting");
+  fs.mkdirSync(skillDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(skillDir, "SKILL.md"),
+    "---\nname: prep-meeting\ndescription: Prep for a meeting.\n---\n\n# Prep\n",
+    "utf8",
+  );
+  const archivePath = path.join(archiveRoot, "repo.tgz");
+  await tar.c({ cwd: archiveRoot, file: archivePath, gzip: true }, ["sales-pack"]);
+  const archive = fs.readFileSync(archivePath);
+  t.mock.method(globalThis, "fetch", async () => new Response(archive));
+
+  const result = await importPluginAsCapability({
+    store,
+    workspaceId,
+    workspaceDir,
+    pluginUrl: "https://github.com/acme/sales-pack.git",
+  });
+
+  assert.equal(result.record.name, "Sales Pack");
+  assert.equal(result.record.icon, "ph:robot-fill");
+  assert.deepEqual(result.record.installedSkillIds, ["prep-meeting"]);
+  assert.ok(
+    fs.existsSync(path.join(workspaceDir, "skills", "prep-meeting", "SKILL.md")),
+    "the GitHub plugin's skill should be materialized into the workspace",
+  );
 });
 
 test("import-plugin: throws when there is no plugin manifest", async () => {

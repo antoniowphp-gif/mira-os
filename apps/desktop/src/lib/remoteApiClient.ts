@@ -1,7 +1,7 @@
 import {
   createRemoteApiClient,
   type RemoteApiClient,
-} from "@holaboss/remote-api/client";
+} from "@miraos/remote-api/client";
 
 // The embedded runtime boots asynchronously and its port can change across
 // restarts, so renderer-direct calls must tolerate a "not listening yet"
@@ -81,6 +81,23 @@ export const remoteApi: RemoteApiClient = createRemoteApiClient({
   url: resolveRuntimeRpcUrl,
   fetch: retryingFetch,
 });
+
+/** Import a complete public GitHub skill folder through the local runtime. */
+export async function importWorkspaceSkillFromGithub(params: {
+  url: string;
+  ref?: string;
+  skillPath?: string;
+}) {
+  return remoteApi.skills.importGithub(params);
+}
+
+/** Preview all standalone skills discovered in a public GitHub repository. */
+export async function previewWorkspaceSkillsFromGithub(params: {
+  url: string;
+  ref?: string;
+}) {
+  return remoteApi.skills.previewGithub(params);
+}
 
 /**
  * Tell the runtime the user skipped the given integration proposals for a

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "mimosa-finding-history/v1",
+  "runId": "20261204T135909510Z-24492-1c3a044781f5",
+  "runStatus": "inconclusive",
+  "errors": [
+    "scan:apps/desktop/src/components/layout/shell/Sidebar.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:runtime/api-server/src/app.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:apps/desktop/src/components/layout/shell/state/ui.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:apps/desktop/src/components/layout/shell/useStartNewChat.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:apps/desktop/src/components/layout/shell/useReferenceFileInChat.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:apps/desktop/src/components/layout/shell/useOpenMiraAppDraftChat.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:apps/desktop/src/components/layout/shell/useOpenMiraAppClose.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:apps/desktop/src/components/layout/shell/useNotificationActivated.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "supply-chain-check:.: stop_budget_exhausted: focused supply-chain check was not run before the gate budget"
+  ],
+  "target": ".",
+  "revision": "4684714ee133794cdbb86630e42b7d93447fb2e2",
+  "diffHash": "5744cdae32cc218c05f7b7080b69c603bad128ec7989c6ecfd8635ede390a35e",
+  "rulesVersion": "unavailable",
+  "recordedAt": "2026-12-04T13:59:09.510Z",
+  "timing": {
+    "startedAt": "2026-12-04T13:59:05.299Z",
+    "completedAt": "2026-12-04T13:59:09.510Z",
+    "durationMs": 4211
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "modelCalls": 0,
+    "measurement": "known-zero"
+  },
+  "findings": {
+    "total": 0,
+    "bySeverity": {},
+    "byStatus": {}
+  },
+  "coverage": {
+    "status": "partial",
+    "reasonCounts": {
+      "scanner_failed": 8,
+      "stop_budget_exhausted": 1,
+      "project_check_failed": 9
+    }
+  },
+  "evidenceBoundary": "static_only",
+  "immutableReport": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228-20261204T135909510Z-24492-1c3a044781f5.json"
+}

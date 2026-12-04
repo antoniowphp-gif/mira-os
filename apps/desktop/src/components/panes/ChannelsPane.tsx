@@ -233,7 +233,7 @@ function BetaTag() {
 /**
  * The model options + inherited-default label for a channel, keyed by its harness.
  * A CLI harness (claude-code/codex) ships its own model namespace in
- * `supported_models`; pi/Hola has none, so its models come from the runtime's
+ * `supported_models`; pi/Mira has none, so its models come from the runtime's
  * configured provider catalogue and its default from `runtimeConfig.defaultModel`.
  */
 function channelModelChoices(
@@ -325,7 +325,7 @@ export function ChannelsPane({ embedded = false }: { embedded?: boolean }) {
   const loading = Boolean(workspaceId) && channelsQuery.isLoading;
 
   // Only offer harnesses actually installed where the runtime runs — a channel
-  // can't usefully run under a CLI that isn't there. pi/Hola is always present.
+  // can't usefully run under a CLI that isn't there. pi/Mira is always present.
   const { harnesses, isLoading: harnessesLoading } = useAvailableHarnesses(
     workspaceId || null,
   );

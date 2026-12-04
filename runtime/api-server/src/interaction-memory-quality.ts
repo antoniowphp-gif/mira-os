@@ -1,4 +1,4 @@
-import type { InteractionEntityType } from "@holaboss/runtime-state-store";
+import type { InteractionEntityType } from "@miraos/runtime-state-store";
 
 import type {
   DurableMemoryRelatedEntity,

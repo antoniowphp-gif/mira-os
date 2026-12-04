@@ -26,7 +26,7 @@ test("chat pane preserves message history when auxiliary session history fetches
   );
   assert.match(
     source,
-    /\s+warnings,\n/,
+    /warnings: artifacts\.warnings,/,
   );
   assert.match(
     source,

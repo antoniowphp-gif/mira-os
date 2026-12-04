@@ -26,7 +26,7 @@ function sessionUserId(
   return session?.user?.id?.trim() || "";
 }
 
-function isHolabossProxyModel(model: string) {
+function isMiraOSProxyModel(model: string) {
   const normalized = model.trim().toLowerCase();
   if (!normalized) return false;
   return (
@@ -39,12 +39,12 @@ function isHolabossProxyModel(model: string) {
   );
 }
 
-function isHolabossProviderId(providerId: string) {
+function isMiraOSProviderId(providerId: string) {
   const normalized = providerId.trim().toLowerCase();
   return (
-    normalized === "holaboss_model_proxy" ||
-    normalized === "holaboss" ||
-    normalized.includes("holaboss")
+    normalized === "miraos_model_proxy" ||
+    normalized === "miraos" ||
+    normalized.includes("miraos")
   );
 }
 
@@ -224,7 +224,7 @@ export function useChatComposerModelSelection(): ChatComposerModelSelection {
   }, [chatThinkingPreferences]);
 
   const isSignedIn = Boolean(sessionUserId(authSessionState.data));
-  const holabossProxyModelsAvailable =
+  const miraosProxyModelsAvailable =
     isSignedIn &&
     Boolean(runtimeConfig?.authTokenPresent) &&
     Boolean((runtimeConfig?.modelProxyBaseUrl || "").trim());
@@ -233,14 +233,14 @@ export function useChatComposerModelSelection(): ChatComposerModelSelection {
   const visibleConfiguredProviderModelGroups = configuredProviderModelGroups
     .filter(
       (providerGroup) =>
-        isSignedIn || !isHolabossProviderId(providerGroup.providerId),
+        isSignedIn || !isMiraOSProviderId(providerGroup.providerId),
     )
     .map((providerGroup) => ({
       ...providerGroup,
       pending:
         isSignedIn &&
-        isHolabossProviderId(providerGroup.providerId) &&
-        !holabossProxyModelsAvailable,
+        isMiraOSProviderId(providerGroup.providerId) &&
+        !miraosProxyModelsAvailable,
       models: providerGroup.models.filter((model) => {
         const normalizedToken = model.token.trim();
         if (!normalizedToken || isDeprecatedChatModel(normalizedToken)) {
@@ -273,7 +273,7 @@ export function useChatComposerModelSelection(): ChatComposerModelSelection {
   const runtimeDefaultModel =
     runtimeConfig?.defaultModel?.trim() || DEFAULT_RUNTIME_MODEL;
   const requiresModelProviderSetup =
-    !hasConfiguredProviderCatalog && !holabossProxyModelsAvailable;
+    !hasConfiguredProviderCatalog && !miraosProxyModelsAvailable;
   const runtimeDefaultModelAvailable =
     !requiresModelProviderSetup &&
     (hasConfiguredProviderCatalog
@@ -282,8 +282,8 @@ export function useChatComposerModelSelection(): ChatComposerModelSelection {
             (model) => model.token.trim() === runtimeDefaultModel,
           ),
         )
-      : holabossProxyModelsAvailable ||
-        !isHolabossProxyModel(runtimeDefaultModel));
+      : miraosProxyModelsAvailable ||
+        !isMiraOSProxyModel(runtimeDefaultModel));
 
   const availableChatModelOptionGroups: ChatModelOptionGroup[] =
     hasConfiguredProviderCatalog
@@ -328,7 +328,7 @@ export function useChatComposerModelSelection(): ChatComposerModelSelection {
           .filter((model) => !isDeprecatedChatModel(model))
           .filter(
             (model) =>
-              holabossProxyModelsAvailable || !isHolabossProxyModel(model),
+              miraosProxyModelsAvailable || !isMiraOSProxyModel(model),
           )
           .map((model) => ({
             value: model,
@@ -392,10 +392,10 @@ export function useChatComposerModelSelection(): ChatComposerModelSelection {
   const selectedFallbackModelMetadata =
     !selectedConfiguredModel &&
     !hasConfiguredProviderCatalog &&
-    holabossProxyModelsAvailable &&
+    miraosProxyModelsAvailable &&
     resolvedChatModel
       ? modelCatalog.catalogMetadataForProviderModel(
-          "holaboss_model_proxy",
+          "miraos_model_proxy",
           resolvedChatModel,
         )
       : null;

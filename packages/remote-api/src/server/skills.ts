@@ -22,8 +22,30 @@ const importUpload = os.skills.importUpload.handler(async ({ input, context, err
   }
 });
 
+const importGithub = os.skills.importGithub.handler(async ({ input, context, errors }) => {
+  try {
+    return await context.skills.importGithub(input);
+  } catch (error) {
+    throw errors.BAD_REQUEST({
+      message: error instanceof Error ? error.message : "GitHub skill import failed",
+    });
+  }
+});
+
+const previewGithub = os.skills.previewGithub.handler(async ({ input, context, errors }) => {
+  try {
+    return await context.skills.previewGithub(input);
+  } catch (error) {
+    throw errors.BAD_REQUEST({
+      message: error instanceof Error ? error.message : "GitHub skill preview failed",
+    });
+  }
+});
+
 export const skillsRouter = {
   catalog,
   install,
   importUpload,
+  importGithub,
+  previewGithub,
 };

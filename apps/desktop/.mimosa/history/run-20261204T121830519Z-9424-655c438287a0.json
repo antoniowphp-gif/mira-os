@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "mimosa-finding-history/v1",
+  "runId": "20261204T121830519Z-9424-655c438287a0",
+  "runStatus": "inconclusive",
+  "errors": [
+    "candidate-select:electron/main.ts: candidate_limit_exceeded: 5 changed reviewable file(s) were not scanned because the limit is 20",
+    "baseline-read:src/lib/useRemoteSshWorkspace.test.tsx: baseline_snapshot_unreadable: file is missing from task baseline",
+    "baseline-read:src/components/panes/GithubSkillImportDialog.tsx: baseline_snapshot_unreadable: file is missing from task baseline",
+    "baseline-read:src/components/layout/shell/state/remoteWorkspace.test.ts: baseline_snapshot_unreadable: file is missing from task baseline",
+    "scan:src/types/electron.d.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/lib/remoteApiClient.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/lib/useRemoteSshWorkspace.test.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/lib/useRemoteSshWorkspace.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/lib/billing/billing-links.test.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/components/projects/RemoteSshConnectDialog.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/components/panes/CapabilityImportPane.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/components/panes/GithubSkillImportDialog.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/components/panes/SkillsPane.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/components/panes/SkillsStorePane.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/components/panes/ChatPane/constants.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/components/panes/ChatPane/index.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/components/panes/ChatPane/Composer/index.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/components/layout/shell/Sidebar.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/components/layout/shell/useStartNewChat.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/components/layout/shell/state/remoteWorkspace.test.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/components/layout/shell/state/remoteWorkspace.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:shared/remote-ssh-protocol.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:electron/json-state-file.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "supply-chain-check:.: stop_budget_exhausted: focused supply-chain check was not run before the gate budget"
+  ],
+  "target": ".",
+  "revision": "4684714ee133794cdbb86630e42b7d93447fb2e2",
+  "diffHash": "71d7b5b82712fff376f5fe082aa52969f3ec76d45ccb2d03ad1231e7715c6b59",
+  "rulesVersion": "unavailable",
+  "recordedAt": "2026-12-04T12:18:30.519Z",
+  "timing": {
+    "startedAt": "2026-12-04T12:18:26.543Z",
+    "completedAt": "2026-12-04T12:18:30.519Z",
+    "durationMs": 3976
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "modelCalls": 0,
+    "measurement": "known-zero"
+  },
+  "findings": {
+    "total": 0,
+    "bySeverity": {},
+    "byStatus": {}
+  },
+  "coverage": {
+    "status": "partial",
+    "reasonCounts": {
+      "candidate_limit_exceeded": 1,
+      "baseline_snapshot_unreadable": 3,
+      "scanner_failed": 19,
+      "stop_budget_exhausted": 1,
+      "project_check_failed": 24
+    }
+  },
+  "evidenceBoundary": "static_only",
+  "immutableReport": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228-20261204T121830519Z-9424-655c438287a0.json"
+}

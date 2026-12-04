@@ -112,7 +112,7 @@ export function HarnessPicker({
       <DropdownMenuContent align="start" className="min-w-[240px]">
         {sortedHarnesses.map((entry) => {
           const isBuiltIn = entry.detection === "in-process";
-          // Only a verified-working agent is selectable. Built-in (Hola) needs
+          // Only a verified-working agent is selectable. Built-in (Mira) needs
           // no verification; an external agent must pass a connection test
           // first. Rather than repeat a warning per row, a not-ready row shows
           // a compact "Set up" chip and — on click — jumps to Settings → Agents
@@ -133,7 +133,7 @@ export function HarnessPicker({
               title={ready ? entry.detection : "Set up in Settings → Agents"}
               className="flex items-center gap-2.5"
             >
-              {/* Each agent shows its own avatar (Hola → the Hola face);
+              {/* Each agent shows its own avatar (Mira → the Mira face);
                   vendor harnesses fall through to their provider-mark tile.
                   All render at the same size-6 box so the icon column stays
                   aligned. */}

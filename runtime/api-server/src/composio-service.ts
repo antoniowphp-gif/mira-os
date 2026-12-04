@@ -6,7 +6,7 @@
  */
 
 export interface ComposioServiceConfig {
-  /** Hono server base URL, e.g. "http://localhost:4000" or "https://api.holaboss.ai" */
+  /** Hono server base URL, e.g. "http://localhost:4000" or "https://api.miraos.ai" */
   honoBaseUrl: string;
   /** Better Auth session cookie from the desktop */
   authCookie: string;

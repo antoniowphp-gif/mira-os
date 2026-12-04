@@ -119,6 +119,14 @@ export interface SkillsCatalogService {
   importUpload(
     input: SkillsInputs["importUpload"]
   ): MaybePromise<SkillsOutputs["importUpload"]>;
+  /** Imports a complete skill folder from GitHub into the active workspace. */
+  importGithub(
+    input: SkillsInputs["importGithub"]
+  ): MaybePromise<SkillsOutputs["importGithub"]>;
+  /** Discovers candidate skill folders in a public GitHub repository. */
+  previewGithub(
+    input: SkillsInputs["previewGithub"]
+  ): MaybePromise<SkillsOutputs["previewGithub"]>;
 }
 
 /** The runtime-supplied implementation of the channels (IM connections) domain. */
@@ -164,7 +172,7 @@ export interface ChannelsService {
 export interface RemoteApiIdentity {
   /** Workspace this token authorizes. v1 is 1:1 user↔workspace (decision #29). */
   workspaceId: string;
-  /** Stable principal id (user / agent / HolaApp). */
+  /** Stable principal id (user / agent / MiraApp). */
   subject: string;
   /** Granted scope strings (decision #15 vocabulary). */
   scopes: string[];

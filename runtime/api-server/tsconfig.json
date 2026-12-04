@@ -5,8 +5,8 @@
     "moduleResolution": "Node16",
     "baseUrl": ".",
     "paths": {
-      "@holaboss/runtime-state-store": ["../state-store/src/index.ts"],
-      "@holaboss/runtime-channel-gateway": ["../channel-gateway/src/index.ts"]
+      "@miraos/runtime-state-store": ["../state-store/src/index.ts"],
+      "@miraos/runtime-channel-gateway": ["../channel-gateway/src/index.ts"]
     },
     "strict": true,
     "esModuleInterop": true,

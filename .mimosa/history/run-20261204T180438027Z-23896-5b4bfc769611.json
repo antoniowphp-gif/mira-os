@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "mimosa-finding-history/v1",
+  "runId": "20261204T180438027Z-23896-5b4bfc769611",
+  "runStatus": "inconclusive",
+  "errors": [
+    "scan:apps/desktop/src/components/panes/ChatPane/ConversationTurns.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:apps/desktop/src/components/panes/ChatPane/liveTurnReconciliation.test.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:runtime/harness-host/src/pi-document-read-tool.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:runtime/harness-host/src/pi.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:runtime/harness-host/src/remote-tool-operations.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:runtime/harness-host/src/remote-tool-operations.test.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "supply-chain-check:.: stop_budget_exhausted: focused supply-chain check was not run before the gate budget"
+  ],
+  "target": ".",
+  "revision": "4684714ee133794cdbb86630e42b7d93447fb2e2",
+  "diffHash": "39c78dc92010702dd4407c5dace3aee81ab1074bd56f4963d15f0fa233a3e06c",
+  "rulesVersion": "unavailable",
+  "recordedAt": "2026-12-04T18:04:38.027Z",
+  "timing": {
+    "startedAt": "2026-12-04T18:04:34.998Z",
+    "completedAt": "2026-12-04T18:04:38.027Z",
+    "durationMs": 3029
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "modelCalls": 0,
+    "measurement": "known-zero"
+  },
+  "findings": {
+    "total": 0,
+    "bySeverity": {},
+    "byStatus": {}
+  },
+  "coverage": {
+    "status": "partial",
+    "reasonCounts": {
+      "scanner_failed": 6,
+      "stop_budget_exhausted": 1,
+      "project_check_failed": 7
+    }
+  },
+  "evidenceBoundary": "static_only",
+  "immutableReport": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228-20261204T180438027Z-23896-5b4bfc769611.json"
+}

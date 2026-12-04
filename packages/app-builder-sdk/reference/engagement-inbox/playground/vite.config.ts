@@ -15,8 +15,8 @@ export default defineConfig({
   resolve: {
     preserveSymlinks: false,
     alias: {
-      "@holaboss/ui/styles.css": `${nm("@holaboss/ui")}/dist/styles.css`,
-      "@holaboss/ui": nm("@holaboss/ui"),
+      "@miraos/ui/styles.css": `${nm("@miraos/ui")}/dist/styles.css`,
+      "@miraos/ui": nm("@miraos/ui"),
       "lucide-react": nm("lucide-react"),
       react: nm("react"),
       "react-dom": nm("react-dom"),
@@ -24,7 +24,7 @@ export default defineConfig({
     dedupe: ["react", "react-dom"],
   },
   optimizeDeps: {
-    include: ["@holaboss/ui", "lucide-react", "react", "react-dom", "react-dom/client"],
+    include: ["@miraos/ui", "lucide-react", "react", "react-dom", "react-dom/client"],
   },
   root: here,
 })

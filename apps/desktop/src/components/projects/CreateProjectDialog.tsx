@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
  *   existing → folder is fixed on disk; name is an editable display label.
  */
 
-const DEFAULT_PROJECTS_DIR_HOME_RELATIVE = "Documents/holaOS";
+const DEFAULT_PROJECTS_DIR_HOME_RELATIVE = "Documents/MiraOS";
 
 type Origin = "scratch" | "existing";
 
@@ -220,7 +220,7 @@ function OriginStep({
             Use an existing folder
           </span>
           <span className="block text-xs text-muted-foreground">
-            Give Hola a folder you already work from.
+            Give Mira a folder you already work from.
           </span>
         </span>
         <ChevronRight className="size-4 text-muted-foreground" />

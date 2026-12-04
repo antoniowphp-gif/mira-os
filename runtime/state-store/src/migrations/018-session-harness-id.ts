@@ -3,7 +3,7 @@ import type { Migration } from "../migrations.js";
 /**
  * Per-session harness binding.
  *
- * Each agent session is bound to a single harness (Hola / Claude Code /
+ * Each agent session is bound to a single harness (Mira / Claude Code /
  * Codex / …) at creation and cannot be changed afterwards — switching
  * harnesses mid-session would require translating one CLI's session
  * state into another's, which we deliberately don't support. Existing

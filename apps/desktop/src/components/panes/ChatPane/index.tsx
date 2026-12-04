@@ -96,9 +96,7 @@ import {
   parseExplorerAttachmentDragPayload,
   resolveExplorerAttachmentKind,
 } from "@/lib/attachmentDrag";
-import { useQueryClient } from "@tanstack/react-query";
 import { getExplorerAttachmentClipboardEntry } from "@/lib/appClipboard";
-import { billingRpcFetch } from "@/lib/app-sdk-client";
 import { declineIntegrationProposals, remoteApi } from "@/lib/remoteApiClient";
 import { useAtomValue, useSetAtom } from "jotai";
 import { publishSkillTitlesAtom } from "./Composer/editor/skillTitles";
@@ -111,6 +109,12 @@ import {
   chatSessionOpenRequestAtom,
   selectedSessionIdAtom,
 } from "@/components/layout/shell/state/ui";
+import {
+  remoteSshNewChatDraftAtom,
+  remoteSshSessionIdsAtom,
+  remoteSshWorkspacePathAtom,
+  resolveRemoteWorkspacePath,
+} from "@/components/layout/shell/state/remoteWorkspace";
 import { CHAT_LAYOUT, chatScrollMaskImage } from "@/lib/chatLayout";
 import { ProviderBrandIcon } from "@/lib/providerBrandIcon";
 import { trackUmamiEvent } from "@/lib/analytics/umami";
@@ -118,7 +122,6 @@ import {
   DEFAULT_RUNTIME_MODEL,
   useDesktopAuthSession,
 } from "@/lib/auth/authClient";
-import { useDesktopBilling } from "@/lib/billing/useDesktopBilling";
 import {
   composioToolkitMatchesProvider,
   composioToolkitSlugForProvider,
@@ -284,7 +287,7 @@ import {
   notifyMainSessionsChanged,
   useWorkspaceProjects,
 } from "@/components/layout/shell/useWorkspaceLists";
-import { useHolaAppCatalog } from "@/components/layout/shell/useHolaAppCatalog";
+import { useMiraAppCatalog } from "@/components/layout/shell/useMiraAppCatalog";
 import { useOpenIssueDetailTab } from "@/components/layout/shell/useOpenIssueDetailTab";
 import { AppLandingSuggestions } from "./AppLandingSuggestions";
 
@@ -305,7 +308,7 @@ export {
 };
 
 /** A model's identity without the provider that serves it. Only the leading
- *  segment goes: `holaboss_model_proxy/qwen/qwen3.7-plus` is the qwen3.7-plus of
+ *  segment goes: `miraos_model_proxy/qwen/qwen3.7-plus` is the qwen3.7-plus of
  *  the qwen family, and dropping more than the provider would merge two models
  *  that only share a suffix. */
 function modelIdentity(token: string): string {
@@ -323,7 +326,7 @@ function sessionUserId(
   return session?.user?.id?.trim() || "";
 }
 
-function isHolabossProxyModel(model: string) {
+function isMiraOSProxyModel(model: string) {
   const normalized = model.trim().toLowerCase();
   if (!normalized) {
     return false;
@@ -338,12 +341,12 @@ function isHolabossProxyModel(model: string) {
   );
 }
 
-function isHolabossProviderId(providerId: string) {
+function isMiraOSProviderId(providerId: string) {
   const normalized = providerId.trim().toLowerCase();
   return (
-    normalized === "holaboss_model_proxy" ||
-    normalized === "holaboss" ||
-    normalized.includes("holaboss")
+    normalized === "miraos_model_proxy" ||
+    normalized === "miraos" ||
+    normalized.includes("miraos")
   );
 }
 
@@ -1269,33 +1272,33 @@ function startCase(value: string) {
 }
 
 /**
- * The two runtime MCP servers Holaboss injects into every external harness
+ * The two runtime MCP servers MiraOS injects into every external harness
  * (see runtime `harnesses/src/harness-mcp.ts`). Their tools arrive namespaced
  * with the server name, and each harness client uses a different separator —
  * so match these by exact name to strip the prefix reliably.
  */
-const HOLABOSS_MCP_SERVER_NAMES = [
-  // Longest first: `holaboss_runtime_tools` is a prefix-superstring of
-  // `holaboss_runtime`, so it must be tried before it.
-  "holaboss_runtime_tools",
-  "holaboss_runtime",
+const MIRAOS_MCP_SERVER_NAMES = [
+  // Longest first: `miraos_runtime_tools` is a prefix-superstring of
+  // `miraos_runtime`, so it must be tried before it.
+  "miraos_runtime_tools",
+  "miraos_runtime",
 ] as const;
 
 /**
  * Tools an external harness reaches over our runtime MCP servers arrive
  * namespaced with the server name, but each client does it differently:
- *   • Claude Code: `mcp__<server>__<tool>` (e.g. `mcp__holaboss_runtime_tools__web_search`)
- *   • codex:       `<server>__<tool>`      (e.g. `holaboss_runtime_tools__web_search`)
+ *   • Claude Code: `mcp__<server>__<tool>` (e.g. `mcp__miraos_runtime_tools__web_search`)
+ *   • codex:       `<server>__<tool>`      (e.g. `miraos_runtime_tools__web_search`)
  * Since separator conventions vary between clients, the only reliable anchor is
- * the known server name. Drop an optional `mcp__`, then a known Holaboss server
- * name across any separator, so a trace step reads "Web Search", not "Holaboss
+ * the known server name. Drop an optional `mcp__`, then a known MiraOS server
+ * name across any separator, so a trace step reads "Web Search", not "MiraOS
  * Runtime Tools Web Search". Fall back to the generic `<server>__` strip for
- * other (non-Holaboss) MCP servers. Bare tool names (pi wires these in-process)
+ * other (non-MiraOS) MCP servers. Bare tool names (pi wires these in-process)
  * pass through untouched.
  */
 function stripMcpServerPrefix(toolName: string): string {
   const withoutMcp = toolName.replace(/^mcp__/, "");
-  for (const server of HOLABOSS_MCP_SERVER_NAMES) {
+  for (const server of MIRAOS_MCP_SERVER_NAMES) {
     if (withoutMcp.startsWith(server)) {
       const rest = withoutMcp.slice(server.length).replace(/^[._-]+/, "");
       if (rest) {
@@ -1582,7 +1585,7 @@ function normalizeQueuedSessionInputPreviewEntries(
 }
 
 function setQueuedSessionInputPreviewState(entries: unknown) {
-  window.__holabossQueuedMessagesPreviewState =
+  window.__miraosQueuedMessagesPreviewState =
     normalizeQueuedSessionInputPreviewEntries(entries);
   window.dispatchEvent(new CustomEvent(QUEUED_MESSAGES_PREVIEW_EVENT));
 }
@@ -1601,7 +1604,7 @@ function useQueuedSessionInputPreview(params: {
     }
 
     const applyCurrentState = () => {
-      const items = window.__holabossQueuedMessagesPreviewState ?? [];
+      const items = window.__miraosQueuedMessagesPreviewState ?? [];
       setPreviewItems(
         items.map((item, index) => ({
           inputId: `preview-queued-${index + 1}`,
@@ -1624,7 +1627,7 @@ function useQueuedSessionInputPreview(params: {
       QUEUED_MESSAGES_PREVIEW_EVENT,
       handlePreviewChange as EventListener,
     );
-    window.__holabossDevQueuedMessagesPreview = {
+    window.__miraosDevQueuedMessagesPreview = {
       single: (
         text = "Draft a concise follow-up after the current run finishes.",
       ) =>
@@ -1641,7 +1644,7 @@ function useQueuedSessionInputPreview(params: {
         ),
       clear: () => setQueuedSessionInputPreviewState([]),
       set: (entries) => setQueuedSessionInputPreviewState(entries),
-      get: () => window.__holabossQueuedMessagesPreviewState ?? [],
+      get: () => window.__miraosQueuedMessagesPreviewState ?? [],
     };
 
     return () => {
@@ -1649,7 +1652,7 @@ function useQueuedSessionInputPreview(params: {
         QUEUED_MESSAGES_PREVIEW_EVENT,
         handlePreviewChange as EventListener,
       );
-      delete window.__holabossDevQueuedMessagesPreview;
+      delete window.__miraosDevQueuedMessagesPreview;
     };
   }, [sessionId, workspaceId]);
 
@@ -1793,35 +1796,17 @@ function syncableWorkspacePathFromRecord(
   return null;
 }
 
-// The desktop posts through the agent's module tools, not a "publish" button, so
-// `first_post_published` has no server-side trigger here. When a posting tool
-// completes we report it to the product server, which emits the reward for the
-// signed-in user. Guarded + idempotent (a once-quest), so replays are no-ops.
-let firstPostReportAttempted = false;
-
+// A posting tool ending in `_post` — including platform names between the verb
+// and "post" (e.g. linkedin_create_linked_in_post, reddit_create_post). Drives
+// the "jump to Discover" card for a published post.
 function isPublishPostTool(toolName: string): boolean {
-  // Matches a "create/publish a post" tool ending in `_post` — including
-  // platform names between the verb and "post" (e.g.
-  // linkedin_create_linked_in_post, twitter_creation_of_a_post,
-  // reddit_create_post). Excludes comments/replies, which aren't a "first post".
+  // Excludes comments/replies, which aren't a "first post".
   if (/comment|repl(?:y|ies)/.test(toolName)) {
     return false;
   }
   return /(?:create|publish|submit|creation_of)(?:_[a-z0-9]+)*_post$/.test(
     toolName,
   );
-}
-
-function reportFirstPostPublishedOnce(onGranted?: () => void): void {
-  if (firstPostReportAttempted) {
-    return;
-  }
-  firstPostReportAttempted = true;
-  void billingRpcFetch("/rpc/rewards/reportFirstPost")
-    .then(() => onGranted?.())
-    .catch(() => {
-      firstPostReportAttempted = false;
-    });
 }
 
 function fileDisplaySyncTargetFromToolPayload(
@@ -2715,8 +2700,8 @@ const PENDING_INTEGRATION_TOOL_NAMES = new Set([
 
 /**
  * The bare runtime-tool id, with any MCP namespacing stripped. The in-process
- * pi/Hola harness emits the bare id (e.g.
- * `holaboss_workspace_integrations_propose_connect`), but external harnesses
+ * pi/Mira harness emits the bare id (e.g.
+ * `miraos_workspace_integrations_propose_connect`), but external harnesses
  * (Claude Code, Codex, …) reach the same runtime tools over MCP, which exposes
  * them as `mcp__<server>__<tool>`. Tool-name checks below must match either
  * form, else features like the Connect card silently break for those harnesses.
@@ -2801,7 +2786,7 @@ function proposedIntegrationsFromToolResult(
   payload: Record<string, unknown>,
 ): ChatProposedIntegration[] {
   const toolName = effectiveToolName(payload);
-  if (toolName !== "holaboss_workspace_integrations_propose_connect") return [];
+  if (toolName !== "miraos_workspace_integrations_propose_connect") return [];
   const phase =
     typeof payload.phase === "string" ? payload.phase.trim().toLowerCase() : "";
   if (phase !== "completed" || payload.error === true) return [];
@@ -2844,7 +2829,7 @@ function mcpAuthorizationsFromToolResult(
   return found ? [found] : [];
 }
 
-// A completed HolaHub `create_post` returns `{ postId }` — the one posting tool
+// A completed MiraHub `create_post` returns `{ postId }` — the one posting tool
 // that does. Surface it so the turn can offer a jump into Discover.
 function publishedHubPostFromToolResult(
   payload: Record<string, unknown>,
@@ -3314,7 +3299,7 @@ interface ChatPaneAppContextAttachmentRequest {
 }
 
 // Stable id for the auto-generated composer attachment that surfaces the open
-// HolaApp page as context. Derived from the active-surface atom (NOT a real
+// MiraApp page as context. Derived from the active-surface atom (NOT a real
 // pending attachment), so it persists while the surface is open instead of
 // being consumed on send; removing it dismisses the context for that page.
 const SURFACE_CONTEXT_ATTACHMENT_ID = "surface-context";
@@ -3340,7 +3325,7 @@ function joinWithAnd(items: string[]): string {
 }
 
 /**
- * A passive context line for whatever HolaApp surface is currently open, folded
+ * A passive context line for whatever MiraApp surface is currently open, folded
  * into the user's message so the agent copilots them in that app. Third-party
  * bundles (e.g. Notion) render their own site in the surface and can't push
  * context through the host bridge (the way need-review/gofunds do via
@@ -3350,7 +3335,7 @@ function joinWithAnd(items: string[]): string {
  */
 function activeSurfaceContextText(surface: ActiveWebAppSurface): string {
   const lines = [
-    `Context — the user currently has the "${surface.title}" app open in holaOS.`,
+    `Context — the user currently has the "${surface.title}" app open in MiraOS.`,
   ];
   // Prefer the live location (the page they actually navigated to inside the
   // surface, e.g. a specific Notion page) over the app's base url.
@@ -3443,6 +3428,13 @@ interface ChatPaneProps {
   headerStoplightGutter?: string;
 }
 
+// Last text typed per workspace, kept outside React so it survives a ChatPane
+// remount. The shell persists drafts through an atom keyed by the *selected*
+// workspace id, and that selection is transiently empty while the workspace
+// list refetches — a remount inside that window used to come back with an
+// empty composer and everything typed since the last successful publish gone.
+const composerDraftCache = new Map<string, string>();
+
 export function ChatPane({
   onOpenOutput,
   onSyncFileDisplayFromAgentOperation,
@@ -3483,14 +3475,20 @@ export function ChatPane({
     setSelectedSessionForWorkspace,
   } = useWorkspaceSelection();
   const setGlobalChatSessionOpenRequest = useSetAtom(chatSessionOpenRequestAtom);
+  // Opening a remote folder must start a NEW conversation bound to it. Reusing
+  // the shell's draft mechanism keeps the local and remote paths identical: the
+  // session is created lazily on the first message, so an abandoned connect
+  // leaves no empty row behind.
+  const startRemoteChatDraft = useCallback(() => {
+    setGlobalChatSessionOpenRequest({
+      sessionId: "",
+      requestKey: Date.now(),
+      mode: "draft",
+      parentSessionId: null,
+      clearComposer: true,
+    });
+  }, [setGlobalChatSessionOpenRequest]);
   const authSessionState = useDesktopAuthSession();
-  const {
-    hasHostedBillingAccount,
-    isLowBalance,
-    isOutOfCredits,
-    links: billingLinks,
-    refresh: refreshBillingState,
-  } = useDesktopBilling();
   const {
     runtimeConfig,
     selectedWorkspace,
@@ -3505,7 +3503,6 @@ export function ChatPane({
     inFlightIntegrationProviderNames,
     composioToolkitsByProvider,
   } = useWorkspaceDesktop();
-  const queryClient = useQueryClient();
 
   // Recursive list of workspace files for the `@` picker. The walk
   // (and its limits) live in `@/lib/workspaceFiles` so other surfaces
@@ -3534,22 +3531,22 @@ export function ChatPane({
   // Which API-key apps are keyed/connected — drives the SURFACE-based install
   // gate below (paired with activeWebAppSurface).
   const apiKeyConnectedApps = useAtomValue(apiKeyConnectedAppsAtom);
-  // The HolaApp surface (if any) open beside the chat — shown as a composer
+  // The MiraApp surface (if any) open beside the chat — shown as a composer
   // attachment + folded into each message as context so the agent copilots the
   // user in that app. The chip is dismissable per page; navigating to a new page
   // (key change) brings it back.
   const activeWebAppSurface = useAtomValue(activeWebAppSurfaceAtom);
   // Truthiness only (stable across in-app navigation, which mutates the surface
-  // object's currentUrl): a HolaApp surface owns its chat session — opening the
+  // object's currentUrl): a MiraApp surface owns its chat session — opening the
   // app resumes the app's own session (or a fresh draft) via
-  // useOpenHolaAppDraftChat, so the workspace main-session fallback must never
+  // useOpenMiraAppDraftChat, so the workspace main-session fallback must never
   // load over it.
   const hasActiveWebAppSurface = activeWebAppSurface !== null;
-  // A session opened UNDER a HolaApp gets an app-tailored empty state (greeting +
+  // A session opened UNDER a MiraApp gets an app-tailored empty state (greeting +
   // starter prompts), served on the catalogue entry (`landing`). Look it up by
   // the active surface's app id; absent, the greeting falls back to a tailored
   // "in <App>" headline and the suggestions are hidden.
-  const { catalog: holaAppCatalog } = useHolaAppCatalog();
+  const { catalog: holaAppCatalog } = useMiraAppCatalog();
   const activeAppEntry = activeWebAppSurface
     ? (holaAppCatalog.find(
         (entry) => entry.holaAppId === activeWebAppSurface.holaAppId,
@@ -3566,6 +3563,16 @@ export function ChatPane({
     Boolean(activeWebAppSurface) &&
     activeSurfaceContextKey !== dismissedSurfaceContextKey;
   const setSidebarSelectedSessionId = useSetAtom(selectedSessionIdAtom);
+  const remoteWorkspaceBindingPath = useAtomValue(remoteSshWorkspacePathAtom);
+  const remoteSessionIdsForChat = useAtomValue(remoteSshSessionIdsAtom);
+  const isRemoteChatDraft = useAtomValue(remoteSshNewChatDraftAtom);
+  const remoteWorkspacePath = resolveRemoteWorkspacePath({
+    bindingPath: remoteWorkspaceBindingPath,
+    selectedSessionId: sidebarSelectedSessionId,
+    remoteSessionIds: remoteSessionIdsForChat,
+    isRemoteDraft: isRemoteChatDraft,
+  });
+  const setRemoteSessionIds = useSetAtom(remoteSshSessionIdsAtom);
   useEffect(() => {
     const workspaceId = selectedWorkspace?.id;
     if (!workspaceId) {
@@ -3633,7 +3640,7 @@ export function ChatPane({
   // Recent files as WorkspaceFileEntry-shaped rows, in most-recent-first
   // order. Prefer the rich entry from the bounded workspace walk when
   // available; otherwise synthesize one from filePath + label so files
-  // that listWorkspaceFiles skips (dotdirs like .holaboss, paths deeper
+  // that listWorkspaceFiles skips (dotdirs like .miraos, paths deeper
   // than maxDepth=4, anything past the maxFiles=500 cap) still surface
   // in the @ picker instead of vanishing silently.
   const recentFileEntriesForWorkspace = useMemo<WorkspaceFileEntry[]>(() => {
@@ -3787,7 +3794,11 @@ export function ChatPane({
   const [collapsedTraceByStepId, setCollapsedTraceByStepId] = useState<
     Record<string, boolean>
   >({});
-  const [input, setInput] = useState(() => composerDraftText);
+  const [input, setInput] = useState(
+    () =>
+      composerDraftCache.get((selectedWorkspaceId || "").trim()) ??
+      composerDraftText,
+  );
   const [quotedSkillIds, setQuotedSkillIds] = useState<string[]>([]);
   const [quotedCapabilityIds, setQuotedCapabilityIds] = useState<string[]>([]);
   // Seeds the composer editor on (re)mount from the live input so a host prefill
@@ -3873,7 +3884,7 @@ export function ChatPane({
   const [desktopMainSession, setDesktopMainSession] =
     useState<AgentSessionRecordPayload | null>(null);
   // Per-harness model + thinking selection for CLI harnesses
-  // (claude-code, codex). The Holaboss `chatModelPreference` state
+  // (claude-code, codex). The MiraOS `chatModelPreference` state
   // machine is tightly coupled to the provider catalogue — re-routing
   // it for harness-namespaced ids (claude-opus-4-7, gpt-5.1-codex)
   // would change semantics for every existing call site. Sibling
@@ -4002,6 +4013,11 @@ export function ChatPane({
   // so a prior session's history can't load over it before the user sends.
   const blankDraftActiveRef = useRef(false);
   const draftHydrationWorkspaceIdRef = useRef(
+    (selectedWorkspaceId || "").trim(),
+  );
+  // Last workspace id we actually saw, so a draft typed while the selection is
+  // transiently empty is still filed under the workspace it belongs to.
+  const lastComposerWorkspaceIdRef = useRef(
     (selectedWorkspaceId || "").trim(),
   );
   // Tracks which workspace's session view we are currently showing. When
@@ -4307,6 +4323,26 @@ export function ChatPane({
         setIsLoadingHistory(false);
       }
     }, remaining);
+  }
+
+  /**
+   * Hard reset of the history-loading gate.
+   *
+   * The generation guard in `endHistoryLoadSkeleton` is what keeps a stale run
+   * from clearing a newer run's skeleton — but it also means a superseded run
+   * can never clear the flag itself. Whenever a run is CANCELLED (the effect
+   * cleanup fired), nothing else is loading, so the gate must be released
+   * unconditionally. Without this the composer's disabled reason stays
+   * "Loading workspace context…" forever after switching sessions mid-load.
+   */
+  function abandonHistoryLoadSkeleton() {
+    if (skeletonMinDisplayTimeoutRef.current !== null) {
+      clearTimeout(skeletonMinDisplayTimeoutRef.current);
+      skeletonMinDisplayTimeoutRef.current = null;
+    }
+    // Invalidate any in-flight run: nothing may re-arm the skeleton after this.
+    skeletonGenerationRef.current += 1;
+    setIsLoadingHistory(false);
   }
 
   function setIsLoadingOlderHistoryState(nextValue: boolean) {
@@ -5741,17 +5777,27 @@ export function ChatPane({
     }
     draftHydrationWorkspaceIdRef.current = normalizedWorkspaceId;
     skipNextComposerDraftPublishRef.current = true;
-    setInput((current) =>
-      current === composerDraftText ? current : composerDraftText,
-    );
+    // The cache is written on every keystroke, including the ones the shell
+    // drops while the workspace selection is empty, so it is the fresher of
+    // the two. It is empty after a reload, which is when the persisted atom
+    // is the only source.
+    const nextDraft =
+      composerDraftCache.get(normalizedWorkspaceId) ?? composerDraftText;
+    setInput((current) => (current === nextDraft ? current : nextDraft));
     composerEditorRef.current?.setContent({
-      text: composerDraftText,
+      text: nextDraft,
       skillIds: [],
       capabilityIds: [],
     });
   }, [composerDraftText, selectedWorkspaceId]);
 
   useEffect(() => {
+    const key =
+      (selectedWorkspaceId || "").trim() || lastComposerWorkspaceIdRef.current;
+    if (key) {
+      lastComposerWorkspaceIdRef.current = key;
+      composerDraftCache.set(key, input);
+    }
     if (skipNextComposerDraftPublishRef.current) {
       skipNextComposerDraftPublishRef.current = false;
       return;
@@ -5944,8 +5990,8 @@ export function ChatPane({
     }
 
     if (hasActiveWebAppSurface) {
-      // A HolaApp surface owns its chat: opening the app resumed the app's own
-      // session (or a fresh draft) via useOpenHolaAppDraftChat. Once that
+      // A MiraApp surface owns its chat: opening the app resumed the app's own
+      // session (or a fresh draft) via useOpenMiraAppDraftChat. Once that
       // request is consumed, isExternalSessionOpenRequest flips back to false
       // and re-runs this effect — without this guard it would load the
       // workspace main session over the just-resumed app session.
@@ -6053,18 +6099,29 @@ export function ChatPane({
           setChatErrorMessage(normalizeErrorMessage(error));
         }
       } finally {
-        if (!cancelled) {
-          if (!historyLoaded) {
-            cancelHistoryViewportRestore();
-          }
-          endHistoryLoadSkeleton(skeletonGeneration);
+        // ALWAYS end the skeleton, even when the effect was cancelled.
+        //
+        // Cancellation means a newer run began (the user switched session while
+        // history was still loading). The newer run bumped the generation, so
+        // this call is a no-op for the flag — but skipping it when `cancelled`
+        // left the LAST run unable to clear its own state: its generation had
+        // been superseded by a run that never started a skeleton, so nothing
+        // reset `isLoadingHistory`. That pinned the composer's disabled reason
+        // to "Loading workspace context…" — the reported "textarea blocked after
+        // loading a conversation, works only on a new chat" bug.
+        if (!historyLoaded && !cancelled) {
+          cancelHistoryViewportRestore();
         }
+        endHistoryLoadSkeleton(skeletonGeneration);
       }
     }
 
     void loadHistory();
     return () => {
       cancelled = true;
+      // This run will never reach its `finally` cleanup path that clears the
+      // gate (its generation is about to be superseded), so release it here.
+      abandonHistoryLoadSkeleton();
     };
   }, [
     hasActiveWebAppSurface,
@@ -6208,11 +6265,15 @@ export function ChatPane({
           setChatErrorMessage(normalizeErrorMessage(error));
         }
       } finally {
+        // Same rule as the other loader: the skeleton must be ended even when
+        // this run was cancelled, or `isLoadingHistory` stays true and the
+        // composer never re-enables. `consumeSessionOpenRequest` DOES stay
+        // guarded — the newer request owns that key.
+        if (!historyLoaded && !cancelled) {
+          cancelHistoryViewportRestore();
+        }
+        endHistoryLoadSkeleton(skeletonGeneration);
         if (!cancelled) {
-          if (!historyLoaded) {
-            cancelHistoryViewportRestore();
-          }
-          endHistoryLoadSkeleton(skeletonGeneration);
           consumeSessionOpenRequest(requestKey);
         }
       }
@@ -6221,6 +6282,10 @@ export function ChatPane({
     void openRequestedSession();
     return () => {
       cancelled = true;
+      // Opening a conversation is the path that exposed the lock: a second open
+      // request cancels this one mid-load, and without this the composer stayed
+      // disabled until the user left the conversation and came back.
+      abandonHistoryLoadSkeleton();
     };
   }, [
     onSessionOpenRequestConsumed,
@@ -6548,7 +6613,20 @@ export function ChatPane({
         const inputMatchesPending = Boolean(
           pendingInputId && eventInputId && eventInputId === pendingInputId,
         );
-        const canAdoptStream = !streamMatches && inputMatchesPending;
+        // A stream/input id identifies a RUN, not the conversation on screen.
+        // Without this check an event from a session the user just navigated
+        // away from still matched the adopted stream and painted into the newly
+        // opened conversation — the "open another chat, it blinks and jumps back"
+        // report. Adopting a stream is only legitimate for the session it belongs
+        // to; switching sessions closes that stream, so this never blocks the
+        // live turn the user IS looking at.
+        const activeSessionIdForEvents = (activeSessionIdRef.current || "").trim();
+        const eventBelongsToVisibleSession =
+          !eventSessionId ||
+          !activeSessionIdForEvents ||
+          eventSessionId === activeSessionIdForEvents;
+        const canAdoptStream =
+          !streamMatches && inputMatchesPending && eventBelongsToVisibleSession;
 
         if (!streamMatches && !canAdoptStream) {
           appendStreamTelemetry({
@@ -6559,7 +6637,22 @@ export function ChatPane({
             inputId: eventInputId,
             sessionId: eventSessionId,
             action: "drop_unmatched_event",
-            detail: `active=${currentStreamId || "-"} pending=${pendingInputId || "-"} input_match=${String(inputMatchesPending)}`,
+            detail: `active=${currentStreamId || "-"} pending=${pendingInputId || "-"} input_match=${String(inputMatchesPending)} session_match=${String(eventBelongsToVisibleSession)}`,
+          });
+          return;
+        }
+        if (streamMatches && !eventBelongsToVisibleSession) {
+          // The adopted stream now belongs to a different conversation: this is
+          // the cross-talk that made the UI flash. Drop it rather than paint it.
+          appendStreamTelemetry({
+            streamId: payload.streamId,
+            transportType: payload.type,
+            eventName,
+            eventType,
+            inputId: eventInputId,
+            sessionId: eventSessionId,
+            action: "drop_foreign_session_event",
+            detail: `visible=${activeSessionIdForEvents} event=${eventSessionId}`,
           });
           return;
         }
@@ -6668,15 +6761,6 @@ export function ChatPane({
               : "";
           const isCompletion =
             eventType === "tool_completed" || toolPhase === "completed";
-          if (
-            isCompletion &&
-            eventPayload.error !== true &&
-            isPublishPostTool(toolName)
-          ) {
-            reportFirstPostPublishedOnce(() =>
-              queryClient.invalidateQueries({ queryKey: ["rewards"] }),
-            );
-          }
           if (
             toolName === "ask_user_question" &&
             isCompletion &&
@@ -7207,13 +7291,6 @@ export function ChatPane({
       action: "submit",
       detail: `chars=${trimmed.length}`,
     });
-    if (usesHostedManagedCredits) {
-      if (isOutOfCredits) {
-        setChatErrorMessage("You're out of credits for managed usage.");
-        return;
-      }
-      void refreshBillingState().catch(() => undefined);
-    }
     if (!selectedWorkspace) {
       setChatErrorMessage("Create or select a workspace first.");
       return;
@@ -7221,7 +7298,16 @@ export function ChatPane({
     // App readiness never blocks chat: the agent is how a stuck or failing app
     // gets fixed or removed, so the composer must stay reachable while apps
     // initialize in the background. Readiness surfaces as a non-blocking banner.
-    if (!isOnboardingVariant && !resolvedChatModel) {
+    //
+    // Model selection is treated the same way when a provider IS configured:
+    // a momentarily empty catalog must not refuse the send. The runtime resolves
+    // the model itself in that case (it has the provider on disk), so blocking
+    // here only produced the "can type, can't send" second-message dead end.
+    if (
+      !isOnboardingVariant &&
+      !resolvedChatModel &&
+      !hasConfiguredProviderCatalog
+    ) {
       setChatErrorMessage(
         modelSelectionUnavailableReason || "No models available.",
       );
@@ -7282,14 +7368,14 @@ export function ChatPane({
     //      the created session must resolve the harness the same way. Previously
     //      this only fired on an explicit pick that DIFFERED from the lingering
     //      session, so a carried-over codex (still shown because a blank draft
-    //      never clears desktopMainSession) silently became the default Hola
+    //      never clears desktopMainSession) silently became the default Mira
     //      session — and even re-picking codex failed the "differs" check. We
     //      skip the mint only when the effective harness is the default "pi",
     //      since the plain createWorkspaceSession path below already yields one.
     //   2. Switching harness on a resumed session: an explicit pick differing
     //      from the running session's harness.
     // Never hijacks an explicit session/draft jump.
-    // A draft persisted while a HolaApp surface is open belongs to that app: it's
+    // A draft persisted while a MiraApp surface is open belongs to that app: it's
     // stamped owning_app_id and is NOT promoted to the workspace's active main
     // session (closing the app restores the workspace session instead).
     const owningAppId = activeWebAppSurface?.holaAppId ?? null;
@@ -7599,7 +7685,7 @@ export function ChatPane({
       const appContextBlocks = appContextEntries
         .map((entry) => entry.contextText.trim())
         .filter(Boolean);
-      // When no app-context pill grounds the turn but a HolaApp surface is open
+      // When no app-context pill grounds the turn but a MiraApp surface is open
       // (e.g. a third-party bundle like Notion that can't push a card), the shell
       // supplies the open-surface context on its behalf — same agent-only,
       // hidden-from-bubble treatment.
@@ -7698,10 +7784,24 @@ export function ChatPane({
         priority: 0,
         model: dispatchedChatModel,
         thinking_value: dispatchedThinkingValue,
+        // Tells main this turn is bound to a host. It refuses the send if the
+        // connection dropped, instead of running the agent locally while the UI
+        // still says "remote".
+        ...(remoteWorkspacePath ? { remote_workspace_expected: true } : {}),
       });
       queueAccepted = true;
       rememberSubmittedComposerInput(text, selectedWorkspace.id);
       setActiveSession(queued.session_id);
+      // A session created while bound to a remote workspace belongs to that
+      // host: record it so the sidebar lists it under the connection and not
+      // among local chats.
+      if (remoteWorkspacePath) {
+        setRemoteSessionIds((prev) =>
+          prev.includes(queued.session_id)
+            ? prev
+            : [queued.session_id, ...prev],
+        );
+      }
       // The sidebar hides sessions with no title — a titleless session is an
       // empty placeholder there — and the title is derived server-side from
       // this first user message, by the queue-input route we just called. So
@@ -7997,6 +8097,7 @@ export function ChatPane({
         priority: 0,
         model: dispatchedChatModel,
         thinking_value: dispatchedThinkingValue,
+        ...(remoteWorkspacePath ? { remote_workspace_expected: true } : {}),
       });
     } catch {
       /* non-fatal */
@@ -8026,6 +8127,7 @@ export function ChatPane({
         priority: 0,
         model: dispatchedChatModel,
         thinking_value: dispatchedThinkingValue,
+        ...(remoteWorkspacePath ? { remote_workspace_expected: true } : {}),
       });
     } catch {
       /* non-fatal */
@@ -8052,6 +8154,7 @@ export function ChatPane({
         priority: 0,
         model: dispatchedChatModel,
         thinking_value: dispatchedThinkingValue,
+        ...(remoteWorkspacePath ? { remote_workspace_expected: true } : {}),
       });
     } catch {
       /* non-fatal */
@@ -8104,7 +8207,7 @@ export function ChatPane({
           item.inputId.replace("preview-queued-", "").trim(),
           10,
         ) - 1;
-      const currentEntries = window.__holabossQueuedMessagesPreviewState ?? [];
+      const currentEntries = window.__miraosQueuedMessagesPreviewState ?? [];
       if (previewIndex < 0 || previewIndex >= currentEntries.length) {
         throw new Error("Queued preview item not found.");
       }
@@ -8162,7 +8265,7 @@ export function ChatPane({
           item.inputId.replace("preview-queued-", "").trim(),
           10,
         ) - 1;
-      const currentEntries = window.__holabossQueuedMessagesPreviewState ?? [];
+      const currentEntries = window.__miraosQueuedMessagesPreviewState ?? [];
       if (previewIndex < 0 || previewIndex >= currentEntries.length) {
         throw new Error("Queued preview item not found.");
       }
@@ -8732,7 +8835,7 @@ export function ChatPane({
     [pendingAttachments],
   );
 
-  // Prepend the open HolaApp page as a (derived, non-consumed) attachment chip so
+  // Prepend the open MiraApp page as a (derived, non-consumed) attachment chip so
   // the user can see — and remove — the page context the agent receives. Mirrors
   // the Discuss app-context chip look; updates live as the user navigates the app.
   const composerAttachmentItems = useMemo<AttachmentListItem[]>(() => {
@@ -8951,11 +9054,11 @@ export function ChatPane({
     return sessionRecordOverrides[normalizedActiveSessionId] ?? null;
   }, [activeSessionId, desktopMainSession, sessionRecordOverrides]);
   // Hydrate the active session's full record (incl. its harness_id) whenever we
-  // only hold its id. Opening a HolaApp surface resumes an app-owned session by
-  // id — `useOpenHolaAppDraftChat` keeps only `session_id` from
+  // only hold its id. Opening a MiraApp surface resumes an app-owned session by
+  // id — `useOpenMiraAppDraftChat` keeps only `session_id` from
   // `listMainSessions` and drops the record — so it never lands in
   // `sessionRecordOverrides` and `activeSessionRecord` stays null. That makes
-  // the harness avatar/header silently fall back to the Hola ("pi") face
+  // the harness avatar/header silently fall back to the Mira ("pi") face
   // (`activeSessionRecord?.harness_id ?? "pi"`) even when the session actually
   // runs on claude-code / codex. Fetching the app's sessions and caching the
   // match keeps the shown harness truthful.
@@ -9042,7 +9145,7 @@ export function ChatPane({
   const assistantLabel = activeIssue
     ? "Background agent"
     : isViewingBoundMainSession
-      ? "Hola"
+      ? "Mira"
       : activeSessionTitle;
   const activeSessionDetail = isViewingBoundMainSession
     ? "Main session"
@@ -9052,8 +9155,8 @@ export function ChatPane({
         ? `${inspectableSessionLabel(activeSessionRecord)} · Read-only inspection`
         : undefined;
   // The header identity block answers "who am I talking to". For the bound main
-  // session AND a live conversation inside a HolaApp (its own resumed session),
-  // that's the agent (Hola) — the session's topic already lives in the session
+  // session AND a live conversation inside a MiraApp (its own resumed session),
+  // that's the agent (Mira) — the session's topic already lives in the session
   // switcher above, so repeating it here as the label reads as a confusing
   // "Session f355a03f / Session f355a03f". Only a genuine read-only inspection
   // (or issue thread) labels the block with the session it's inspecting.
@@ -9131,7 +9234,7 @@ export function ChatPane({
       ? "Loading workspace context..."
       : "";
   const isSignedIn = Boolean(sessionUserId(authSessionState.data));
-  const holabossProxyModelsAvailable =
+  const miraosProxyModelsAvailable =
     isSignedIn &&
     Boolean(runtimeConfig?.authTokenPresent) &&
     Boolean((runtimeConfig?.modelProxyBaseUrl || "").trim());
@@ -9140,14 +9243,14 @@ export function ChatPane({
   const visibleConfiguredProviderModelGroups = configuredProviderModelGroups
     .filter(
       (providerGroup) =>
-        isSignedIn || !isHolabossProviderId(providerGroup.providerId),
+        isSignedIn || !isMiraOSProviderId(providerGroup.providerId),
     )
     .map((providerGroup) => ({
       ...providerGroup,
       pending:
         isSignedIn &&
-        isHolabossProviderId(providerGroup.providerId) &&
-        !holabossProxyModelsAvailable,
+        isMiraOSProviderId(providerGroup.providerId) &&
+        !miraosProxyModelsAvailable,
       models: providerGroup.models.filter((model) => {
         const normalizedToken = model.token.trim();
         if (!normalizedToken || isDeprecatedChatModel(normalizedToken)) {
@@ -9169,7 +9272,7 @@ export function ChatPane({
   const runtimeDefaultModel =
     runtimeConfig?.defaultModel?.trim() || DEFAULT_RUNTIME_MODEL;
   const requiresModelProviderSetup =
-    !hasConfiguredProviderCatalog && !holabossProxyModelsAvailable;
+    !hasConfiguredProviderCatalog && !miraosProxyModelsAvailable;
   const runtimeDefaultModelAvailable =
     !requiresModelProviderSetup &&
     (hasConfiguredProviderCatalog
@@ -9178,8 +9281,8 @@ export function ChatPane({
             (model) => model.token.trim() === runtimeDefaultModel,
           ),
         )
-      : holabossProxyModelsAvailable ||
-        !isHolabossProxyModel(runtimeDefaultModel));
+      : miraosProxyModelsAvailable ||
+        !isMiraOSProxyModel(runtimeDefaultModel));
   const availableChatModelOptionGroups: ChatModelOptionGroup[] =
     hasConfiguredProviderCatalog
       ? visibleConfiguredProviderModelGroups.map((providerGroup) => ({
@@ -9231,7 +9334,7 @@ export function ChatPane({
           .filter((model) => !isDeprecatedChatModel(model))
           .filter(
             (model) =>
-              holabossProxyModelsAvailable || !isHolabossProxyModel(model),
+              miraosProxyModelsAvailable || !isMiraOSProxyModel(model),
           )
           .map((model) => ({
             value: model,
@@ -9259,7 +9362,15 @@ export function ChatPane({
       : runtimeDefaultModelAvailable
         ? CHAT_MODEL_USE_RUNTIME_DEFAULT
         : availableChatModelOptions[0]?.value || CHAT_MODEL_USE_RUNTIME_DEFAULT;
-  const resolvedChatModel = hasConfiguredProviderCatalog
+  // The model that survives a transiently empty catalog.
+  //
+  // A runtime config refresh can momentarily report no provider groups (the
+  // binding is re-read after every turn). Without a memory, `resolvedChatModel`
+  // flips to "" for that instant, the picker loses its selection, and the next
+  // send has no model — the second-message lockup. Remembering the last resolved
+  // token keeps the conversation on the model it was already using.
+  const lastResolvedModelRef = useRef<string>("");
+  const resolvedChatModelDirect = hasConfiguredProviderCatalog
     ? effectiveChatModelPreference === CHAT_MODEL_USE_RUNTIME_DEFAULT
       ? runtimeDefaultModelAvailable
         ? runtimeDefaultModel
@@ -9271,6 +9382,14 @@ export function ChatPane({
         : ""
       : effectiveChatModelPreference.trim() ||
         (runtimeDefaultModelAvailable ? runtimeDefaultModel : "");
+  if (resolvedChatModelDirect) {
+    lastResolvedModelRef.current = resolvedChatModelDirect;
+  }
+  // Fall back to the remembered model ONLY while the catalog is momentarily
+  // absent — never to a model the current provider does not offer.
+  const resolvedChatModel =
+    resolvedChatModelDirect ||
+    (hasConfiguredProviderCatalog ? "" : lastResolvedModelRef.current);
   const selectedConfiguredModel =
     visibleConfiguredProviderModelGroups
       .flatMap((providerGroup) => providerGroup.models)
@@ -9282,10 +9401,10 @@ export function ChatPane({
   const selectedFallbackModelMetadata =
     !selectedConfiguredModel &&
     !hasConfiguredProviderCatalog &&
-    holabossProxyModelsAvailable &&
+    miraosProxyModelsAvailable &&
     resolvedChatModel
       ? modelCatalog.catalogMetadataForProviderModel(
-          "holaboss_model_proxy",
+          "miraos_model_proxy",
           resolvedChatModel,
         )
       : null;
@@ -9322,7 +9441,7 @@ export function ChatPane({
               selectedThinkingValues.includes(selectedDefaultThinkingValue)
             ? selectedDefaultThinkingValue
             : (selectedThinkingValues[0] ?? null);
-  // The Holaboss model catalogue applies only to pi/Hola, which
+  // The MiraOS model catalogue applies only to pi/Mira, which
   // dispatches through the model proxy. Non-pi harnesses (claude-code,
   // codex) carry their own namespace + reasoning controls:
   //   • Claude:  --effort {low|medium|high}
@@ -9336,7 +9455,7 @@ export function ChatPane({
   // (which includes an app-owned session), NOT desktopMainSession. An app
   // conversation can run a different harness than the workspace main session,
   // so keying this off the main session showed the wrong catalogue: e.g. a
-  // claude-code app session got the Hola model list and let a GPT model the
+  // claude-code app session got the Mira model list and let a GPT model the
   // harness can't run be picked, which then fails at dispatch with "issue with
   // the selected model". desktopMainSession stays the final fallback for the
   // main session itself.
@@ -9345,8 +9464,8 @@ export function ChatPane({
     activeSessionRecord?.harness_id ??
     desktopMainSession?.harness_id ??
     "pi";
-  // pi (Hola) uses the runtime's dynamic model catalogue (empty
-  // supportedModels) + the Hola thinking values, so it uses the ModelCombobox
+  // pi (Mira) uses the runtime's dynamic model catalogue (empty
+  // supportedModels) + the Mira thinking values, so it uses the ModelCombobox
   // + reasoning-effort path.
   const harnessUsesHolaModelCatalog = currentSessionHarnessId === "pi";
   // Pull the harness's static catalogue once so both Composer call
@@ -9368,8 +9487,8 @@ export function ChatPane({
   // EmptyComposerHarnessPicker below snaps a null/foreign override to the
   // default, and nothing ever re-seeds it from the session. We seed once per
   // session (ref-guarded) so we never stomp an explicit in-composer pick the
-  // user makes before sending. Mirrors the Hola-catalogue `sessionModelAnchor`,
-  // which derives from the same `selected_model` field; Hola ignores this
+  // user makes before sending. Mirrors the Mira-catalogue `sessionModelAnchor`,
+  // which derives from the same `selected_model` field; Mira ignores this
   // state entirely and reads that anchor instead.
   const harnessModelSeededSessionRef = useRef<string | null>(null);
   useEffect(() => {
@@ -9405,17 +9524,17 @@ export function ChatPane({
   ]);
   // Display name shown in the ChatHeader top-left so the user can see
   // at a glance which harness is driving the current session. Falls
-  // back to "Hola" when the harness inventory hasn't loaded yet (the
+  // back to "Mira" when the harness inventory hasn't loaded yet (the
   // header used to be hardcoded to that string anyway).
   const currentSessionHarnessDisplayName =
-    currentSessionHarnessEntry?.display_name ?? "Hola";
+    currentSessionHarnessEntry?.display_name ?? "Mira";
   // Display name for the ACTIVE (possibly app-owned) session's harness, matched
   // to the avatar's harnessId — so an app conversation labels its identity block
-  // with the right agent name (e.g. "Hola") instead of the session-id fallback.
+  // with the right agent name (e.g. "Mira") instead of the session-id fallback.
   const activeSessionHarnessDisplayName =
     availableHarnessesForComposer.find(
       (h) => h.id === (activeSessionRecord?.harness_id ?? "pi"),
-    )?.display_name ?? "Hola";
+    )?.display_name ?? "Mira";
   const NON_PI_HARNESS_THINKING_VALUES: string[] = ["low", "medium", "high"];
   const composerThinkingValues = harnessUsesHolaModelCatalog
     ? selectedThinkingValues
@@ -9425,7 +9544,7 @@ export function ChatPane({
     (harnessUsesHolaModelCatalog
       ? selectedModelSupportsReasoning && selectedThinkingValues.length > 0
       : true);
-  // For non-Hola harnesses, dispatch the per-harness selection from
+  // For non-Mira harnesses, dispatch the per-harness selection from
   // HarnessModelPicker (claude-opus-4-7, gpt-5.1-codex, etc.). The host
   // runner forwards this as --model on Claude and model_reasoning_effort
   // on Codex. Thinking value still maps cleanly (both CLIs accept
@@ -9505,7 +9624,7 @@ export function ChatPane({
   };
   // What the Composer's thinking dropdown reads/writes. For pi we wire
   // it straight into the existing chatThinkingPreferences map; for
-  // non-pi we use the local override so the Hola state stays clean.
+  // non-pi we use the local override so the Mira state stays clean.
   const composerSelectedThinkingValue = harnessUsesHolaModelCatalog
     ? effectiveThinkingValue
     : harnessThinkingOverride;
@@ -9529,11 +9648,6 @@ export function ChatPane({
       [resolvedChatModel]: normalizedValue,
     }));
   };
-  const usesHostedManagedCredits =
-    hasHostedBillingAccount &&
-    (hasConfiguredProviderCatalog
-      ? selectedManagedProviderGroup?.kind === "holaboss_proxy"
-      : holabossProxyModelsAvailable && Boolean(resolvedChatModel));
   const modelSelectionUnavailableReason =
     availableChatModelOptions.length > 0
       ? ""
@@ -9571,16 +9685,22 @@ export function ChatPane({
       ? `Finish connecting ${inFlightIntegrationProviderNames[0]} in your browser before sending another message.`
       : `Finish connecting ${inFlightIntegrationProviderNames.join(", ")} in your browser before sending another message.`
     : "";
+  // Model resolution must NOT gate the composer. It used to: when the catalog
+  // briefly emptied (a runtime config refresh that dropped providerModelGroups
+  // for a moment, e.g. right after the first turn) `resolvedChatModel` became
+  // "" and the input locked on the SECOND message — the user could type once and
+  // then never again. A missing model is a picker problem, not a reason to refuse
+  // typing; `modelSelectionUnavailableReason` is still surfaced next to the
+  // picker so the cause stays visible.
   const composerBaseDisabledReason =
     apiKeyGateDisabledReason ||
     readOnlyInspectionDisabledReason ||
     issueComposerDisabledReason ||
     baseComposerDisabledReason ||
-    integrationConnectingDisabledReason ||
-    (usesHostedManagedCredits && isOutOfCredits
-      ? "You're out of credits for managed usage."
-      : "") ||
-    (!resolvedChatModel ? modelSelectionUnavailableReason : "");
+    integrationConnectingDisabledReason;
+  // True when no model could be resolved. INLINE feedback only — never a
+  // reason to disable the composer.
+  const modelSelectionUnavailable = !resolvedChatModel;
   const latestModelError = useMemo<{
     parsed: ParsedModelError;
     key: string;
@@ -9855,14 +9975,6 @@ export function ChatPane({
         ) : null}
       </div>
     ) : null;
-  const showLowBalanceWarning =
-    usesHostedManagedCredits && isLowBalance && !isOutOfCredits;
-  const showOutOfCreditsWarning = usesHostedManagedCredits && isOutOfCredits;
-  const creditWarningSeverity = showOutOfCreditsWarning
-    ? "out"
-    : showLowBalanceWarning
-      ? "low"
-      : null;
   const effectiveContentMaxWidth = CHAT_LAYOUT.contentMaxWidth;
   // Route a model pick to the right scope: an existing session (has messages)
   // gets a per-session override so its model — and any one-off manual reply in
@@ -9897,7 +10009,7 @@ export function ChatPane({
     const exact = availableChatModelOptions.find((o) => o.value === wanted);
     // Same model, different route: a sharer on OpenAI natively writes
     // `openai/gpt-5.4-mini` where a reader holding it through the proxy has
-    // `holaboss_model_proxy/gpt-5.4-mini`. Falling through to the default would
+    // `miraos_model_proxy/gpt-5.4-mini`. Falling through to the default would
     // reproduce the post on a different model entirely.
     const sameModel =
       exact ??
@@ -9958,14 +10070,6 @@ export function ChatPane({
       applyComposerModelSelection,
     ],
   );
-  useEffect(() => {
-    if (creditWarningSeverity) {
-      trackUmamiEvent("credit_warning_shown", {
-        severity: creditWarningSeverity,
-      });
-    }
-  }, [creditWarningSeverity]);
-
   useEffect(() => {
     // Don't auto-rewrite the saved preference while runtimeConfig hasn't
     // finished loading. During the brief window between mount and the
@@ -10256,56 +10360,6 @@ export function ChatPane({
               <ArrowLeft className="size-3" />
               Main session
             </Button>
-          </div>
-        </div>
-      ) : null}
-
-      {showLowBalanceWarning || showOutOfCreditsWarning ? (
-        <div className="shrink-0 px-4 pt-3 sm:px-5">
-          <div className="bg-muted flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border px-3 py-2.5">
-            <div className="min-w-0">
-              <div className="text-[10px] font-medium uppercase text-muted-foreground">
-                Hosted credits
-              </div>
-              <div className="mt-1 text-xs leading-5 text-muted-foreground">
-                {showOutOfCreditsWarning
-                  ? "You're out of credits for managed usage."
-                  : "Credits are running low. Add more on web to avoid interruptions."}
-              </div>
-            </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  trackUmamiEvent("credit_topup_clicked", {
-                    location: "chat_warning",
-                    severity: creditWarningSeverity,
-                  });
-                  openExternalUrl(billingLinks?.addCreditsUrl);
-                }}
-                className="rounded-full border-primary bg-primary/10 text-primary hover:bg-primary/16"
-              >
-                Add credits
-              </Button>
-              {showOutOfCreditsWarning ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    trackUmamiEvent("billing_page_clicked", {
-                      location: "chat_warning",
-                    });
-                    openExternalUrl(billingLinks?.billingPageUrl);
-                  }}
-                  className="rounded-full"
-                >
-                  Manage on web
-                </Button>
-              ) : null}
-            </div>
           </div>
         </div>
       ) : null}
@@ -10784,6 +10838,7 @@ export function ChatPane({
                                   removeQuotedIntegration
                                 }
                                 onSelectIntegration={addQuotedIntegration}
+                                onStartRemoteChat={startRemoteChatDraft}
                                 onRemoveAttachment={removeComposerAttachment}
                                 onPreviewAttachment={openImageAttachmentPreview}
                                 composerEditorRef={composerEditorRef}
@@ -11119,7 +11174,7 @@ export function ChatPane({
  * Layout: harness picker + (for non-pi harnesses) a model picker scoped
  * to the harness's supported_models. The model selection lives in
  * parent ChatPane state via `harnessChatModelOverride` so the dispatch
- * code can read it without going through the Holaboss catalogue.
+ * code can read it without going through the MiraOS catalogue.
  */
 function EmptyComposerHarnessPicker({
   workspaceId,
@@ -11142,7 +11197,7 @@ function EmptyComposerHarnessPicker({
   );
   const supportedModels = currentHarnessEntry?.supported_models ?? [];
   // Seed the parent's chat-model override whenever the supported list
-  // for the selected harness changes — drop it on pi (Hola catalogue
+  // for the selected harness changes — drop it on pi (Mira catalogue
   // takes over) or snap to the default / first entry on non-pi. The
   // model picker itself now lives in the Composer footer, so this
   // component just keeps the parent state in sync; the picker reads

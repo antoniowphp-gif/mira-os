@@ -22,7 +22,7 @@ const repoRoot = path.resolve(scriptDir, "..");
 const runtimePlatform = resolveRuntimePlatform();
 const stageParentDir = path.join(repoRoot, "out");
 const stageDir = path.join(stageParentDir, runtimeBundleDirName(runtimePlatform));
-const defaultLocalRuntimeDir = path.join(os.tmpdir(), `holaboss-runtime-${runtimePlatform}-full`);
+const defaultLocalRuntimeDir = path.join(os.tmpdir(), `miraos-runtime-${runtimePlatform}-full`);
 
 function log(message) {
   process.stdout.write(`[stage-runtime] ${message}\n`);
@@ -47,7 +47,15 @@ async function firstExistingPath(paths) {
 }
 
 async function ensureCleanStageDir() {
-  await fs.rm(stageDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  // The previous dev run keeps handles on the staged runtime (the embedded
+  // api-server holds its own dist open), so a short retry budget loses the race
+  // on Windows and fails the whole predev with ENOTEMPTY.
+  await fs.rm(stageDir, {
+    recursive: true,
+    force: true,
+    maxRetries: 20,
+    retryDelay: 500,
+  });
   await fs.mkdir(stageParentDir, { recursive: true });
 }
 
@@ -77,7 +85,7 @@ async function syncStageCacheKey(sourceDir) {
 
 async function extractRuntimeTarball(tarballPath) {
   log(`extracting runtime tarball from ${tarballPath}`);
-  const extractDir = await fs.mkdtemp(path.join(os.tmpdir(), "holaboss-runtime-extract-"));
+  const extractDir = await fs.mkdtemp(path.join(os.tmpdir(), "miraos-runtime-extract-"));
   await execFileAsync("tar", ["-xzf", tarballPath, "-C", extractDir]);
 
   const entries = await fs.readdir(extractDir);
@@ -105,8 +113,8 @@ async function extractRuntimeTarball(tarballPath) {
 async function downloadRuntimeTarball(url, destinationTarball) {
   log(`downloading runtime tarball from ${url}`);
   const headers = {};
-  if (process.env.HOLABOSS_RUNTIME_BUNDLE_TOKEN) {
-    headers.Authorization = `Bearer ${process.env.HOLABOSS_RUNTIME_BUNDLE_TOKEN}`;
+  if (process.env.MIRAOS_RUNTIME_BUNDLE_TOKEN) {
+    headers.Authorization = `Bearer ${process.env.MIRAOS_RUNTIME_BUNDLE_TOKEN}`;
   }
 
   const response = await fetch(url, { headers });
@@ -138,9 +146,9 @@ async function validateStageDir() {
 // Incremental copy gate: the upstream packager script writes a
 // .cache-key into its OUTPUT_ROOT. If our staged copy carries the same
 // key already, the underlying ~800MB cp is pointless. Skip and reuse
-// the existing stage. Bypass with HOLABOSS_RUNTIME_FORCE_STAGE=1.
+// the existing stage. Bypass with MIRAOS_RUNTIME_FORCE_STAGE=1.
 async function tryReuseStagedBundle(sourceDir) {
-  if (process.env.HOLABOSS_RUNTIME_FORCE_STAGE === "1") {
+  if (process.env.MIRAOS_RUNTIME_FORCE_STAGE === "1") {
     return false;
   }
   const sourceKeyPath = path.join(sourceDir, ".cache-key");
@@ -161,9 +169,9 @@ async function tryReuseStagedBundle(sourceDir) {
 }
 
 async function stageRuntimeBundle() {
-  const runtimeDir = process.env.HOLABOSS_RUNTIME_DIR?.trim();
-  const runtimeTarball = process.env.HOLABOSS_RUNTIME_TARBALL?.trim();
-  const runtimeBundleUrl = process.env.HOLABOSS_RUNTIME_BUNDLE_URL?.trim();
+  const runtimeDir = process.env.MIRAOS_RUNTIME_DIR?.trim();
+  const runtimeTarball = process.env.MIRAOS_RUNTIME_TARBALL?.trim();
+  const runtimeBundleUrl = process.env.MIRAOS_RUNTIME_BUNDLE_URL?.trim();
 
   // Fast path: when the source is a local dir AND its .cache-key matches
   // our staged copy's .cache-key, we don't need to do anything. Validate
@@ -190,7 +198,7 @@ async function stageRuntimeBundle() {
   }
 
   if (runtimeBundleUrl) {
-    const downloadDir = await fs.mkdtemp(path.join(os.tmpdir(), "holaboss-runtime-download-"));
+    const downloadDir = await fs.mkdtemp(path.join(os.tmpdir(), "miraos-runtime-download-"));
     const downloadPath = path.join(downloadDir, `runtime-${runtimePlatform}.tar.gz`);
     await downloadRuntimeTarball(runtimeBundleUrl, downloadPath);
     await extractRuntimeTarball(downloadPath);
@@ -207,14 +215,14 @@ async function stageRuntimeBundle() {
   }
 
   throw new Error(
-    "No runtime bundle source found. Set HOLABOSS_RUNTIME_DIR, HOLABOSS_RUNTIME_TARBALL, or HOLABOSS_RUNTIME_BUNDLE_URL, or run npm run prepare:runtime:local first."
+    "No runtime bundle source found. Set MIRAOS_RUNTIME_DIR, MIRAOS_RUNTIME_TARBALL, or MIRAOS_RUNTIME_BUNDLE_URL, or run npm run prepare:runtime:local first."
   );
 }
 
 stageRuntimeBundle()
   // On Windows, also tar the staged tree into a single archive the installer
   // ships in place of ~41k loose files (see archive-runtime-bundle.mjs). No-op
-  // on macOS/Linux and when HOLABOSS_RUNTIME_NO_ARCHIVE=1.
+  // on macOS/Linux and when MIRAOS_RUNTIME_NO_ARCHIVE=1.
   .then(() => archiveRuntimeBundle())
   .catch((error) => {
     const message = error instanceof Error ? error.message : String(error);

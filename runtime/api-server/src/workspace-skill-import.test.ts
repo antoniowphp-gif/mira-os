@@ -10,6 +10,7 @@ import {
   importSkillFromGithub,
   mapSkillFrontmatter,
   parseGithubSkillRef,
+  previewSkillsFromGithub,
   SkillImportError,
   slugifySkillId,
 } from "./workspace-skill-import.js";
@@ -64,11 +65,11 @@ test("mapSkillFrontmatter: keeps body verbatim when name matches and no allowed-
   assert.equal(mapped.description, "Work with PDFs.");
 });
 
-test("mapSkillFrontmatter: maps allowed-tools to holaboss_granted_tools", () => {
+test("mapSkillFrontmatter: maps allowed-tools to miraos_granted_tools", () => {
   const raw = "---\nname: pdf\ndescription: Work with PDFs.\nallowed-tools: bash, python\n---\n# PDF\nbody\n";
   const mapped = mapSkillFrontmatter(raw, "pdf");
   assert.deepEqual(mapped.grantedTools, ["bash", "python"]);
-  assert.match(mapped.content, /holaboss_granted_tools/);
+  assert.match(mapped.content, /miraos_granted_tools/);
   assert.doesNotMatch(mapped.content, /allowed-tools/);
 });
 
@@ -101,17 +102,21 @@ function mkTmp(prefix: string): string {
   return dir;
 }
 
-async function buildRepoTarball(): Promise<Buffer> {
+async function buildRepoTarball(options: { includeScript?: boolean; body?: string } = {}): Promise<Buffer> {
   const src = mkTmp("hb-skill-src-");
   const skillDir = path.join(src, "repo-main", "skills", "pdf");
-  fs.mkdirSync(path.join(skillDir, "scripts"), { recursive: true });
+  fs.mkdirSync(skillDir, { recursive: true });
   fs.writeFileSync(
     path.join(skillDir, "SKILL.md"),
-    "---\nname: pdf\ndescription: Use when working with PDF files.\nallowed-tools: bash, python\n---\n# PDF\n\nExtract text.\n",
+    `---\nname: pdf\ndescription: Use when working with PDF files.\nallowed-tools: bash, python\n---\n# PDF\n\n${options.body ?? "Extract text."}\n`,
   );
-  const scriptPath = path.join(skillDir, "scripts", "run.sh");
-  fs.writeFileSync(scriptPath, "#!/bin/sh\necho hi\n");
-  fs.chmodSync(scriptPath, 0o755);
+  if (options.includeScript !== false) {
+    const scriptsDir = path.join(skillDir, "scripts");
+    fs.mkdirSync(scriptsDir);
+    const scriptPath = path.join(scriptsDir, "run.sh");
+    fs.writeFileSync(scriptPath, "#!/bin/sh\necho hi\n");
+    fs.chmodSync(scriptPath, 0o755);
+  }
 
   const tarPath = path.join(src, "archive.tgz");
   await tar.c({ gzip: true, cwd: src, file: tarPath }, ["repo-main"]);
@@ -126,20 +131,26 @@ test("importSkillFromGithub: extracts folder, maps frontmatter, writes all files
   const result = await importSkillFromGithub({
     workspaceDir,
     url: "https://github.com/acme/repo/tree/main/skills/pdf",
+    includeContent: true,
   });
 
-  assert.equal(result.id, "pdf");
+  assert.equal(result.id, "repo-skills");
   assert.equal(result.replaced, false);
   assert.deepEqual(result.granted_tools, ["bash", "python"]);
+  assert.ok(result.content);
+  assert.match(result.content, /name: repo-skills/);
+  assert.match(result.content, /miraos_granted_tools/);
 
-  const skillMd = fs.readFileSync(path.join(workspaceDir, "skills", "pdf", "SKILL.md"), "utf8");
-  assert.match(skillMd, /name: pdf/);
-  assert.match(skillMd, /holaboss_granted_tools/);
+  const skillMd = fs.readFileSync(path.join(workspaceDir, "skills", "repo-skills", "SKILL.md"), "utf8");
+  assert.match(skillMd, /name: repo-skills/);
+  assert.match(skillMd, /miraos_granted_tools/);
   assert.doesNotMatch(skillMd, /allowed-tools/);
 
-  const script = path.join(workspaceDir, "skills", "pdf", "scripts", "run.sh");
+  const script = path.join(workspaceDir, "skills", "repo-skills", "scripts", "run.sh");
   assert.ok(fs.existsSync(script), "bundled script should be materialized");
-  assert.ok((fs.statSync(script).mode & 0o111) !== 0, "executable bit should be preserved");
+  if (process.platform !== "win32") {
+    assert.ok((fs.statSync(script).mode & 0o111) !== 0, "executable bit should be preserved");
+  }
 });
 
 test("importSkillFromGithub: re-import reports replaced=true", async () => {
@@ -151,6 +162,118 @@ test("importSkillFromGithub: re-import reports replaced=true", async () => {
   await importSkillFromGithub({ workspaceDir, url });
   const second = await importSkillFromGithub({ workspaceDir, url });
   assert.equal(second.replaced, true);
+});
+
+test("importSkillFromGithub updates the same canonical source across refs", async () => {
+  const tarball = await buildRepoTarball();
+  globalThis.fetch = (async () => new Response(new Uint8Array(tarball), { status: 200 })) as typeof fetch;
+  const workspaceDir = mkTmp("hb-skill-ws-");
+  const firstUrl = "https://github.com/acme/claude-skill-awesome.git/tree/main/skills/pdf";
+  const secondUrl = "https://github.com/acme/claude-skill-awesome/tree/release/skills/pdf";
+
+  const first = await importSkillFromGithub({ workspaceDir, url: firstUrl });
+  const second = await importSkillFromGithub({ workspaceDir, url: secondUrl });
+  const skillDir = path.join(workspaceDir, "skills", "awesome-skills");
+  const ownership = JSON.parse(fs.readFileSync(path.join(skillDir, ".miraos-source.json"), "utf8")) as {
+    sourceId: string;
+  };
+
+  assert.equal(first.id, "awesome-skills");
+  assert.equal(second.id, first.id);
+  assert.equal(second.replaced, true);
+  assert.equal(ownership.sourceId, "github:acme/claude-skill-awesome/skills/pdf");
+  assert.equal(
+    fs.readdirSync(path.join(workspaceDir, "skills")).filter((entry) => fs.existsSync(path.join(workspaceDir, "skills", entry, "SKILL.md"))).length,
+    1,
+  );
+});
+
+test("importSkillFromGithub removes stale managed files and overwrites edits", async () => {
+  const initialTarball = await buildRepoTarball();
+  globalThis.fetch = (async () => new Response(new Uint8Array(initialTarball), { status: 200 })) as typeof fetch;
+  const workspaceDir = mkTmp("hb-skill-ws-");
+  const url = "https://github.com/acme/repo";
+  const first = await importSkillFromGithub({ workspaceDir, url });
+  const skillDir = path.join(workspaceDir, "skills", first.id);
+  fs.writeFileSync(path.join(skillDir, "SKILL.md"), "local edit");
+  fs.mkdirSync(path.join(skillDir, "references"), { recursive: true });
+  fs.writeFileSync(path.join(skillDir, "references", "stale.md"), "stale");
+
+  const updatedTarball = await buildRepoTarball({ includeScript: false, body: "Updated from GitHub." });
+  globalThis.fetch = (async () => new Response(new Uint8Array(updatedTarball), { status: 200 })) as typeof fetch;
+  const updated = await importSkillFromGithub({ workspaceDir, url });
+
+  assert.equal(updated.replaced, true);
+  assert.match(fs.readFileSync(path.join(skillDir, "SKILL.md"), "utf8"), /Updated from GitHub/);
+  assert.equal(fs.existsSync(path.join(skillDir, "scripts", "run.sh")), false);
+  assert.equal(fs.existsSync(path.join(skillDir, "references", "stale.md")), false);
+  assert.equal(updated.files.some((file) => file.path === ".miraos-source.json"), false);
+});
+
+test("importSkillFromGithub preserves a colliding different source", async () => {
+  const tarball = await buildRepoTarball();
+  globalThis.fetch = (async () => new Response(new Uint8Array(tarball), { status: 200 })) as typeof fetch;
+  const workspaceDir = mkTmp("hb-skill-ws-");
+
+  const first = await importSkillFromGithub({
+    workspaceDir,
+    url: "https://github.com/acme/repo/tree/main/skills/pdf",
+  });
+  const second = await importSkillFromGithub({
+    workspaceDir,
+    url: "https://github.com/other/repo/tree/main/skills/pdf",
+  });
+  const skillRoot = path.join(workspaceDir, "skills");
+  const skillDirs = fs
+    .readdirSync(skillRoot)
+    .filter((entry) => fs.existsSync(path.join(skillRoot, entry, "SKILL.md")));
+
+  assert.notEqual(first.id, second.id);
+  assert.match(second.id, /^repo-skills-[a-f0-9]+$/);
+  assert.equal(skillDirs.length, 2);
+  assert.match(fs.readFileSync(path.join(skillRoot, first.id, "SKILL.md"), "utf8"), /name: repo-skills/);
+  assert.match(fs.readFileSync(path.join(skillRoot, second.id, "SKILL.md"), "utf8"), new RegExp(`name: ${second.id}`));
+});
+
+test("importSkillFromGithub installs the selected candidate path", async () => {
+  const tarball = await buildMultiSkillTarball();
+  globalThis.fetch = (async () => new Response(new Uint8Array(tarball), { status: 200 })) as typeof fetch;
+  const workspaceDir = mkTmp("hb-skill-ws-");
+
+  const imported = await importSkillFromGithub({
+    workspaceDir,
+    url: "https://github.com/acme/skill-collection",
+    skillPath: "skills/csv",
+  });
+
+  assert.equal(imported.id, "csv");
+  assert.ok(fs.existsSync(path.join(workspaceDir, "skills", "csv", "SKILL.md")));
+  assert.equal(fs.existsSync(path.join(workspaceDir, "skills", "pdf", "SKILL.md")), false);
+});
+
+test("importSkillFromGithub leaves the old install intact when staging fails", async () => {
+  const tarball = await buildRepoTarball();
+  globalThis.fetch = (async () => new Response(new Uint8Array(tarball), { status: 200 })) as typeof fetch;
+  const workspaceDir = mkTmp("hb-skill-ws-");
+  const url = "https://github.com/acme/repo";
+  const first = await importSkillFromGithub({ workspaceDir, url });
+  const skillDir = path.join(workspaceDir, "skills", first.id);
+  const originalContent = fs.readFileSync(path.join(skillDir, "SKILL.md"), "utf8");
+  const originalCopyFileSync = fs.copyFileSync;
+  fs.copyFileSync = ((source, destination, ...args) => {
+    if (String(source).endsWith("run.sh")) {
+      throw new Error("simulated staging failure");
+    }
+    return originalCopyFileSync(source, destination, ...args);
+  }) as typeof fs.copyFileSync;
+
+  try {
+    await assert.rejects(importSkillFromGithub({ workspaceDir, url }), /simulated staging failure/);
+  } finally {
+    fs.copyFileSync = originalCopyFileSync;
+  }
+
+  assert.equal(fs.readFileSync(path.join(skillDir, "SKILL.md"), "utf8"), originalContent);
 });
 
 // A bare-repo URL (root has no SKILL.md) still installs when the repo keeps its
@@ -165,8 +288,8 @@ test("importSkillFromGithub: bare repo URL auto-discovers a lone skill folder", 
     url: "https://github.com/acme/repo", // bare repo, no sub-path
   });
 
-  assert.equal(result.id, "pdf");
-  assert.ok(fs.existsSync(path.join(workspaceDir, "skills", "pdf", "SKILL.md")));
+  assert.equal(result.id, "repo-skills");
+  assert.ok(fs.existsSync(path.join(workspaceDir, "skills", "repo-skills", "SKILL.md")));
 });
 
 async function buildMultiSkillTarball(): Promise<Buffer> {
@@ -183,6 +306,68 @@ async function buildMultiSkillTarball(): Promise<Buffer> {
   await tar.c({ gzip: true, cwd: src, file: tarPath }, ["repo-main"]);
   return fs.readFileSync(tarPath);
 }
+
+async function buildRootSkillTarball(): Promise<Buffer> {
+  const src = mkTmp("hb-skill-src-");
+  const skillDir = path.join(src, "repo-main");
+  fs.mkdirSync(skillDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(skillDir, "SKILL.md"),
+    "---\nname: root-helper\ndescription: Help with root files.\n---\n# Root helper\n",
+  );
+  const tarPath = path.join(src, "archive.tgz");
+  await tar.c({ gzip: true, cwd: src, file: tarPath }, ["repo-main"]);
+  return fs.readFileSync(tarPath);
+}
+
+test("previewSkillsFromGithub finds a root SKILL.md", async () => {
+  const tarball = await buildRootSkillTarball();
+  globalThis.fetch = (async () => new Response(new Uint8Array(tarball), { status: 200 })) as typeof fetch;
+
+  const candidates = await previewSkillsFromGithub({ url: "https://github.com/acme/root-helper" });
+  assert.equal(candidates.length, 1);
+  assert.equal(candidates[0]?.skillPath, "");
+  assert.equal(candidates[0]?.id, "root-helper");
+  assert.equal(candidates[0]?.description, "Help with root files.");
+});
+
+test("previewSkillsFromGithub finds one immediate skills folder", async () => {
+  const tarball = await buildRepoTarball();
+  globalThis.fetch = (async () => new Response(new Uint8Array(tarball), { status: 200 })) as typeof fetch;
+
+  const candidates = await previewSkillsFromGithub({ url: "https://github.com/acme/repo" });
+  assert.deepEqual(
+    candidates.map(({ skillPath, description }) => ({ skillPath, description })),
+    [{ skillPath: "skills/pdf", description: "Use when working with PDF files." }],
+  );
+});
+
+test("previewSkillsFromGithub returns all immediate skills for a repository URL", async () => {
+  const tarball = await buildMultiSkillTarball();
+  globalThis.fetch = (async () => new Response(new Uint8Array(tarball), { status: 200 })) as typeof fetch;
+
+  const candidates = await previewSkillsFromGithub({ url: "https://github.com/acme/repo" });
+  assert.deepEqual(
+    candidates.map(({ skillPath, description }) => ({ skillPath, description })),
+    [
+      { skillPath: "skills/csv", description: "Use for csv files." },
+      { skillPath: "skills/pdf", description: "Use for pdf files." },
+    ],
+  );
+});
+
+test("previewSkillsFromGithub limits a tree URL to its selected folder", async () => {
+  const tarball = await buildMultiSkillTarball();
+  globalThis.fetch = (async () => new Response(new Uint8Array(tarball), { status: 200 })) as typeof fetch;
+
+  const candidates = await previewSkillsFromGithub({
+    url: "https://github.com/acme/repo/tree/main/skills/csv",
+  });
+  assert.deepEqual(
+    candidates.map(({ skillPath, description }) => ({ skillPath, description })),
+    [{ skillPath: "skills/csv", description: "Use for csv files." }],
+  );
+});
 
 // A collection with several skills can't be auto-resolved — the error tells the
 // user to point the URL at one skill folder.

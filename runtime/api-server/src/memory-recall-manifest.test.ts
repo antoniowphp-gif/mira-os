@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, test } from "node:test";
 
-import { RuntimeStateStore, type MemoryEntryRecord } from "@holaboss/runtime-state-store";
+import { RuntimeStateStore, type MemoryEntryRecord } from "@miraos/runtime-state-store";
 
 import { recalledMemoryContextFromManifest } from "./memory-recall-manifest.js";
 import {

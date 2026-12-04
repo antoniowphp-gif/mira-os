@@ -4,13 +4,12 @@ import test from "node:test";
 import { listHarnessHostPlugins, requireHarnessHostPluginByCommand, resolveHarnessHostPluginByCommand } from "./harness-registry.js";
 
 test("listHarnessHostPlugins exposes registered harness host plugins", () => {
+  // pi is the only harness this fork ships; the external CLI harnesses
+  // (claude-code, codex) are unregistered, so they are never resolvable and
+  // legacy invocations fall back to pi.
   assert.deepEqual(
     listHarnessHostPlugins().map((plugin) => ({ id: plugin.id, command: plugin.command })),
-    [
-      { id: "pi", command: "run-pi" },
-      { id: "claude-code", command: "run-claude-code" },
-      { id: "codex", command: "run-codex" },
-    ]
+    [{ id: "pi", command: "run-pi" }]
   );
 });
 

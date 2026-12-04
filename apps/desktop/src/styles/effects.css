@@ -23,7 +23,7 @@
 }
 
 .theme-header-surface {
-  background: color-mix(in oklch, var(--card) 80%, transparent);
+  background: var(--card);
 }
 
 .focus-shell {
@@ -37,32 +37,19 @@
   box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 20%, transparent);
 }
 
-/* ---- OS vibrancy ----
-   Window-level translucent surface so OS-native material (vibrancy on
-   macOS, mica/acrylic on Windows) shows through. We mix toward
-   transparent rather than fully transparent so a missing material
-   still falls back to a tinted theme color. */
+/* Theme surfaces stay opaque so the selected palette is the only visual
+   layer. The previous OS vibrancy/mica composition made the chatbot colors
+   look washed out by mixing desktop material through the renderer. */
 html[data-platform="darwin"],
 html[data-platform="darwin"] body,
 html[data-platform="win32"],
 html[data-platform="win32"] body {
-  background: color-mix(in oklch, var(--background) 60%, transparent);
+  background: var(--background);
 }
 
-/* Dark mode: lower the tint floor (40% vs light's 60%) so OS vibrancy
-   shows through near-black backgrounds while keeping the canvas readable. */
-html[data-platform="darwin"][data-theme$="-dark"],
-html[data-platform="darwin"][data-theme$="-dark"] body,
-html[data-platform="win32"][data-theme$="-dark"],
-html[data-platform="win32"][data-theme$="-dark"] body {
-  background: color-mix(in oklch, var(--background) 40%, transparent);
-}
-
-/* Dark pane surfaces: 78% solid lets OS vibrancy bleed through PaneCard's
-   backdrop-blur, composing into real frosted glass while keeping text legible. */
-html[data-platform="darwin"][data-theme$="-dark"] [data-pane-card="true"],
-html[data-platform="win32"][data-theme$="-dark"] [data-pane-card="true"] {
-  background: color-mix(in oklch, var(--card) 78%, transparent);
+html[data-platform="darwin"] [data-pane-card="true"],
+html[data-platform="win32"] [data-pane-card="true"] {
+  background: var(--card);
 }
 
 /* Kill focus ring on nav-style buttons in the sidebar. The orange
@@ -77,24 +64,16 @@ html[data-platform="win32"][data-theme$="-dark"] [data-pane-card="true"] {
   --tw-ring-offset-shadow: 0 0 #0000;
 }
 
-/* Sidebar uses its own token so it can sit a notch darker than --card and
-   read as recessed chrome (vs. an elevated content card). Override per-mode
-   so the dark pane-card rule above doesn't claim the surface. */
+/* Sidebar uses its own opaque token so it remains distinct from cards. */
 html[data-platform="darwin"] [data-pane-card="true"][data-pane-role="sidebar"],
 html[data-platform="win32"] [data-pane-card="true"][data-pane-role="sidebar"] {
-  background: color-mix(in oklch, var(--sidebar) 76%, transparent);
-}
-html[data-platform="darwin"][data-theme$="-dark"]
-  [data-pane-card="true"][data-pane-role="sidebar"],
-html[data-platform="win32"][data-theme$="-dark"]
-  [data-pane-card="true"][data-pane-role="sidebar"] {
-  background: color-mix(in oklch, var(--sidebar) 70%, transparent);
+  background: var(--sidebar);
 }
 
-/* Loading shells: mostly solid for legibility, hint of OS material. */
+/* Loading shells use the same opaque card surface as the active palette. */
 html[data-platform="darwin"] .theme-shell,
 html[data-platform="win32"] .theme-shell {
-  background: color-mix(in oklch, var(--card) 88%, transparent);
+  background: var(--card);
 }
 
 /* ---- Decorative theme elements ---- */

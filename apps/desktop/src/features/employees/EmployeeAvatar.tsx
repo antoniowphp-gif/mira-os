@@ -1,12 +1,12 @@
-// The identity badge for a HolaEmployee. The permanent preset "Hola" employee IS
-// the product's own agent, so it wears the canonical Hola mascot (the same hosted
-// image the ChatPane uses for the Hola brain, and the web roster uses for the preset
-// card) rather than an arbitrary derived emoji — that's the "Hola icon" users expect
+// The identity badge for a HolaEmployee. The permanent preset "Mira" employee IS
+// the product's own agent, so it wears the canonical Mira mascot (the same hosted
+// image the ChatPane uses for the Mira brain, and the web roster uses for the preset
+// card) rather than an arbitrary derived emoji — that's the "Mira icon" users expect
 // to see, identical everywhere. Every other employee gets its deterministic color +
 // emoji (or name initial). `className` carries size + rounding so callers keep their
 // own dimensions/shape.
 
-import { HOLA_AVATAR_URL } from "@/components/ui/agent-avatar";
+import { MIRA_AVATAR_URL } from "@/components/ui/agent-avatar";
 
 type EmployeeAvatarProps = {
   avatar?: { color: string; emoji: string } | null;
@@ -24,11 +24,11 @@ export function EmployeeAvatar({
   if (preset) {
     return (
       <img
-        alt="Hola"
+        alt="Mira"
         className={`shrink-0 select-none object-cover ${className}`}
         decoding="async"
         loading="lazy"
-        src={HOLA_AVATAR_URL}
+        src={MIRA_AVATAR_URL}
       />
     );
   }

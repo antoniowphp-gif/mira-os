@@ -4,7 +4,7 @@ import { HarnessPicker } from "./HarnessPicker";
 /**
  * Quiet runtime-context footer that visually attaches to the bottom of the
  * composer on new-session surfaces (the gray tray peeking out from beneath).
- * The harness is the subject on the left ("Running in Hola ▾").
+ * The harness is the subject on the left ("Running in Mira ▾").
  */
 export function RuntimeContextBar({
   selectedHarnessId,

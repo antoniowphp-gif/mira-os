@@ -33,7 +33,7 @@ on:
         required: true
         type: string
       release_title:
-        description: Optional GitHub release title (defaults to holaOS <version> Linux runtime)
+        description: Optional GitHub release title (defaults to MiraOS <version> Linux runtime)
         required: false
         type: string
       prerelease:
@@ -55,9 +55,9 @@ permissions:
 
 env:
   RUNTIME_RELEASE_REPO: ${{ github.repository }}
-  RUNTIME_ASSET_NAME: holaOS-runtime-linux-x64.tar.gz
-  RUNTIME_MANIFEST_NAME: holaOS-runtime-linux-x64.json
-  RUNTIME_CHECKSUM_ASSET_NAME: holaOS-runtime-linux-x64.tar.gz.sha256
+  RUNTIME_ASSET_NAME: MiraOS-runtime-linux-x64.tar.gz
+  RUNTIME_MANIFEST_NAME: MiraOS-runtime-linux-x64.json
+  RUNTIME_CHECKSUM_ASSET_NAME: MiraOS-runtime-linux-x64.tar.gz.sha256
 
 jobs:
   publish-linux-runtime:
@@ -76,15 +76,15 @@ jobs:
           set -euo pipefail
 
           release_tag="${{ inputs.release_tag }}"
-          if ! printf '%s' "${release_tag}" | grep -Eq '^holaOS-[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "release_tag must match holaOS-YYYY.MDD.R; got ${release_tag}" >&2
+          if ! printf '%s' "${release_tag}" | grep -Eq '^MiraOS-[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "release_tag must match MiraOS-YYYY.MDD.R; got ${release_tag}" >&2
             exit 1
           fi
 
-          release_version="${release_tag#holaOS-}"
+          release_version="${release_tag#MiraOS-}"
           release_title="${{ inputs.release_title }}"
           if [ -z "${release_title}" ]; then
-            release_title="holaOS ${release_version} Linux runtime"
+            release_title="MiraOS ${release_version} Linux runtime"
           fi
 
           release_channel="${{ inputs.release_channel }}"
@@ -112,7 +112,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.3.6
+          bun-version: 1.4.4
 
       - name: Setup Node 24
         uses: actions/setup-node@v7
@@ -136,8 +136,8 @@ jobs:
         shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          HOLABOSS_RUNTIME_VERSION: ${{ steps.release_meta.outputs.release_tag }}
-          HOLABOSS_RUNTIME_BUILD_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
+          MIRAOS_RUNTIME_VERSION: ${{ steps.release_meta.outputs.release_tag }}
+          MIRAOS_RUNTIME_BUILD_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           set -euo pipefail
           bash runtime/deploy/package_linux_runtime.sh out/runtime-linux
@@ -172,7 +172,7 @@ jobs:
         if: ${{ inputs.artifact_only }}
         uses: actions/upload-artifact@v7
         with:
-          name: holaOS-runtime-linux-${{ inputs.release_tag }}
+          name: MiraOS-runtime-linux-${{ inputs.release_tag }}
           path: |
             out/${{ env.RUNTIME_ASSET_NAME }}
             out/${{ env.RUNTIME_CHECKSUM_ASSET_NAME }}

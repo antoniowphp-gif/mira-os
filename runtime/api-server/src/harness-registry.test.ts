@@ -11,27 +11,27 @@ import {
 } from "./harness-registry.js";
 
 const ORIGINAL_ENV = {
-  HOLABOSS_HARNESS_RUN_TIMEOUT_S: process.env.HOLABOSS_HARNESS_RUN_TIMEOUT_S,
-  HOLABOSS_SUBAGENT_HARNESS_RUN_TIMEOUT_S: process.env.HOLABOSS_SUBAGENT_HARNESS_RUN_TIMEOUT_S,
-  HOLABOSS_TASK_PROPOSAL_HARNESS_RUN_TIMEOUT_S: process.env.HOLABOSS_TASK_PROPOSAL_HARNESS_RUN_TIMEOUT_S
+  MIRAOS_HARNESS_RUN_TIMEOUT_S: process.env.MIRAOS_HARNESS_RUN_TIMEOUT_S,
+  MIRAOS_SUBAGENT_HARNESS_RUN_TIMEOUT_S: process.env.MIRAOS_SUBAGENT_HARNESS_RUN_TIMEOUT_S,
+  MIRAOS_TASK_PROPOSAL_HARNESS_RUN_TIMEOUT_S: process.env.MIRAOS_TASK_PROPOSAL_HARNESS_RUN_TIMEOUT_S
 };
 
 afterEach(() => {
-  if (ORIGINAL_ENV.HOLABOSS_HARNESS_RUN_TIMEOUT_S === undefined) {
-    delete process.env.HOLABOSS_HARNESS_RUN_TIMEOUT_S;
+  if (ORIGINAL_ENV.MIRAOS_HARNESS_RUN_TIMEOUT_S === undefined) {
+    delete process.env.MIRAOS_HARNESS_RUN_TIMEOUT_S;
   } else {
-    process.env.HOLABOSS_HARNESS_RUN_TIMEOUT_S = ORIGINAL_ENV.HOLABOSS_HARNESS_RUN_TIMEOUT_S;
+    process.env.MIRAOS_HARNESS_RUN_TIMEOUT_S = ORIGINAL_ENV.MIRAOS_HARNESS_RUN_TIMEOUT_S;
   }
-  if (ORIGINAL_ENV.HOLABOSS_SUBAGENT_HARNESS_RUN_TIMEOUT_S === undefined) {
-    delete process.env.HOLABOSS_SUBAGENT_HARNESS_RUN_TIMEOUT_S;
+  if (ORIGINAL_ENV.MIRAOS_SUBAGENT_HARNESS_RUN_TIMEOUT_S === undefined) {
+    delete process.env.MIRAOS_SUBAGENT_HARNESS_RUN_TIMEOUT_S;
   } else {
-    process.env.HOLABOSS_SUBAGENT_HARNESS_RUN_TIMEOUT_S =
-      ORIGINAL_ENV.HOLABOSS_SUBAGENT_HARNESS_RUN_TIMEOUT_S;
+    process.env.MIRAOS_SUBAGENT_HARNESS_RUN_TIMEOUT_S =
+      ORIGINAL_ENV.MIRAOS_SUBAGENT_HARNESS_RUN_TIMEOUT_S;
   }
-  if (ORIGINAL_ENV.HOLABOSS_TASK_PROPOSAL_HARNESS_RUN_TIMEOUT_S === undefined) {
-    delete process.env.HOLABOSS_TASK_PROPOSAL_HARNESS_RUN_TIMEOUT_S;
+  if (ORIGINAL_ENV.MIRAOS_TASK_PROPOSAL_HARNESS_RUN_TIMEOUT_S === undefined) {
+    delete process.env.MIRAOS_TASK_PROPOSAL_HARNESS_RUN_TIMEOUT_S;
   } else {
-    process.env.HOLABOSS_TASK_PROPOSAL_HARNESS_RUN_TIMEOUT_S = ORIGINAL_ENV.HOLABOSS_TASK_PROPOSAL_HARNESS_RUN_TIMEOUT_S;
+    process.env.MIRAOS_TASK_PROPOSAL_HARNESS_RUN_TIMEOUT_S = ORIGINAL_ENV.MIRAOS_TASK_PROPOSAL_HARNESS_RUN_TIMEOUT_S;
   }
 });
 
@@ -41,13 +41,12 @@ test("normalizeHarnessId falls back to the default harness", () => {
 });
 
 test("listRuntimeHarnessAdapters exposes registered harnesses", () => {
+  // pi is the only harness this fork ships. The external CLI harnesses
+  // (claude-code, codex) are unregistered, so they never reach the pickers —
+  // and building a plugin for them would throw at module load.
   assert.deepEqual(
     listRuntimeHarnessAdapters().map((adapter) => ({ id: adapter.id, hostCommand: adapter.hostCommand })),
-    [
-      { id: "pi", hostCommand: "run-pi" },
-      { id: "claude-code", hostCommand: "run-claude-code" },
-      { id: "codex", hostCommand: "run-codex" },
-    ]
+    [{ id: "pi", hostCommand: "run-pi" }]
   );
 });
 
@@ -65,8 +64,8 @@ test("requireRuntimeHarnessAdapter falls back to pi for unregistered harnesses",
 });
 
 test("requireRuntimeHarnessPlugin uses extended timeouts for subagent runs", () => {
-  process.env.HOLABOSS_HARNESS_RUN_TIMEOUT_S = "45";
-  process.env.HOLABOSS_SUBAGENT_HARNESS_RUN_TIMEOUT_S = "900";
+  process.env.MIRAOS_HARNESS_RUN_TIMEOUT_S = "45";
+  process.env.MIRAOS_SUBAGENT_HARNESS_RUN_TIMEOUT_S = "900";
 
   const plugin = requireRuntimeHarnessPlugin("pi");
   assert.equal(

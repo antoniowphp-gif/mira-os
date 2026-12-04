@@ -20,7 +20,13 @@ import { stagePythonRuntime } from "./stage_python_runtime.mjs";
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const runtimeRoot = path.resolve(scriptDir, "..");
 const repoRoot = path.resolve(runtimeRoot, "..");
-const DEFAULT_RUNTIME_NODE_VERSION = "24.14.1";
+// Pinned jointly with the npm version below: npm 12.2.2 declares
+// engines.node "^22.22.2 || ^24.15.0 || >=26.0.0". Pinning Node 24.14.1 made
+// every packaging run print
+//   "npm warn cli npm v12.2.2 does not support Node.js v24.14.1"
+// and left the runtime on an unsupported combination. Keep these two in step
+// whenever either moves.
+const DEFAULT_RUNTIME_NODE_VERSION = "24.22.1";
 
 function isNodeScriptPath(targetPath) {
   const extension = path.extname(targetPath).toLowerCase();
@@ -107,11 +113,11 @@ function bundledPythonCandidates(outputRoot) {
 }
 
 function resolveNodeVersion() {
-  return process.env.HOLABOSS_RUNTIME_NODE_VERSION?.trim() || DEFAULT_RUNTIME_NODE_VERSION;
+  return process.env.MIRAOS_RUNTIME_NODE_VERSION?.trim() || DEFAULT_RUNTIME_NODE_VERSION;
 }
 
 function resolveNpmVersion() {
-  const explicitVersion = process.env.HOLABOSS_RUNTIME_NPM_VERSION?.trim();
+  const explicitVersion = process.env.MIRAOS_RUNTIME_NPM_VERSION?.trim();
   if (explicitVersion) {
     return explicitVersion;
   }
@@ -144,10 +150,10 @@ export function buildWindowsRuntimeCmdLauncherSource() {
 setlocal
 set "SCRIPT_DIR=%~dp0"
 for %%I in ("%SCRIPT_DIR%..") do set "BUNDLE_ROOT=%%~fI"
-if "%HOLABOSS_RUNTIME_TOOLCHAIN_ROOT%"=="" (
+if "%MIRAOS_RUNTIME_TOOLCHAIN_ROOT%"=="" (
   set "TOOLCHAIN_ROOT=%BUNDLE_ROOT%"
 ) else (
-  set "TOOLCHAIN_ROOT=%HOLABOSS_RUNTIME_TOOLCHAIN_ROOT%"
+  set "TOOLCHAIN_ROOT=%MIRAOS_RUNTIME_TOOLCHAIN_ROOT%"
 )
 set "BUNDLED_NODE_BIN=%TOOLCHAIN_ROOT%\\node-runtime\\bin\\node.exe"
 if not exist "%BUNDLED_NODE_BIN%" set "BUNDLED_NODE_BIN=%TOOLCHAIN_ROOT%\\node-runtime\\node_modules\\node\\bin\\node.exe"
@@ -222,7 +228,7 @@ export async function packageWindowsRuntime(
   assertWindowsHost();
 
   const outputRoot = path.resolve(outputRootArg);
-  const stagingRoot = mkdtempSync(path.join(os.tmpdir(), "holaboss-runtime-windows."));
+  const stagingRoot = mkdtempSync(path.join(os.tmpdir(), "miraos-runtime-windows."));
   const buildNodeRuntimeDir = path.join(stagingRoot, "build-node-runtime");
   const buildNodeExe = path.join(buildNodeRuntimeDir, "node_modules", "node", "bin", "node.exe");
   const buildNpmCli = path.join(buildNodeRuntimeDir, "node_modules", "npm", "bin", "npm-cli.js");
@@ -236,7 +242,7 @@ export async function packageWindowsRuntime(
   const nodeRuntimeDir = path.join(outputRoot, "node-runtime");
   const binDir = path.join(outputRoot, "bin");
   const packageMetadataPath = path.join(outputRoot, "package-metadata.json");
-  const skipNodeDeps = process.env.HOLABOSS_SKIP_NODE_DEPS?.trim() === "1";
+  const skipNodeDeps = process.env.MIRAOS_SKIP_NODE_DEPS?.trim() === "1";
   const nodeVersion = resolveNodeVersion();
   const npmVersion = resolveNpmVersion();
 
@@ -250,7 +256,7 @@ export async function packageWindowsRuntime(
       runCommand(buildNodeExe, [path.join(scriptDir, "build_runtime_root.mjs"), runtimeStagingRoot], {
         env: {
           ...process.env,
-          HOLABOSS_RUNTIME_BUILD_NPM_CLI: buildNpmCli,
+          MIRAOS_RUNTIME_BUILD_NPM_CLI: buildNpmCli,
           PATH: buildPathEntries.join(path.delimiter),
         }
       });
@@ -258,7 +264,16 @@ export async function packageWindowsRuntime(
       buildRuntimeRoot(runtimeStagingRoot);
     }
 
-    rmSync(outputRoot, { recursive: true, force: true });
+    // Windows keeps transient handles on freshly written files (AV scan, a
+    // still-draining child, the previous dev run's runtime), so a single rmSync
+    // can fail with ENOTEMPTY/EBUSY on a tree that is in fact removable. Retry
+    // instead of failing the whole packaging run.
+    rmSync(outputRoot, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 500,
+    });
     mkdirSync(outputRoot, { recursive: true });
     cpSync(runtimeStagingRoot, runtimeOutputRoot, { recursive: true, dereference: true });
     prunePackagedTree(runtimeOutputRoot, "windows");

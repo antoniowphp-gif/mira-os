@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "mimosa-finding-history/v1",
+  "runId": "20261203T165131899Z-1872-e5404e218fe1",
+  "runStatus": "inconclusive",
+  "errors": [
+    "scan:apps/desktop/src/components/layout/shell/state/ui.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:apps/desktop/src/components/layout/shell/useOpenDiscover.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:apps/desktop/src/components/layout/shell/AppShell.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:apps/desktop/src/components/layout/BootSplash.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:apps/desktop/src/components/layout/shell/Sidebar.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:apps/desktop/src/lib/hubFeatures.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:apps/desktop/src/components/panes/ChatPane/ChatHeader.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:apps/desktop/src/components/panes/ChatPane/AssistantTurn/Outputs.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:apps/desktop/src/components/panes/ChatPane/ChatContextPopover.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:apps/desktop/src/components/panes/ChatPane/AssistantTurn/ActionsMenu.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+  ],
+  "target": ".",
+  "revision": "4684714ee133794cdbb86630e42b7d93447fb2e2",
+  "diffHash": "b3f8c9cc82a110297d42e741624cfc53427cc6d5ffd38b5e67738661633668c9",
+  "rulesVersion": "unavailable",
+  "recordedAt": "2026-12-03T16:51:31.899Z",
+  "timing": {
+    "startedAt": "2026-12-03T16:51:28.747Z",
+    "completedAt": "2026-12-03T16:51:31.899Z",
+    "durationMs": 3152
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "modelCalls": 0,
+    "measurement": "known-zero"
+  },
+  "findings": {
+    "total": 0,
+    "bySeverity": {},
+    "byStatus": {}
+  },
+  "coverage": {
+    "status": "partial",
+    "reasonCounts": {
+      "scanner_failed": 10,
+      "project_check_failed": 10
+    }
+  },
+  "evidenceBoundary": "static_only",
+  "immutableReport": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228-20261203T165131899Z-1872-e5404e218fe1.json"
+}

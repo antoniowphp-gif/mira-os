@@ -1,8 +1,8 @@
 {
-  "name": "@holaboss/editor",
+  "name": "@miraos/editor",
   "version": "0.0.1",
   "private": true,
-  "description": "Tiptap-based block editor for holaOS. v0 ships a Markdown editor for .md files; future versions add Notion-style blocks and embedded databases.",
+  "description": "Tiptap-based block editor for MiraOS. v0 ships a Markdown editor for .md files; future versions add Notion-style blocks and embedded databases.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

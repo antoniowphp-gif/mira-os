@@ -134,7 +134,7 @@ export function ProjectLanding({
   } = useAvailableHarnesses(workspaceId);
   const [selectedHarnessId, setSelectedHarnessId] = useState<string>("pi");
   // Snap the picker to the first available harness whenever the list
-  // refreshes; pi/Hola is always present, so this mostly just realigns
+  // refreshes; pi/Mira is always present, so this mostly just realigns
   // when "pi" isn't the runtime's first detected entry.
   useEffect(() => {
     if (availableHarnesses.length === 0) return;
@@ -149,7 +149,7 @@ export function ProjectLanding({
       setSelectedHarnessId(fallback.id);
     }
   }, [availableHarnesses, selectedHarnessId]);
-  // pi rides the Hola model catalogue; CLI harnesses carry their own
+  // pi rides the Mira model catalogue; CLI harnesses carry their own
   // supported_models, so the composer's model picker must swap namespaces
   // with the harness (same split as ChatPane's empty composer).
   const harnessUsesHolaModelCatalog = selectedHarnessId === "pi";
@@ -180,7 +180,7 @@ export function ProjectLanding({
   useEffect(() => {
     setAttachmentGateMessage("");
   }, [effectiveChatModelPreference, harnessChatModelOverride]);
-  // Keep the override legal for the current harness: clear it on the Hola
+  // Keep the override legal for the current harness: clear it on the Mira
   // catalogue, snap to the default (or first) supported model otherwise.
   useEffect(() => {
     if (harnessSupportedModels.length === 0) {

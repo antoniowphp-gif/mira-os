@@ -1,4 +1,4 @@
-import { holabossLogoUrl } from "@/lib/assetPaths";
+import { miraosLogoUrl } from "@/lib/assetPaths";
 
 interface BootSplashProps {
   /** Primary status line under the wordmark, e.g. "Optimizing storage…". */
@@ -10,10 +10,10 @@ interface BootSplashProps {
 }
 
 /**
- * Pinned to the viewport because the macOS body is translucent for vibrancy —
- * a non-fixed pane would leave a thin desktop-coloured frame around the splash.
+ * Pinned to the viewport so the startup surface covers the renderer cleanly
+ * before the shell mounts, independent of the native window background.
  *
- * The look is unified: it's ALWAYS the plain logo + "Holaboss" + dots. A
+ * The look is unified: it's ALWAYS the plain logo + "MiraOS" + dots. A
  * `message` adds a status line (runtime boot, org switch); a `progress` attaches
  * a thin determinate bar BELOW the dots (the first-run DB storage sweep) — the
  * same splash, just with progress, never a distinct-looking maintenance screen.
@@ -25,25 +25,19 @@ export function BootSplash({ message, submessage, progress }: BootSplashProps = 
 
   return (
     <section className="fixed inset-0 z-20 flex items-center justify-center overflow-hidden bg-background px-6">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(ellipse 60% 50% at 50% 42%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 70%)",
-        }}
-      />
+      {/* Flat background on purpose: the radial glow that used to sit here read
+          as a soft blur behind the logo, which this fork does not want. */}
       <div
         className="relative flex flex-col items-center text-center"
         style={{ animation: "var(--animate-fade-in-once)" }}
       >
         <div className="relative flex h-16 w-16 items-center justify-center">
           <img
-            alt="holaOS"
+            alt="MiraOS"
             className="relative h-14 w-14 rounded-2xl select-none"
             draggable={false}
             height={56}
-            src={holabossLogoUrl}
+            src={miraosLogoUrl}
             width={56}
           />
         </div>
@@ -51,7 +45,7 @@ export function BootSplash({ message, submessage, progress }: BootSplashProps = 
           className="mt-6 text-[17px] font-semibold tracking-tight text-foreground"
           style={{ letterSpacing: "-0.01em" }}
         >
-          holaOS
+          MiraOS
         </h1>
 
         {message ? (
@@ -76,7 +70,7 @@ export function BootSplash({ message, submessage, progress }: BootSplashProps = 
               className="block h-1 w-1 rounded-full bg-muted-foreground/70"
               key={i}
               style={{
-                animation: "holaboss-splash-dot 1.2s ease-in-out infinite",
+                animation: "miraos-splash-dot 1.2s ease-in-out infinite",
                 animationDelay: `${i * 160}ms`,
               }}
             />

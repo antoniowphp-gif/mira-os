@@ -1,5 +1,4 @@
-import { billingRpcFetch } from "@/lib/app-sdk-client";
-import { useDesktopAuthSession } from "@/lib/auth/authClient";
+import { useI18n } from "@/i18n";
 import { listDisplayOutputs } from "@/lib/outputs";
 import { remoteApi } from "@/lib/remoteApiClient";
 import { AppIcon } from "@/components/marketplace/AppIcon";
@@ -7,6 +6,12 @@ import { OutputArtifactIcon } from "@/components/panes/ChatPane/ArtifactBrowserM
 import { slugifyFilePathForMention } from "@/components/panes/ChatPane/helpers";
 import { useReferenceFileInChat } from "./useReferenceFileInChat";
 import { SidebarEmployeesSection } from "./SidebarEmployeesSection";
+import { SidebarRemoteSection } from "./SidebarRemoteSection";
+import type { RemoteChatRow } from "./SidebarRemoteSection";
+import { remoteSshSessionIdsAtom } from "./state/remoteWorkspace";
+import { RemoteSshConnectDialog } from "@/components/projects/RemoteSshConnectDialog";
+import { RemoteSshWorkspaceDialog } from "@/components/projects/RemoteSshWorkspaceDialog";
+import { useRemoteSshWorkspace } from "@/lib/useRemoteSshWorkspace";
 import { selectedEmployeeAtom } from "./state/employees";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,7 +47,6 @@ import {
   PlusFilled,
   SearchFilled,
   GridFilled,
-  GiftFilled,
   SettingsFilled,
   UsersFilled,
   Users,
@@ -59,8 +63,7 @@ import { useStoplightCompensation } from "@/lib/StoplightContext";
 import { useIntegrationBinding } from "@/lib/useIntegrationBinding";
 import { cn } from "@/lib/utils";
 import { useWorkspaceSelection } from "@/lib/workspaceSelection";
-import { appKind, catalogEntryToOpenParams } from "@/lib/holaAppMarketplace";
-import { useQuery } from "@tanstack/react-query";
+import { appKind, catalogEntryToOpenParams } from "@/lib/miraAppMarketplace";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import {
   memo,
@@ -98,7 +101,6 @@ import {
   customizeTabAtom,
   focusModeAtom,
   orgSwitchingAtom,
-  holahubPendingPathAtom,
   projectViewAtom,
   searchOpenAtom,
   selectedSessionIdAtom,
@@ -108,6 +110,7 @@ import {
   SIDEBAR_DEFAULT_WIDTH,
   type CloudSection,
   cloudSectionAtom,
+  nextSessionOpenRequestKey,
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
   sidebarCollapsedAtom,
@@ -118,17 +121,17 @@ import {
   type WorkspaceOverlay,
 } from "./state/ui";
 import { useStartNewChat } from "./useStartNewChat";
-import { HolaAppIcon } from "./HolaAppIcon";
+import { MiraAppIcon } from "./MiraAppIcon";
 import { UpdateReadyButton } from "./UpdateReadyButton";
-import { useHolaAppCatalog } from "./useHolaAppCatalog";
-import { useOpenHolaApp } from "./useOpenHolaApp";
+import { useMiraAppCatalog } from "./useMiraAppCatalog";
+import { useOpenMiraApp } from "./useOpenMiraApp";
 import { usePrewarmEmployeeSurface } from "./usePrewarmEmployeeSurface";
 import {
   isPersonalOrg,
   orgLabel,
   useOrganizations,
 } from "@/lib/auth/useOrganizations";
-import { useOpenHolaAppDraftChat } from "./useOpenHolaAppDraftChat";
+import { useOpenMiraAppDraftChat } from "./useOpenMiraAppDraftChat";
 import { useIssues } from "./useIssues";
 import { useOpenIssueDetailTab } from "./useOpenIssueDetailTab";
 import { useOpenWorkspaceOutput } from "./useOpenWorkspaceOutput";
@@ -273,6 +276,113 @@ function SidebarExpanded() {
   // Cloud mode was removed from the UI; effectiveSidebarModeAtom pins this to
   // Local for everyone, including users with a persisted "employee" choice.
   const mode = useAtomValue(effectiveSidebarModeAtom);
+  // SSH connect lives here (sidebar) rather than only in the composer: a remote
+  // host is a workspace root, and it belongs where workspaces are listed.
+  const [sshDialogOpen, setSshDialogOpen] = useState(false);
+  const remoteSsh = useRemoteSshWorkspace();
+  // Conversations belonging to the current remote binding. Tracked separately
+  // from local sessions so the host rows list only what was created there.
+  const remoteSessionIds = useAtomValue(remoteSshSessionIdsAtom);
+  const setSelectedRemoteSessionIds = useSetAtom(remoteSshSessionIdsAtom);
+  const { selectedWorkspaceId } = useWorkspaceSelection();
+  const { sessions: allMainSessions, setSessions: setAllMainSessions } =
+    useWorkspaceMainSessions(selectedWorkspaceId || null);
+  const [renameRemoteTarget, setRenameRemoteTarget] =
+    useState<RemoteChatRow | null>(null);
+  const remoteChats = useMemo<RemoteChatRow[]>(() => {
+    if (remoteSessionIds.length === 0) {
+      return [];
+    }
+    const byId = new Map(
+      allMainSessions.map((session) => [session.session_id, session]),
+    );
+    // Preserve creation order (newest first) rather than the sessions list's
+    // updated_at order: a remote chat should not jump around while it runs.
+    return remoteSessionIds
+      .map((id) => byId.get(id))
+      .filter((session): session is MainSessionRecordPayload => Boolean(session))
+      .map((session) => ({
+        sessionId: session.session_id,
+        title: session.title ?? "",
+      }));
+  }, [allMainSessions, remoteSessionIds]);
+  const { startNewChat } = useStartNewChat(selectedWorkspaceId || null);
+  const setProjectView = useSetAtom(projectViewAtom);
+  const setWorkspaceOverlay = useSetAtom(workspaceOverlayAtom);
+  const setSelectedEmployee = useSetAtom(selectedEmployeeAtom);
+  const setChatPanelView = useSetAtom(chatPanelViewAtom);
+  const setSelectedSessionId = useSetAtom(selectedSessionIdAtom);
+  const selectedSessionId = useAtomValue(selectedSessionIdAtom);
+  const setFocusMode = useSetAtom(focusModeAtom);
+  const setSessionOpenRequest = useSetAtom(chatSessionOpenRequestAtom);
+  const openRemoteChat = useCallback(
+    (sessionId: string) => {
+      setProjectView(null);
+      setWorkspaceOverlay(null);
+      setSelectedEmployee(null);
+      setChatPanelView("chat");
+      setSelectedSessionId(sessionId);
+      setFocusMode(true);
+      setSessionOpenRequest({ sessionId, requestKey: nextSessionOpenRequestKey(), mode: "session" });
+    },
+    [
+      setProjectView,
+      setWorkspaceOverlay,
+      setSelectedEmployee,
+      setChatPanelView,
+      setSelectedSessionId,
+      setFocusMode,
+      setSessionOpenRequest,
+    ],
+  );
+  /** Rename a remote conversation — same IPC as a local one, same result. */
+  const requestRenameRemoteChat = useCallback((chat: RemoteChatRow) => {
+    setRenameRemoteTarget(chat);
+  }, []);
+  /** Delete a remote conversation. Its row lives in the remote tree, so the
+   *  local session list is only touched to drop the stale copy. */
+  const deleteRemoteChat = useCallback(
+    (chat: RemoteChatRow) => {
+      const label = chat.title?.trim() || "Untitled session";
+      if (
+        !window.confirm(
+          `Delete '${label}'?\n\nThis permanently deletes the session and its history. This cannot be undone.`,
+        )
+      ) {
+        return;
+      }
+      void (async () => {
+        if (!selectedWorkspaceId) {
+          return;
+        }
+        setAllMainSessions((current) =>
+          current.filter((s) => s.session_id !== chat.sessionId),
+        );
+        setSelectedRemoteSessionIds((current) =>
+          current.filter((id) => id !== chat.sessionId),
+        );
+        // Deleting the chat on screen must not leave the pane on a dead id.
+        if (chat.sessionId === selectedSessionId) {
+          void startNewChat("remote");
+        }
+        try {
+          await window.electronAPI.workspace.deleteMainSession(
+            selectedWorkspaceId,
+            chat.sessionId,
+          );
+        } catch {
+          // Best-effort; the next list refresh reconciles on failure.
+        }
+      })();
+    },
+    [
+      selectedWorkspaceId,
+      setAllMainSessions,
+      setSelectedRemoteSessionIds,
+      selectedSessionId,
+      startNewChat,
+    ],
+  );
   return (
     <aside
       data-pane-card="true"
@@ -295,7 +405,15 @@ function SidebarExpanded() {
         {mode === "local" ? (
           <>
             <SidebarWorkspaceSection />
-            {isPersonal ? <SidebarHolaAppsSection /> : null}
+            <SidebarRemoteSection
+              onConnect={() => setSshDialogOpen(true)}
+              onNewChat={() => void startNewChat("remote")}
+              onOpenChat={openRemoteChat}
+              onRenameChat={requestRenameRemoteChat}
+              onDeleteChat={deleteRemoteChat}
+              chats={remoteChats}
+            />
+            {isPersonal ? <SidebarMiraAppsSection /> : null}
             <SidebarPinnedSection />
             <SidebarPersonalDivider />
             <SidebarSessionsSection />
@@ -305,13 +423,63 @@ function SidebarExpanded() {
         )}
       </div>
       <SidebarGlobalFooter />
+      <RemoteSshConnectDialog
+        open={sshDialogOpen}
+        onOpenChange={setSshDialogOpen}
+        boundProfileId={remoteSsh.binding?.profileKey ?? null}
+        onProfileDeleted={remoteSsh.clearBindingForProfile}
+        onConnected={(session, secretPersisted) => {
+          remoteSsh.onConnected(session, secretPersisted);
+        }}
+      />
+      {remoteSsh.session && !remoteSsh.workspacePath ? (
+        <RemoteSshWorkspaceDialog
+          open
+          session={remoteSsh.session}
+          listDirectory={remoteSsh.listDirectory}
+          onSelect={async (path) => {
+            await remoteSsh.selectWorkspacePath(path);
+            // Choosing a folder IS the start of a remote session: open a fresh
+            // chat bound to it, so the user never lands on a local draft that
+            // would run against the wrong machine.
+            void startNewChat("remote");
+          }}
+          onCancel={() => void remoteSsh.disconnect()}
+        />
+      ) : null}
+      <RenameDialog
+        initial={renameRemoteTarget?.title ?? ""}
+        onConfirm={(next) => {
+          const target = renameRemoteTarget;
+          setRenameRemoteTarget(null);
+          const title = next.trim();
+          if (!target || !selectedWorkspaceId || !title) {
+            return;
+          }
+          // Same IPC the local rows use, so a remote chat renames identically.
+          setAllMainSessions((current) =>
+            current.map((s) =>
+              s.session_id === target.sessionId ? { ...s, title } : s,
+            ),
+          );
+          void window.electronAPI.workspace
+            .updateMainSession(selectedWorkspaceId, target.sessionId, { title })
+            .catch(() => undefined);
+        }}
+        onOpenChange={(open) => {
+          if (!open) setRenameRemoteTarget(null);
+        }}
+        open={!!renameRemoteTarget}
+        placeholder="Session name"
+        title="Rename session"
+      />
     </aside>
   );
 }
 
 // DataTransfer MIME carrying a dragged pinned item's id so dropping it on
 // another pinned row reorders the flat list.
-const PINNED_MOVE_DRAG_TYPE = "application/x-holaboss-pinned-move";
+const PINNED_MOVE_DRAG_TYPE = "application/x-miraos-pinned-move";
 
 function FavoriteRow({ item }: { item: FavoriteItem }) {
   const toggleFavorite = useSetAtom(toggleFavoriteAtom);
@@ -554,32 +722,30 @@ function FavoriteRow({ item }: { item: FavoriteItem }) {
   );
 }
 
-const ENTERPRISE_URL = "https://www.holaos.ai/enterprise";
+const BUSINESS_URL = "https://www.hostclube.com";
 
 // A distinct, card-styled call to action — deliberately NOT a plain nav item —
-// sitting just above Settings. Opens the marketing Enterprise page in the user's
+// sitting just above Settings. Opens the marketing Business page in the user's
 // default browser.
-function SidebarEnterpriseCta() {
+function SidebarBusinessCta() {
   return (
     <button
-      // Solid near-black chip with an inset top highlight + soft drop shadow so
-      // it reads as a raised, premium button (works on light and dark sidebars).
-      className="group mt-1 flex w-full items-center gap-2.5 rounded-lg border border-white/10 bg-neutral-900 px-2.5 py-1.5 text-left text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.14),0_1px_2px_-0.5px_rgba(0,0,0,0.18)] transition-colors hover:bg-neutral-800"
+      className="group flex h-auto w-full items-center gap-2 rounded-md px-2 py-1.25 text-left text-sm font-normal text-foreground transition-colors hover:bg-foreground/6"
       onClick={() => {
-        void window.electronAPI?.ui.openExternalUrl(ENTERPRISE_URL);
+        void window.electronAPI?.ui.openExternalUrl(BUSINESS_URL);
       }}
       type="button"
     >
       <span
         aria-hidden
-        className="grid size-6 shrink-0 place-items-center rounded-md bg-white/10 [&_svg]:size-3.5"
+        className="grid size-3.5 shrink-0 place-items-center text-muted-foreground [&_svg]:size-3.5"
       >
         <BuildingFilled />
       </span>
-      <span className="flex-1 truncate font-medium text-[13px]">Enterprise</span>
+      <span className="flex-1 truncate">Business</span>
       <ArrowUpRight
         aria-hidden
-        className="size-3.5 shrink-0 text-white/50 transition-[transform,color] duration-200 ease-out group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-white/80"
+        className="size-3.5 shrink-0 text-muted-foreground transition-[transform,color] duration-200 ease-out group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
       />
     </button>
   );
@@ -591,68 +757,14 @@ function SidebarEnterpriseCta() {
 // sidebar pattern. Previously it lived inside SidebarHomeSection, which
 // (1) made Settings vanish whenever the user switched away from Home,
 // and (2) read like Settings somehow belonged to "Home" semantically.
-interface RewardQuestSummary {
-  quests: { id: string; loop: string; completed: boolean }[];
-  campaigns: { completed: boolean }[];
-}
-
-// Completed-vs-total for the progress hint on the Rewards row. Counts exactly
-// what the Tasks page shows — the limited-time campaign(s) plus the get-started
-// (activation) tasks — so the sidebar and the page never disagree. Shares the
-// pane's query key so it's one fetch, and stays null until signed in / loaded so
-// the row never flashes a bogus 0/0.
-function useRewardTaskProgress(): { completed: number; total: number } | null {
-  const session = useDesktopAuthSession();
-  const enabled = Boolean(session.data?.user?.id?.trim());
-  const { data } = useQuery({
-    enabled,
-    queryKey: ["rewards", "listQuests"],
-    queryFn: () =>
-      billingRpcFetch<RewardQuestSummary>("/rpc/rewards/listQuests"),
-    staleTime: 60_000,
-  });
-  if (!data) {
-    return null;
-  }
-  const starters = data.quests.filter(
-    (quest) =>
-      quest.loop === "activation" && quest.id !== "complete_brand_profile",
-  );
-  const visible = [...data.campaigns, ...starters];
-  return {
-    completed: visible.filter((task) => task.completed).length,
-    total: visible.length,
-  };
-}
-
 function SidebarGlobalFooter() {
   const setSettingsOpen = useSetAtom(settingsOpenAtom);
   const setSettingsSection = useSetAtom(settingsSectionAtom);
   const settingsOpen = useAtomValue(settingsOpenAtom);
-  const setProjectView = useSetAtom(projectViewAtom);
-  const [workspaceOverlay, setWorkspaceOverlay] = useAtom(workspaceOverlayAtom);
-  const rewardProgress = useRewardTaskProgress();
   return (
     <div className="flex shrink-0 flex-col gap-0.5 border-t border-sidebar-border px-2 py-1.5 [&_button]:w-full">
       <OrgProfileSelector />
-      <SidebarEnterpriseCta />
-      <NavItem
-        icon={<GiftFilled />}
-        active={workspaceOverlay === "rewards"}
-        onClick={() => {
-          setProjectView(null);
-          setWorkspaceOverlay("rewards");
-        }}
-        trailing={
-          rewardProgress ? (
-            <span className="text-[11px] text-muted-foreground tabular-nums tracking-[-0.02em]">
-              {rewardProgress.completed}/{rewardProgress.total}
-            </span>
-          ) : null
-        }
-      >
-        Rewards
-      </NavItem>
+      <SidebarBusinessCta />
       <NavItem
         icon={<SettingsFilled />}
         active={settingsOpen}
@@ -845,14 +957,19 @@ function SidebarSearchBellRow({
 
 function CollapsibleSectionLabel({
   label,
+  icon,
   collapsed,
   onToggle,
   actions,
+  showChevron = true,
 }: {
   label: string;
+  icon?: React.ReactNode;
   collapsed: boolean;
   onToggle: () => void;
   actions?: React.ReactNode;
+  /** False for a group that is always present (General): no disclosure arrow. */
+  showChevron?: boolean;
 }) {
   if (actions) {
     return (
@@ -860,16 +977,23 @@ function CollapsibleSectionLabel({
         <button
           type="button"
           onClick={onToggle}
-          className="flex min-w-0 flex-1 items-center gap-1 rounded-md px-2 text-left transition-colors hover:text-foreground"
+          // Icon leads the label and the row starts flush left: the chevron used
+          // to reserve a slot ahead of the icon, which pushed "General" inwards
+          // and left it unaligned with the section's other rows.
+          className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 text-left transition-colors hover:text-foreground"
         >
-          <ChevronDownFilled
-            aria-hidden
-            className={cn(
-              "size-3 shrink-0 text-foreground-tertiary transition-[transform,opacity] duration-snappy ease-out-expo group-hover:opacity-100",
-              collapsed ? "-rotate-90 opacity-100" : "opacity-0",
-            )}
-          />
+          {icon}
           <span className="truncate">{label}</span>
+          {/* Disclosure affordance on hover, next to the label it discloses. */}
+          {showChevron ? (
+            <ChevronDownFilled
+              aria-hidden
+              className={cn(
+                "size-3 shrink-0 text-foreground-tertiary transition-[transform,opacity] duration-snappy ease-out-expo",
+                collapsed ? "-rotate-90 opacity-100" : "opacity-0 group-hover:opacity-100",
+              )}
+            />
+          ) : null}
         </button>
         <span className="shrink-0 pr-2">{actions}</span>
       </div>
@@ -879,16 +1003,19 @@ function CollapsibleSectionLabel({
     <button
       type="button"
       onClick={onToggle}
-      className="group flex h-7 items-center gap-1 rounded-md px-2 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+      className="group flex h-7 items-center gap-1.5 rounded-md px-2 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
     >
-      <ChevronDownFilled
-        aria-hidden
-        className={cn(
-          "size-3 shrink-0 text-foreground-tertiary transition-[transform,opacity] duration-snappy ease-out-expo group-hover:opacity-100",
-          collapsed ? "-rotate-90 opacity-100" : "opacity-0",
-        )}
-      />
+      {icon}
       <span className="truncate">{label}</span>
+      {showChevron ? (
+        <ChevronDownFilled
+          aria-hidden
+          className={cn(
+            "size-3 shrink-0 text-foreground-tertiary transition-[transform,opacity] duration-snappy ease-out-expo",
+            collapsed ? "-rotate-90 opacity-100" : "opacity-0 group-hover:opacity-100",
+          )}
+        />
+      ) : null}
     </button>
   );
 }
@@ -967,27 +1094,32 @@ function SidebarNewChatRow({ workspaceId }: { workspaceId: string | null }) {
 }
 
 function SidebarWorkspaceSection() {
+  const { t } = useI18n();
   const { selectedWorkspaceId } = useWorkspaceSelection();
 
   const projectView = useAtomValue(projectViewAtom);
   const setProjectView = useSetAtom(projectViewAtom);
   const [workspaceOverlay, setWorkspaceOverlay] = useAtom(workspaceOverlayAtom);
+  const customizeTab = useAtomValue(customizeTabAtom);
+  const setCustomizeTab = useSetAtom(customizeTabAtom);
   const projectsActive = projectView !== null;
 
-  const setHolahubPath = useSetAtom(holahubPendingPathAtom);
   const enterWorkspaceOverlay = useCallback(
     (kind: WorkspaceOverlay) => {
       // Workspace-scoped overlays are mutually exclusive with Projects and
       // with each other; clear the others when opening one.
       setProjectView(null);
-      // A plain open lands on the community's home feed — never a stale
-      // deep-link.
-      if (kind === "holahub") {
-        setHolahubPath(null);
-      }
       setWorkspaceOverlay(kind);
     },
-    [setProjectView, setWorkspaceOverlay, setHolahubPath],
+    [setProjectView, setWorkspaceOverlay],
+  );
+  const openCustomizeTab = useCallback(
+    (tab: "apps" | "skills") => {
+      setProjectView(null);
+      setCustomizeTab(tab);
+      setWorkspaceOverlay("customize");
+    },
+    [setProjectView, setCustomizeTab, setWorkspaceOverlay],
   );
 
   return (
@@ -995,13 +1127,13 @@ function SidebarWorkspaceSection() {
       <SidebarNewChatRow workspaceId={selectedWorkspaceId || null} />
       <TeamNavRow
         icon={<CompassFilled />}
-        label="Discover"
-        active={workspaceOverlay === "holahub"}
-        onClick={() => enterWorkspaceOverlay("holahub")}
+        label={t("sidebar.pluginsSkills")}
+        active={workspaceOverlay === "customize" && customizeTab !== "apps"}
+        onClick={() => openCustomizeTab("skills")}
       />
       <TeamNavRow
         icon={<FolderFilled />}
-        label="Projects"
+        label={t("sidebar.projects")}
         active={projectsActive}
         onClick={() => {
           setWorkspaceOverlay(null);
@@ -1010,27 +1142,27 @@ function SidebarWorkspaceSection() {
       />
       <TeamNavRow
         icon={<ZapFilled />}
-        label="Automations"
+        label={t("sidebar.automations")}
         active={workspaceOverlay === "automations"}
         onClick={() => enterWorkspaceOverlay("automations")}
       />
       <TeamNavRow
         icon={<MessageCircleFilled />}
-        label="Channels"
+        label={t("sidebar.channels")}
         active={workspaceOverlay === "channels"}
         onClick={() => enterWorkspaceOverlay("channels")}
       />
       <TeamNavRow
         icon={<GlobeFilled />}
-        label="Browsers"
+        label={t("sidebar.browsers")}
         active={workspaceOverlay === "profiles"}
         onClick={() => enterWorkspaceOverlay("profiles")}
       />
       <TeamNavRow
         icon={<WrenchFilled />}
-        label="Customize"
-        active={workspaceOverlay === "customize"}
-        onClick={() => enterWorkspaceOverlay("customize")}
+        label={t("sidebar.customize")}
+        active={workspaceOverlay === "customize" && customizeTab === "apps"}
+        onClick={() => openCustomizeTab("apps")}
       />
     </div>
   );
@@ -1040,7 +1172,7 @@ function SidebarWorkspaceSection() {
 // The profile selector = the active org (Better-Auth `setActiveOrganization`).
 // "Personal" is the user's team-of-one org (today's experience, unchanged);
 // picking a real org re-scopes the desktop to that org — every backend call
-// re-scopes because the gateway injects `x-holaboss-org-id` from the session.
+// re-scopes because the gateway injects `x-miraos-org-id` from the session.
 
 function OrgProfileSelector() {
   const { organizations, activeOrg, switching, switchOrg } = useOrganizations();
@@ -1054,7 +1186,7 @@ function OrgProfileSelector() {
 
   // Switching the active org re-scopes every backend call, so reset the view to a
   // clean, org-scoped base: drop any open web-app surface (whose native BrowserView
-  // a DOM overlay can't cover), the HolaApps/marketplace overlay, and any project
+  // a DOM overlay can't cover), the MiraApps/marketplace overlay, and any project
   // view — nothing personal-scoped should survive the switch. A full-screen loader
   // covers the whole transition rather than letting panes flicker to the new org.
   const handleSwitch = useCallback(
@@ -1070,7 +1202,7 @@ function OrgProfileSelector() {
       setSelectedSessionId(null);
       setSessionOpenRequest({
         sessionId: "",
-        requestKey: Date.now(),
+        requestKey: nextSessionOpenRequestKey(),
         mode: "draft",
         parentSessionId: null,
         clearComposer: true,
@@ -1250,6 +1382,7 @@ function useRunningSessionIds(workspaceId: string | null): Set<string> {
 }
 
 function SidebarSessionsSection() {
+  const { t } = useI18n();
   const { selectedWorkspaceId } = useWorkspaceSelection();
   const { sessions, setSessions } = useWorkspaceMainSessions(
     selectedWorkspaceId || null,
@@ -1340,11 +1473,17 @@ function SidebarSessionsSection() {
     ],
   );
 
+  // A conversation bound to an SSH host is listed under that connection, not
+  // among local chats — otherwise the same session appears twice, and in a
+  // place where its remote cwd is not visible.
+  const remoteSessionIdsForList = useAtomValue(remoteSshSessionIdsAtom);
   const { generalSessions, sessionsByProject, scheduledSessions } = useMemo(() => {
     const general: MainSessionRecordPayload[] = [];
     const scheduled: MainSessionRecordPayload[] = [];
     const byProject = new Map<string, MainSessionRecordPayload[]>();
+    const remoteIds = new Set(remoteSessionIdsForList);
     for (const session of sessions) {
+      if (remoteIds.has(session.session_id)) continue;
       if (session.archived_at) continue;
       // Hide empty placeholders. A main session's title is filled from its
       // first user message, so a titleless session has no activity yet — e.g.
@@ -1376,7 +1515,7 @@ function SidebarSessionsSection() {
       sessionsByProject: byProject,
       scheduledSessions: scheduled,
     };
-  }, [sessions]);
+  }, [sessions, remoteSessionIdsForList]);
 
   const handleRequestDelete = useCallback(
     (s: MainSessionRecordPayload) => {
@@ -1402,14 +1541,6 @@ function SidebarSessionsSection() {
   );
 
   if (!selectedWorkspaceId) return null;
-  if (
-    generalSessions.length === 0 &&
-    sessionsByProject.size === 0 &&
-    scheduledSessions.length === 0
-  ) {
-    return null;
-  }
-
   return (
     <div className="mt-3 mb-2 flex flex-col gap-2 px-2">
       {projects.map((project) => {
@@ -1431,20 +1562,23 @@ function SidebarSessionsSection() {
           />
         );
       })}
-      {generalSessions.length > 0 ? (
-        <SessionsGroup
-          groupKey="general"
-          label="General"
-          onRequestDelete={handleRequestDelete}
-          onRequestRename={handleRequestRename}
-          runningSessionIds={runningSessionIds}
-          sessions={generalSessions}
-        />
-      ) : null}
+      <SessionsGroup
+        groupKey="general"
+        icon={<MessageCircleFilled className="size-3.5" />}
+        label={t("sidebar.general")}
+        // Always present, so no disclosure arrow: it would promise a collapse
+        // the user does not expect on the default list.
+        collapsible={false}
+        onNewChat={() => void startNewChat()}
+        onRequestDelete={handleRequestDelete}
+        onRequestRename={handleRequestRename}
+        runningSessionIds={runningSessionIds}
+        sessions={generalSessions}
+      />
       {scheduledSessions.length > 0 ? (
         <SessionsGroup
           groupKey="scheduled"
-          label="Scheduled"
+          label={t("sidebar.scheduled")}
           onRequestDelete={handleRequestDelete}
           onRequestRename={handleRequestRename}
           runningSessionIds={runningSessionIds}
@@ -1474,19 +1608,28 @@ function SidebarSessionsSection() {
 function SessionsGroup({
   label,
   groupKey,
+  icon,
   sessions,
   runningSessionIds,
   onRequestRename,
   onRequestDelete,
   onNewChat,
+  collapsible = true,
 }: {
   label: string;
   groupKey: string;
+  icon?: React.ReactNode;
   sessions: MainSessionRecordPayload[];
   runningSessionIds: Set<string>;
   onRequestRename: (session: MainSessionRecordPayload) => void;
   onRequestDelete: (session: MainSessionRecordPayload) => void;
-  /** When set, renders a "New chat" action on the group header (projects). */
+  /**
+   * False for the General group: it is the default list, always present, so a
+   * disclosure chevron there promises a collapse the user does not want and
+   * adds noise to the one row that should read as a plain label.
+   */
+  collapsible?: boolean;
+  /** When set, renders a "New chat" action on the group header. */
   onNewChat?: () => void;
 }) {
   const [collapsedGroups, setCollapsedGroups] = useAtom(
@@ -1506,8 +1649,10 @@ function SessionsGroup({
     <div className="flex flex-col gap-0.5">
       <CollapsibleSectionLabel
         label={label}
+        icon={icon}
         collapsed={collapsed}
         onToggle={toggle}
+        showChevron={collapsible}
         actions={
           onNewChat ? (
             <button
@@ -1590,7 +1735,7 @@ const SessionRow = memo(function SessionRow({
     setSelectedEmployee(null);
     setChatPanelView("chat");
     setSelectedSessionId(session.session_id);
-    // Opening a different session leaves the HolaApp surface context — clear it so
+    // Opening a different session leaves the MiraApp surface context — clear it so
     // its API-key install gate (keyed off activeWebAppSurface) doesn't leak onto
     // this session. (The gated draft→session transition is internal to ChatPane and
     // doesn't run this handler, so that flow keeps its surface + gate.)
@@ -1604,7 +1749,7 @@ const SessionRow = memo(function SessionRow({
     // activate IPC alone doesn't swap the visible session.
     setSessionOpenRequest({
       sessionId: session.session_id,
-      requestKey: Date.now(),
+      requestKey: nextSessionOpenRequestKey(),
       readOnly: false,
     });
     // Record the view so the unread dot clears for this session.
@@ -1746,7 +1891,7 @@ function SidebarPersonalDivider() {
   return <div className="mx-4 my-2 h-px bg-border/60" />;
 }
 
-// A HolaApp's own chat sessions, listed under its sidebar row. Mounted only when
+// A MiraApp's own chat sessions, listed under its sidebar row. Mounted only when
 // the row is expanded, so we don't poll every app's sessions. Selecting one opens
 // the app surface + that session (via onOpenSession).
 function SidebarAppSessionList({
@@ -1790,9 +1935,9 @@ function SidebarAppSessionList({
   );
 }
 
-// One HolaApp row: opens the app on click, and a disclosure chevron reveals the
+// One MiraApp row: opens the app on click, and a disclosure chevron reveals the
 // app's own chat sessions nested beneath it (archived under the app).
-function SidebarHolaAppRow({
+function SidebarMiraAppRow({
   holaAppId,
   title,
   iconUrl,
@@ -1837,7 +1982,7 @@ function SidebarHolaAppRow({
           title={title}
           type="button"
         >
-          <HolaAppIcon holaAppId={holaAppId} iconUrl={iconUrl} title={title} />
+          <MiraAppIcon holaAppId={holaAppId} iconUrl={iconUrl} title={title} />
           <span className="truncate">{title}</span>
         </button>
         <DropdownMenu>
@@ -1878,14 +2023,14 @@ function SidebarHolaAppRow({
   );
 }
 
-function SidebarHolaAppsSection() {
-  const openHolaApp = useOpenHolaApp();
-  const openHolaAppDraftChat = useOpenHolaAppDraftChat();
-  const { installed, refresh, uninstall } = useHolaAppCatalog();
+function SidebarMiraAppsSection() {
+  const openMiraApp = useOpenMiraApp();
+  const openMiraAppDraftChat = useOpenMiraAppDraftChat();
+  const { installed, refresh, uninstall } = useMiraAppCatalog();
   const setProjectView = useSetAtom(projectViewAtom);
   const setWorkspaceOverlay = useSetAtom(workspaceOverlayAtom);
   const setCustomizeTab = useSetAtom(customizeTabAtom);
-  // The HolaApp currently occupying the center pane — used to highlight its
+  // The MiraApp currently occupying the center pane — used to highlight its
   // sidebar row, mirroring how a selected session is marked (see SessionRow).
   const activeWebAppSurface = useAtomValue(activeWebAppSurfaceAtom);
 
@@ -1893,9 +2038,8 @@ function SidebarHolaAppsSection() {
     void refresh();
   }, [refresh]);
 
-  // The HolaApps section entry point → Customize's Apps tab, where installed and
-  // connected apps are managed. Discovering/browsing the Marketplace is a jump from
-  // inside that tab, not a direct sidebar target.
+  // The MiraApps section entry point → Customize's Apps tab, where local apps and
+  // available provider connections are managed.
   const openInstalledApps = () => {
     setProjectView(null);
     setCustomizeTab("apps");
@@ -1938,7 +2082,7 @@ function SidebarHolaAppsSection() {
           title="Manage installed apps"
           type="button"
         >
-          HolaApps
+          MiraApps
         </button>
         <button
           aria-label="Manage apps"
@@ -1951,19 +2095,19 @@ function SidebarHolaAppsSection() {
         </button>
       </div>
       {storeApps.map((app) => (
-        <SidebarHolaAppRow
+        <SidebarMiraAppRow
           holaAppId={app.holaAppId}
           iconUrl={app.iconUrl}
           key={app.holaAppId}
-          // Opening a HolaApp resumes its most-recent session (or a fresh draft);
+          // Opening a MiraApp resumes its most-recent session (or a fresh draft);
           // picking a session from the disclosure opens that exact one.
           onOpenApp={() => {
-            openHolaApp(catalogEntryToOpenParams(app));
-            openHolaAppDraftChat(app.holaAppId);
+            openMiraApp(catalogEntryToOpenParams(app));
+            openMiraAppDraftChat(app.holaAppId);
           }}
           onOpenSession={(sessionId) => {
-            openHolaApp(catalogEntryToOpenParams(app));
-            openHolaAppDraftChat(app.holaAppId, sessionId);
+            openMiraApp(catalogEntryToOpenParams(app));
+            openMiraAppDraftChat(app.holaAppId, sessionId);
           }}
           onUninstall={() =>
             handleRequestUninstall({

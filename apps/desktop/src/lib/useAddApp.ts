@@ -5,7 +5,7 @@ import {
   type ConnectableEntry,
 } from "./addApp";
 import { bindConnectionToWorkspace } from "./bindConnectionToWorkspace";
-import { marketplace } from "./holaAppMarketplace";
+import { marketplace } from "./miraAppMarketplace";
 import { useIntegrationConnect } from "./useIntegrationConnect";
 import { useWorkspaceDesktop } from "./workspaceDesktop";
 

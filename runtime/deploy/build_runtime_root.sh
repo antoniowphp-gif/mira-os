@@ -67,8 +67,8 @@ if [ -z "${RUNTIME_VERSION}" ]; then
 fi
 
 GIT_SHA="$(git -C "${REPO_ROOT}" rev-parse HEAD 2>/dev/null || printf 'unknown')"
-BUILD_ID="${HOLABOSS_RUNTIME_BUILD_ID:-local}"
-SCHEMA_VERSION="${HOLABOSS_RUNTIME_SCHEMA_VERSION:-1}"
+BUILD_ID="${MIRAOS_RUNTIME_BUILD_ID:-local}"
+SCHEMA_VERSION="${MIRAOS_RUNTIME_SCHEMA_VERSION:-1}"
 BUILD_TIMESTAMP_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 rm -rf "${OUTPUT_ROOT}"

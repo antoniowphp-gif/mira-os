@@ -8,28 +8,27 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const signInScreenPath = path.join(__dirname, "SignInScreen.tsx");
 const welcomeArtPath = path.join(__dirname, "WelcomeArt.tsx");
 
-test("SignInScreen calls requestAuth from useDesktopAuthSession", async () => {
+test("SignInScreen creates and signs into local profiles", async () => {
   const source = await readFile(signInScreenPath, "utf8");
 
   assert.match(source, /import \{ useDesktopAuthSession \} from "@\/lib\/auth\/authClient";/);
-  assert.match(source, /const \{ error, isPending, requestAuth \} = useDesktopAuthSession\(\);/);
-  assert.match(source, /await requestAuth\(\);/);
+  assert.match(
+    source,
+    /const \{\s*error, isPending, data, createProfile, signInLocal\s*\} =\s*useDesktopAuthSession\(\);/,
+  );
+  assert.match(source, /await createProfile\(\{ name, email, password \}\);/);
+  assert.match(source, /await signInLocal\(\{ email, password \}\);/);
 });
 
 test("SignInScreen surfaces error and pending states", async () => {
   const source = await readFile(signInScreenPath, "utf8");
 
-  // Local pending until the gate flips on data.
-  assert.match(source, /const \[isStarting, setIsStarting\] = useState\(false\);/);
-  assert.match(source, /Waiting for sign-in…/);
-
-  // Error banner uses the project's destructive convention.
+  assert.match(source, /const \[isSubmitting, setIsSubmitting\] = useState\(false\);/);
+  assert.match(source, /isSubmitting \|\| isPending/);
+  assert.match(source, /Saving locally…/);
   assert.match(source, /rounded-lg bg-destructive\/8 px-3 py-2\.5 text-sm text-destructive/);
-
-  // Browser-opened hint with retry CTA.
-  assert.match(source, /BROWSER_SIGN_IN_HINT/);
-  assert.match(source, /Complete the flow on the \w+ page to continue\./);
-  assert.match(source, /Didn't open\? Open the browser again/);
+  assert.match(source, /role="alert"/);
+  assert.match(source, /const errorMessage = localError \|\| error\?\.message \|\| "";/);
 });
 
 test("SignInScreen mirrors welcome-step DNA: WelcomeHero + staggered FeatureCards", async () => {
@@ -65,5 +64,5 @@ test("WelcomeArt exports the brand hero and feature card", async () => {
   assert.match(source, /border-primary\/8/);
   assert.match(source, /border-primary\/16/);
   assert.match(source, /border-primary\/26/);
-  assert.doesNotMatch(source, /holaboss-splash-halo/);
+  assert.doesNotMatch(source, /miraos-splash-halo/);
 });

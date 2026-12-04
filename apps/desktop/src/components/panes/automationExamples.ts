@@ -1,6 +1,6 @@
 /** Curated first-run examples, outcome-named. Clicking one opens a preview
  *  (sample output + Set up); "Set up" prefills the manual create dialog so no
- *  chat turn is spent. `draftPrompt` remains the optional Hola-interview path.
+ *  chat turn is spent. `draftPrompt` remains the optional Mira-interview path.
  *  "News watch" needs no connected integration so a fresh user always has a
  *  path that succeeds. */
 export interface AutomationExampleSample {

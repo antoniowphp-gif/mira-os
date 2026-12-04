@@ -24,7 +24,9 @@ export function CapabilityImportPane({
       return;
     }
     importMutation.mutate(
-      { pluginPath: trimmed },
+      /^https?:\/\//i.test(trimmed)
+        ? { pluginUrl: trimmed }
+        : { pluginPath: trimmed },
       {
         onSuccess: (record) => {
           queryClient.invalidateQueries({
@@ -48,18 +50,19 @@ export function CapabilityImportPane({
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6">
         <div className="mx-auto flex w-full max-w-xl flex-col gap-3">
           <p className="text-sm text-muted-foreground">
-            Import a Claude or Codex plugin folder as a combo. Its skills are
-            copied into your workspace; connect any tools it needs afterward.
+            Import a Claude or Codex plugin folder or public GitHub repository
+            as a combo. Its skills are copied into your workspace; connect any
+            tools it needs afterward.
           </p>
           <Input
-            aria-label="Plugin folder path"
+            aria-label="Plugin folder path or GitHub URL"
             onChange={(event) => setPluginPath(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter") {
                 submit();
               }
             }}
-            placeholder="/path/to/the-plugin"
+            placeholder="/path/to/plugin or https://github.com/owner/repository"
             value={pluginPath}
           />
           {importMutation.isError ? (

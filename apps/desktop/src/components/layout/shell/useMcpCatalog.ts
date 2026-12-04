@@ -4,26 +4,40 @@ import {
   installMcp,
   listMcpCatalog,
   type McpCatalogEntry,
+  readInstalledMcpCatalog,
   syncInstalledMcps,
   uninstallMcp,
 } from "@/lib/mcpMarketplace";
 
 // Shared MCP-server catalog: the available servers plus this machine's local install
-// state. Mirrors useHolaAppCatalog, but MCP install state (and credentials) live ONLY in
+// state. Mirrors useMiraAppCatalog, but MCP install state (and credentials) live ONLY in
 // localStorage — never on the backend — so the catalog's `installed` flag is derived
 // locally and refresh re-syncs the resolved configs to the Electron main process.
 const mcpCatalogAtom = atom<McpCatalogEntry[]>([]);
+const mcpCatalogErrorAtom = atom<string | null>(null);
 
 export function useMcpCatalog() {
   const [catalog, setCatalog] = useAtom(mcpCatalogAtom);
+  const [error, setError] = useAtom(mcpCatalogErrorAtom);
 
-  const refresh = useCallback(async () => {
-    const next = await listMcpCatalog();
+  const refresh = useCallback(async (search?: string) => {
+    let next: McpCatalogEntry[];
+    try {
+      next = await listMcpCatalog(search);
+      setError(null);
+    } catch (reason) {
+      next = readInstalledMcpCatalog();
+      setError(
+        reason instanceof Error ? reason.message : String(reason),
+      );
+      setCatalog(next);
+      return;
+    }
     setCatalog(next);
     // Keep main in sync with what's installed (covers app restart) so its per-turn
-    // re-attach refreshes the Holaboss session bearer for hosted servers.
+    // re-attach refreshes the MiraOS session bearer for hosted servers.
     await syncInstalledMcps(next);
-  }, [setCatalog]);
+  }, [setCatalog, setError]);
 
   const install = useCallback(
     async (
@@ -45,5 +59,5 @@ export function useMcpCatalog() {
     [refresh],
   );
 
-  return { catalog, refresh, install, uninstall };
+  return { catalog, error, refresh, install, uninstall };
 }

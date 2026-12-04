@@ -4,7 +4,7 @@ import {
   type IntegrationBindingRecord,
   type IntegrationConnectionRecord,
   type RuntimeStateStore
-} from "@holaboss/runtime-state-store";
+} from "@miraos/runtime-state-store";
 
 import { resolveConnectionMerged } from "./integration-connections-merged.js";
 
@@ -132,10 +132,10 @@ export async function resolveIntegrationRuntime(params: {
     };
   }
 
-  env.HOLABOSS_INTEGRATION_BROKER_URL = brokerUrl;
+  env.MIRAOS_INTEGRATION_BROKER_URL = brokerUrl;
   env.WORKSPACE_API_URL = workspaceApiUrl;
-  env.HOLABOSS_WORKSPACE_ID = workspaceId;
-  env.HOLABOSS_APP_GRANT = createSignedGrant(workspaceId, params.appId);
+  env.MIRAOS_WORKSPACE_ID = workspaceId;
+  env.MIRAOS_APP_GRANT = createSignedGrant(workspaceId, params.appId);
 
   for (const requirement of requirements) {
     const binding = resolveBindingForRequirement({
@@ -165,7 +165,7 @@ export async function resolveIntegrationRuntime(params: {
     workspaceId,
     appId: params.appId,
     brokerUrl,
-    appGrant: env.HOLABOSS_APP_GRANT ?? null,
+    appGrant: env.MIRAOS_APP_GRANT ?? null,
     env,
     bindings,
     connections

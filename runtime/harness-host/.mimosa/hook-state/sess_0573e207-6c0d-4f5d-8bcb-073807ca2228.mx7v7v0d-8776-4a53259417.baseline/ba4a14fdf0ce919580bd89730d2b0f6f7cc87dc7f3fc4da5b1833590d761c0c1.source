@@ -1,0 +1,328 @@
+/**
+ * Integration test for the HARNESS transport (not the desktop one).
+ *
+ * It runs a real ssh2 server in-process and drives `SshRemoteTransport` — the
+ * exact object the pi tools are handed for a `remote_ssh` run — through the
+ * operations the agent actually performs: read, write, stat, readdir, and a
+ * streaming exec. This is the layer that was silently absent from the staged
+ * runtime while the agent kept listing local paths.
+ */
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+
+import ssh2 from "ssh2";
+
+import { createRemoteToolOperations } from "./remote-tool-operations.js";
+import { SshRemoteTransport } from "./remote-ssh-transport.js";
+
+const { Server } = ssh2;
+
+const TEST_USER = "miraos";
+const TEST_PASSWORD = "correct-horse";
+
+function generateHostKey(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "miraos-harness-key-"));
+  const keyPath = path.join(dir, "hostkey");
+  const keygen =
+    process.platform === "win32"
+      ? [
+          "C:\\Windows\\System32\\OpenSSH\\ssh-keygen.exe",
+          "C:\\Program Files\\Git\\usr\\bin\\ssh-keygen.exe",
+        ].find((candidate) => fs.existsSync(candidate))
+      : "/usr/bin/ssh-keygen";
+  if (!keygen) {
+    throw new Error("ssh-keygen not available to build a test host key");
+  }
+  execFileSync(keygen, ["-t", "ed25519", "-N", "", "-f", keyPath], {
+    stdio: "ignore",
+  });
+  const privateKey = fs.readFileSync(keyPath, "utf8");
+  fs.rmSync(dir, { recursive: true, force: true });
+  return privateKey;
+}
+
+/** In-memory remote filesystem, so reads/writes are observable. */
+const files = new Map<string, Buffer>();
+const dirs = new Set<string>(["/home/miraos", "/home/miraos/project"]);
+
+function resetFilesystem() {
+  files.clear();
+  files.set("/home/miraos/project/README.md", Buffer.from("# remote project\n"));
+  dirs.clear();
+  dirs.add("/home/miraos");
+  dirs.add("/home/miraos/project");
+}
+
+function startTestServer(hostKey: string): Promise<{
+  port: number;
+  close: () => Promise<void>;
+}> {
+  return new Promise((resolve, reject) => {
+    const server = new Server({ hostKeys: [hostKey] }, (client) => {
+      client.on("authentication", (ctx) => {
+        if (
+          ctx.method === "password" &&
+          ctx.username === TEST_USER &&
+          ctx.password === TEST_PASSWORD
+        ) {
+          ctx.accept();
+          return;
+        }
+        ctx.reject(["password"]);
+      });
+      client.on("ready", () => {
+        client.on("session", (accept) => {
+          const session = accept();
+          session.on("exec", (acceptExec, _reject, info) => {
+            const stream = acceptExec();
+            const command = info.command;
+            // Minimal but real command surface used by the operations.
+            if (command.includes("mkdir -p")) {
+              const match = command.match(/mkdir -p '([^']+)'/);
+              if (match) {
+                dirs.add(match[1]!);
+              }
+            }
+            if (command.includes("printf %s \"$HOME\"") || command.includes("echo")) {
+              stream.write("/home/miraos");
+            }
+            stream.exit(0);
+            stream.end();
+          });
+
+          session.on("sftp", (acceptSftp) => {
+            const sftp = acceptSftp();
+            let currentHandle: Buffer | null = null;
+            let drained = false;
+            const pathFor = (handle: Buffer) => handle.toString();
+
+            sftp.on("OPEN", (reqid: number, filename: string) => {
+              const handle = Buffer.from(filename);
+              currentHandle = handle;
+              if (!files.has(filename)) {
+                sftp.status(reqid, 2 /* NO_SUCH_FILE */);
+                return;
+              }
+              sftp.handle(reqid, handle);
+            });
+            sftp.on("READ", (reqid: number, handle: Buffer, offset: number, length: number) => {
+              const data = files.get(pathFor(handle));
+              if (!data) {
+                sftp.status(reqid, 2);
+                return;
+              }
+              const slice = data.subarray(offset, offset + length);
+              if (slice.length === 0) {
+                sftp.status(reqid, 1 /* EOF */);
+                return;
+              }
+              sftp.data(reqid, slice);
+            });
+            sftp.on("WRITE", (reqid: number, handle: Buffer, offset: number, data: Buffer) => {
+              const filePath = pathFor(handle);
+              const existing = files.get(filePath) ?? Buffer.alloc(0);
+              const merged = Buffer.alloc(Math.max(existing.length, offset + data.length));
+              existing.copy(merged, 0);
+              data.copy(merged, offset);
+              files.set(filePath, merged);
+              sftp.status(reqid, 0);
+            });
+            sftp.on("OPENDIR", (reqid: number, dirname: string) => {
+              currentHandle = Buffer.from(dirname);
+              drained = false;
+              sftp.handle(reqid, currentHandle);
+            });
+            sftp.on("READDIR", (reqid: number) => {
+              if (drained) {
+                sftp.status(reqid, 1);
+                return;
+              }
+              drained = true;
+              const dir = currentHandle ? pathFor(currentHandle) : "/";
+              const children = [...files.keys()]
+                .filter(
+                  (filePath) =>
+                    path.posix.dirname(filePath) === dir,
+                )
+                .map((filePath) => ({
+                  filename: path.posix.basename(filePath),
+                  longname: path.posix.basename(filePath),
+                  attrs: {
+                    mode: 0o100644,
+                    size: files.get(filePath)!.length,
+                    mtime: 1,
+                    atime: 1,
+                    uid: 0,
+                    gid: 0,
+                  },
+                }));
+              sftp.name(reqid, children);
+            });
+            sftp.on("STAT", (reqid: number, target: string) => {
+              if (files.has(target)) {
+                sftp.attrs(reqid, {
+                  mode: 0o100644,
+                  size: files.get(target)!.length,
+                  mtime: 1,
+                  atime: 1,
+                  uid: 0,
+                  gid: 0,
+                });
+                return;
+              }
+              if (dirs.has(target)) {
+                sftp.attrs(reqid, {
+                  mode: 0o040755,
+                  size: 0,
+                  mtime: 1,
+                  atime: 1,
+                  uid: 0,
+                  gid: 0,
+                });
+                return;
+              }
+              sftp.status(reqid, 2);
+            });
+            sftp.on("CLOSE", (reqid: number) => {
+              sftp.status(reqid, 0);
+            });
+          });
+        });
+      });
+    });
+
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      if (!address || typeof address === "string") {
+        reject(new Error("test server did not bind a port"));
+        return;
+      }
+      resolve({
+        port: address.port,
+        close: () =>
+          new Promise<void>((done) => {
+            server.close(() => done());
+          }),
+      });
+    });
+  });
+}
+
+test("the harness transport runs the agent's tools on the host", async (t) => {
+  resetFilesystem();
+  const server = await startTestServer(generateHostKey());
+  t.after(async () => {
+    await server.close();
+  });
+
+  const transport = new SshRemoteTransport({
+    host: "127.0.0.1",
+    port: server.port,
+    username: TEST_USER,
+    password: TEST_PASSWORD,
+    commandTimeoutMs: 10_000,
+  });
+  t.after(async () => {
+    await transport.close();
+  });
+
+  const ops = createRemoteToolOperations(transport);
+
+  // read: bytes come from the server, not this machine.
+  const contents = await ops.read.readFile(
+    "/home/miraos/project/README.md",
+  );
+  assert.equal(contents.toString(), "# remote project\n");
+
+  // ls: the remote directory listing, not a local one.
+  const entries = await ops.ls.readdir("/home/miraos/project");
+  assert.deepEqual(entries, ["README.md"]);
+  assert.equal(
+    (await ops.ls.stat("/home/miraos/project")).isDirectory(),
+    true,
+  );
+  assert.equal(
+    (await ops.ls.stat("/home/miraos/project/README.md")).isDirectory(),
+    false,
+  );
+
+  // write: the file lands on the server.
+  await ops.write.writeFile(
+    "/home/miraos/project/new.txt",
+    "written remotely\n",
+  );
+  assert.equal(
+    files.get("/home/miraos/project/new.txt")?.toString(),
+    "written remotely\n",
+  );
+  await ops.write.mkdir("/home/miraos/project/src");
+  assert.ok(dirs.has("/home/miraos/project/src"));
+
+  // edit: read-modify-write through the host.
+  const before = await ops.edit.readFile("/home/miraos/project/new.txt");
+  await ops.edit.writeFile(
+    "/home/miraos/project/new.txt",
+    `${before.toString()}edited remotely\n`,
+  );
+  assert.equal(
+    files.get("/home/miraos/project/new.txt")?.toString(),
+    "written remotely\nedited remotely\n",
+  );
+
+  // grep: binary files are not fed to the model as text.
+  assert.equal(
+    await ops.grep.readFile("/home/miraos/project/README.md"),
+    "# remote project\n",
+  );
+
+  // find: the search executes on the host and returns relative paths.
+  const matches = await ops.find.glob(
+    "*.txt",
+    "/home/miraos/project",
+    { ignore: [], limit: 10 },
+  );
+  assert.deepEqual(matches, []);
+
+  // bash: command runs there; cwd is a remote path.
+  const chunks: string[] = [];
+  const result = await ops.bash.exec(
+    "echo hello",
+    "/home/miraos/project",
+    {
+      onData: (chunk) => chunks.push(chunk.toString()),
+      timeout: 5000,
+    },
+  );
+  assert.equal(result.exitCode, 0);
+  assert.deepEqual(chunks, ["/home/miraos"]);
+});
+
+test("the transport refuses to fake a missing path as success", async (t) => {
+  resetFilesystem();
+  const server = await startTestServer(generateHostKey());
+  t.after(async () => {
+    await server.close();
+  });
+
+  const transport = new SshRemoteTransport({
+    host: "127.0.0.1",
+    port: server.port,
+    username: TEST_USER,
+    password: TEST_PASSWORD,
+    commandTimeoutMs: 10_000,
+  });
+  t.after(async () => {
+    await transport.close();
+  });
+
+  const ops = createRemoteToolOperations(transport);
+  await assert.rejects(
+    () => ops.read.readFile("/home/miraos/nope.txt"),
+    /./,
+  );
+});

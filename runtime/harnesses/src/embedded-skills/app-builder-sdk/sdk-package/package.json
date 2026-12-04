@@ -1,10 +1,10 @@
 {
-  "name": "@holaboss/app-builder-sdk",
+  "name": "@miraos/app-builder-sdk",
   "version": "0.1.0",
   "license": "Apache-2.0",
-  "description": "SDK for building Holaboss app modules — 5 orthogonal primitives (connection / resource / action / sync / start), declarative state machines, typed bridge, pluggable state backend.",
+  "description": "SDK for building MiraOS app modules — 5 orthogonal primitives (connection / resource / action / sync / start), declarative state machines, typed bridge, pluggable state backend.",
   "keywords": [
-    "holaboss",
+    "miraos",
     "app-builder",
     "sdk",
     "mcp",
@@ -12,11 +12,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/holaboss-ai/holaOS.git",
+    "url": "https://github.com/miraos-ai/MiraOS.git",
     "directory": "sdk/app-builder-sdk"
   },
-  "homepage": "https://github.com/holaboss-ai/holaOS/tree/main/sdk/app-builder-sdk",
-  "bugs": "https://github.com/holaboss-ai/holaOS/issues",
+  "homepage": "https://github.com/miraos-ai/MiraOS/tree/main/sdk/app-builder-sdk",
+  "bugs": "https://github.com/miraos-ai/MiraOS/issues",
   "publishConfig": {
     "access": "public"
   },

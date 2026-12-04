@@ -1,9 +1,9 @@
 import type { Migration } from "../migrations.js";
 
 /**
- * Per-session owning HolaApp.
+ * Per-session owning MiraApp.
  *
- * A HolaApp session belongs to the app it was opened under: it's listed via the
+ * A MiraApp session belongs to the app it was opened under: it's listed via the
  * app's own session dropdown (not the workspace sidebar) and the agent run is
  * restricted to strictly that app's MCP tools. `owning_app_id` is the holaAppId
  * that owns the session; NULL means an ordinary workspace/project session (the

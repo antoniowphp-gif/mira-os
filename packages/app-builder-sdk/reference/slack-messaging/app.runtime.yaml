@@ -38,8 +38,8 @@ integration:
   credential_source: "platform"
 
 env_contract:
-  - "HOLABOSS_WORKSPACE_ID"
+  - "MIRAOS_WORKSPACE_ID"
   - "WORKSPACE_DB_PATH"
-  - "HOLABOSS_INTEGRATION_BROKER_URL"
-  - "HOLABOSS_APP_GRANT"
+  - "MIRAOS_INTEGRATION_BROKER_URL"
+  - "MIRAOS_APP_GRANT"
   - "MCP_PORT"

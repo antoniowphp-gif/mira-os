@@ -534,7 +534,7 @@ function relativeTimeShort(value: string | null | undefined): string {
 // active conversation instead of forking a new draft.
 export function AutomationsSurface({ workspaceId }: { workspaceId: string }) {
   // Automation creation lives entirely in AutomationsPane's "New automation"
-  // menu: "Create with Hola" opens a guided chat draft
+  // menu: "Create with Mira" opens a guided chat draft
   // (useStartAutomationCreation) and "Set up manually" opens the form dialog.
   return <AutomationsPane workspaceId={workspaceId} />;
 }

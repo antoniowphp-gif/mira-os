@@ -26,7 +26,7 @@ export interface HarnessReadinessRecord {
 }
 
 const harnessReadinessAtom = atomWithStorage<Record<string, HarnessReadinessRecord>>(
-  "holaboss.harnessReadiness.v1",
+  "miraos.harnessReadiness.v1",
   {},
 );
 
@@ -46,7 +46,7 @@ export function harnessStatusRank(
   entry: HarnessAvailabilityEntryPayload,
   readiness: HarnessReadinessRecord | null,
 ): number {
-  if (entry.detection === "in-process") return 0; // built-in (Hola)
+  if (entry.detection === "in-process") return 0; // built-in (Mira)
   if (!entry.available) return 4; // not installed
   if (readiness?.status === "ready") return 1;
   if (readiness?.status === "needs_setup") return 3;

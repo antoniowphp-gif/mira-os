@@ -1,6 +1,6 @@
 // Precedence for which harness a claimed run executes under. The critical
 // invariant: an explicit (non-default) session harness always wins over the
-// binding — a claude-code session must never silently run on Hola because the
+// binding — a claude-code session must never silently run on Mira because the
 // binding holds a `pi` row (created from the workspace default at
 // session-create, or left by a pi checkpoint/compaction run).
 

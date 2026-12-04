@@ -8,7 +8,7 @@ import { harnessBrand } from "./harnessBrand";
  * and the chat avatar all show the same mark. Tiers:
  *   1. Full-colour vendor logos (none currently) render the actual favicon
  *      edge-to-edge — they carry their own background + shape.
- *   2. Monochrome provider marks in a neutral tile: pi → Hola, claude-code →
+ *   2. Monochrome provider marks in a neutral tile: pi → Mira, claude-code →
  *      Anthropic, codex → OpenAI (via the provider-icon set).
  *   3. Any unmapped id falls back to a brand-coloured monogram tile.
  *
@@ -46,7 +46,7 @@ const TILE_BY_SIZE: Record<HarnessIconSize, string> = {
 };
 
 // ~70% of the tile box — optically matches the full-bleed AgentAvatar face
-// that pi/Hola renders at the same box size (a bare glyph at 60% read much
+// that pi/Mira renders at the same box size (a bare glyph at 60% read much
 // smaller next to it).
 const MARK_BY_SIZE: Record<HarnessIconSize, string> = {
   xs: "size-3.5",
@@ -63,7 +63,7 @@ const LETTER_BY_SIZE: Record<HarnessIconSize, string> = {
 };
 
 /** Whether this harness has a dedicated favicon (provider mark, vendor logo,
- *  or monogram). False for pi/Hola and genuinely unknown ids, which callers
+ *  or monogram). False for pi/Mira and genuinely unknown ids, which callers
  *  may prefer to render as a generated avatar instead. */
 export function harnessHasFavicon(id: string): boolean {
   if (HARNESS_LOGO[id] || HARNESS_MONO_MARK[id] || HARNESS_MONOGRAM[id]) {
@@ -73,12 +73,12 @@ export function harnessHasFavicon(id: string): boolean {
   return brand === "anthropic" || brand === "openai";
 }
 
-function providerMark(id: string): "anthropic" | "openai" | "holaboss" | null {
+function providerMark(id: string): "anthropic" | "openai" | "miraos" | null {
   if (HARNESS_LOGO[id] || HARNESS_MONO_MARK[id] || HARNESS_MONOGRAM[id]) {
     return null;
   }
   const brand = harnessBrand(id);
-  return brand === "anthropic" || brand === "openai" || brand === "holaboss"
+  return brand === "anthropic" || brand === "openai" || brand === "miraos"
     ? brand
     : null;
 }

@@ -3,7 +3,7 @@ import path from "node:path";
 
 import {
   type RuntimeStateStore,
-} from "@holaboss/runtime-state-store";
+} from "@miraos/runtime-state-store";
 
 import {
   ensureWorkspaceInteractionSemanticTreesMigrated,

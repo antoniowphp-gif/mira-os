@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "mimosa-finding-history/v1",
+  "runId": "20261204T211314301Z-25296-1e3b6d82a9f4",
+  "runStatus": "inconclusive",
+  "errors": [
+    "baseline-read:src/i18n/index.tsx: baseline_snapshot_unreadable: file is missing from task baseline",
+    "baseline-read:src/i18n/types.ts: baseline_snapshot_unreadable: file is missing from task baseline",
+    "baseline-read:src/i18n/locales/en-US.ts: baseline_snapshot_unreadable: file is missing from task baseline",
+    "baseline-read:src/i18n/locales/pt-BR.ts: baseline_snapshot_unreadable: file is missing from task baseline",
+    "scan:src/App.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/components/layout/SettingsScreenRoot.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/i18n/index.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/i18n/types.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/i18n/locales/en-US.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/i18n/locales/pt-BR.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/components/layout/shell/keyboardShortcuts.ts: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/components/layout/shell/Overlays.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "scan:src/components/layout/shell/Sidebar.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "supply-chain-check:.: stop_budget_exhausted: focused supply-chain check was not run before the gate budget"
+  ],
+  "target": ".",
+  "revision": "4684714ee133794cdbb86630e42b7d93447fb2e2",
+  "diffHash": "2a8169673d3d89ec35012bda2a11cc015923b10b3c39974f0112d0c11678dc91",
+  "rulesVersion": "unavailable",
+  "recordedAt": "2026-12-04T21:13:14.301Z",
+  "timing": {
+    "startedAt": "2026-12-04T21:13:11.312Z",
+    "completedAt": "2026-12-04T21:13:14.301Z",
+    "durationMs": 2989
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "modelCalls": 0,
+    "measurement": "known-zero"
+  },
+  "findings": {
+    "total": 0,
+    "bySeverity": {},
+    "byStatus": {}
+  },
+  "coverage": {
+    "status": "partial",
+    "reasonCounts": {
+      "baseline_snapshot_unreadable": 4,
+      "scanner_failed": 9,
+      "stop_budget_exhausted": 1,
+      "project_check_failed": 14
+    }
+  },
+  "evidenceBoundary": "static_only",
+  "immutableReport": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228-20261204T211314301Z-25296-1e3b6d82a9f4.json"
+}

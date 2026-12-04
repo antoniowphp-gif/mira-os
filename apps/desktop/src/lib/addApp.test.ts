@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { type AddAppDeps, addApp, connectionProviderSlug } from "./addApp.js";
-import type { AppCatalogEntry } from "./holaAppMarketplace.js";
+import type { AppCatalogEntry } from "./miraAppMarketplace.js";
 import type { IntegrationConnectOutcome } from "./useIntegrationConnect.js";
 
 type Calls = {

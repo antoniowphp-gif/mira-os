@@ -4,14 +4,14 @@ This file is a deterministic setup runbook for an agent working from a fresh mac
 
 ## Goal
 
-Bootstrap local holaOS OSS desktop development, including provisioning `git` and Node.js `24`/`npm` when they are missing.
+Bootstrap local MiraOS OSS desktop development, including provisioning `git` and Node.js `24`/`npm` when they are missing.
 
 ## Repository
 
 Use this repository URL:
 
 ```bash
-https://github.com/holaboss-ai/holaOS.git
+https://github.com/miraos-ai/MiraOS.git
 ```
 
 ## Quick Installer
@@ -19,14 +19,14 @@ https://github.com/holaboss-ai/holaOS.git
 For a fresh machine bootstrap, the repo ships an installer wrapper that can provision missing prerequisites before cloning and bootstrapping the desktop checkout:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/holaboss-ai/holaOS/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/miraos-ai/MiraOS/main/scripts/install.sh | bash
 ```
 
 By default, that script:
 
 - installs `git` if it is missing
 - installs Node.js `24` plus `npm` if they are missing
-- clones the repo into `~/holaboss-ai`
+- clones the repo into `~/miraos-ai`
 - creates `apps/desktop/.env` from `apps/desktop/.env.example` if needed
 - runs `npm run desktop:install`
 - runs `npm run desktop:prepare-runtime:local`
@@ -36,7 +36,7 @@ By default, that script:
 If you want the installer to continue directly into the desktop dev environment after verification, use:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/holaboss-ai/holaOS/main/scripts/install.sh | bash -s -- --launch
+curl -fsSL https://raw.githubusercontent.com/miraos-ai/MiraOS/main/scripts/install.sh | bash -s -- --launch
 ```
 
 Optional installer flags:
@@ -89,14 +89,14 @@ The repo pins the exact Node version in a root `.nvmrc`. If [nvm](https://github
 If the repository is not already present locally, clone it:
 
 ```bash
-git clone https://github.com/holaboss-ai/holaOS.git holaboss-ai
-cd holaboss-ai
+git clone https://github.com/miraos-ai/MiraOS.git miraos-ai
+cd miraos-ai
 ```
 
 If the repository already exists locally, enter the repository root instead:
 
 ```bash
-cd holaboss-ai
+cd miraos-ai
 ```
 
 All commands below must be run from the repository root.
@@ -168,6 +168,23 @@ npm run runtime:api-server:install
 npm run runtime:test
 ```
 
+## Optional Independent Agent Worker (Linux/systemd)
+
+To keep an active conversation running when the API service restarts, run the queue worker as a separate systemd service. The worker and API must use the same runtime database, workspace root, environment file, and service account.
+
+1. Set `MIRAOS_QUEUE_WORKER_MODE=external` in the environment used by the existing `anthon-agent` API unit. The desktop default remains `embedded`.
+2. Copy `runtime/api-server/deploy/systemd/anthon-agent-worker.service` to `/etc/systemd/system/`.
+3. Before enabling it, adjust `WorkingDirectory`, `EnvironmentFile`, `ExecStart`, and the service user/group to match `anthon-agent.service`. Keep the same `HB_SANDBOX_ROOT`, runtime database paths, and other runtime environment values.
+4. Ensure the API unit is enabled and starts normally. The worker waits for `/runtime/boot-status` to report `ready` before opening the shared store.
+5. Enable and start both units:
+
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now anthon-agent anthon-agent-worker
+   ```
+
+`anthon-agent` is the API unit; `anthon-agent-worker` owns queue claims and execution. Restarting only the API with `sudo systemctl restart anthon-agent` leaves the worker running, so the same session and input can continue streaming after the desktop reconnects. The worker unit intentionally has no `PartOf=`, `BindsTo=`, or `Requires=anthon-agent.service` relationship. Restarting the worker or the host can still interrupt an active run; interrupted interactive inputs are not automatically replayed.
+
 ## Optional Manual Runtime Staging
 
 If you want to stage the runtime from local source explicitly ahead of time, run:
@@ -197,14 +214,14 @@ Important:
 If you want the one-command installer path, use:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/holaboss-ai/holaOS/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/miraos-ai/MiraOS/main/scripts/install.sh | bash
 ```
 
 For the equivalent manual fresh setup, the expected command sequence is:
 
 ```bash
-git clone https://github.com/holaboss-ai/holaOS.git holaboss-ai
-cd holaboss-ai
+git clone https://github.com/miraos-ai/MiraOS.git miraos-ai
+cd miraos-ai
 npm run desktop:install
 cp apps/desktop/.env.example apps/desktop/.env
 npm run desktop:prepare-runtime:local

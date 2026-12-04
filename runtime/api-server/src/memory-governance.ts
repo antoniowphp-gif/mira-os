@@ -3,7 +3,7 @@ import type {
   MemoryEntryType,
   MemoryStalenessPolicy,
   MemoryVerificationPolicy,
-} from "@holaboss/runtime-state-store";
+} from "@miraos/runtime-state-store";
 
 export interface MemoryGovernanceRule {
   memoryType: MemoryEntryType;

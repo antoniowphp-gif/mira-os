@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://www.holaboss.ai/docs/sitemap.xml
+Sitemap: https://www.miraos.ai/docs/sitemap.xml

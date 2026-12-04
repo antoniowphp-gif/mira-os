@@ -73,7 +73,7 @@ const THINKING_MODEL_DEFAULT = "__model_default__";
 
 /**
  * Manual "New automation" builder — name + instruction + schedule + delivery,
- * written straight to a cronjob (no agent round-trip). The "Create with Hola"
+ * written straight to a cronjob (no agent round-trip). The "Create with Mira"
  * path handles the conversational alternative.
  */
 export function ManualAutomationDialog({
@@ -141,7 +141,7 @@ function ManualAutomationForm({
   const { runtimeConfig } = useWorkspaceDesktop();
   const { availableChatModelOptions, runtimeDefaultModelLabel } =
     useChatComposerModelSelection();
-  // Models are scoped to the selected agent: pi/Hola uses the runtime catalogue
+  // Models are scoped to the selected agent: pi/Mira uses the runtime catalogue
   // (same as the composer), while CLI harnesses (claude-code, codex) expose only
   // their own namespace. Recomputes whenever the agent changes.
   const modelChoice = automationModelChoiceForHarness({

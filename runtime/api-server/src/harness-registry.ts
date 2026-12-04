@@ -143,11 +143,11 @@ function timeoutSecondsFromEnv(envName: string, defaultValue: number): number {
 }
 
 function defaultHarnessTimeoutSeconds(sessionKind: string | null | undefined): number {
-  const baseTimeoutSeconds = timeoutSecondsFromEnv("HOLABOSS_HARNESS_RUN_TIMEOUT_S", 1800);
+  const baseTimeoutSeconds = timeoutSecondsFromEnv("MIRAOS_HARNESS_RUN_TIMEOUT_S", 1800);
   const normalizedSessionKind = normalizeSessionKind(sessionKind);
   if (normalizedSessionKind === "subagent") {
     return timeoutSecondsFromEnv(
-      "HOLABOSS_SUBAGENT_HARNESS_RUN_TIMEOUT_S",
+      "MIRAOS_SUBAGENT_HARNESS_RUN_TIMEOUT_S",
       Math.max(baseTimeoutSeconds, 7200)
     );
   }
@@ -237,58 +237,13 @@ const piRuntimeHarnessPlugin: RuntimeHarnessPlugin = {
 // no backend, no proxy. The host-side runner spawns the CLI and parses
 // its protocol; MCP servers reach the CLI via its native config (e.g.
 // --mcp-config for Claude, $CODEX_HOME/config.toml for Codex).
-function buildCliRuntimeHarnessPlugin(adapter: RuntimeHarnessAdapter): RuntimeHarnessPlugin {
-  return {
-    id: adapter.id,
-    adapter,
-    // CLI harnesses reach the browser tools over the runtime-tools MCP bridge,
-    // but still stage them here so the capability manifest advertises what the
-    // bridge makes callable — same gate as pi.
-    stageBrowserTools(params) {
-      return stageDesktopBrowserToolIds(params);
-    },
-    stageRuntimeTools() {
-      return { changed: false, toolIds: [] };
-    },
-    stageCommands() {
-      return { changed: false, commandIds: [] };
-    },
-    stageSkills() {
-      return { changed: false, skillIds: [] };
-    },
-    async prepareRun() {
-      // CLI harnesses don't share the pi backend lifecycle — the host
-      // runner does its own per-invocation setup.
-    },
-    async describeRuntimeStatus() {
-      return {
-        backendConfigPresent: false,
-        harnessStatus: { ready: true, state: "ready" },
-      };
-    },
-    async handleRuntimeConfigUpdated() {
-      // No persistent backend to reconfigure.
-    },
-    async ensureReady() {
-      // No persistent backend to warm up.
-    },
-    backendBaseUrl() {
-      return "";
-    },
-    timeoutSeconds(params) {
-      return defaultHarnessTimeoutSeconds(params.request.session_kind);
-    },
-  };
-}
-
-const claudeCodeRuntimeHarnessPlugin = buildCliRuntimeHarnessPlugin(requireBaseAdapter("claude-code"));
-const codexRuntimeHarnessPlugin = buildCliRuntimeHarnessPlugin(requireBaseAdapter("codex"));
-
-const HARNESS_PLUGINS = [
-  piRuntimeHarnessPlugin,
-  claudeCodeRuntimeHarnessPlugin,
-  codexRuntimeHarnessPlugin,
-] as const;
+//
+// Those harnesses are unregistered in HARNESS_DEFINITIONS on purpose: an
+// external CLI subscription is not part of the MiraOS product. Building a
+// plugin here would call requireBaseAdapter for an id that is no longer in the
+// catalogue and throw at module load, which takes the whole runtime registry —
+// and therefore every harness listing and model picker — down with it.
+const HARNESS_PLUGINS = [piRuntimeHarnessPlugin] as const;
 const HARNESS_ADAPTERS = HARNESS_PLUGINS.map((plugin) => plugin.adapter);
 
 export function normalizeHarnessId(value: unknown): string {

@@ -29,9 +29,9 @@ import { McpMarketplaceCard } from "@/components/layout/shell/McpMarketplaceCard
 import { useMcpCatalog } from "@/components/layout/shell/useMcpCatalog";
 import type { McpCatalogEntry } from "@/lib/mcpMarketplace";
 import {
-  deleteCustomHolaApp,
-  readCustomHolaApps,
-} from "@/lib/localCustomHolaApps";
+  deleteCustomMiraApp,
+  readCustomMiraApps,
+} from "@/lib/localCustomMiraApps";
 
 // The MCP tab. Mirrors the Integrations tab's store/connected split:
 //   mode="browse"  → the MCP marketplace (install standalone MCP servers)
@@ -55,10 +55,10 @@ export function McpsPane({
   onAddMcpServer?: () => void;
   /** Browse mode: open the connected view (the full installed list). */
   onSeeInstalled?: () => void;
-  /** Browse mode: a catalog id to auto-install (HolaHub install hand-off). */
+  /** Browse mode: a catalog id to auto-install (MiraHub install hand-off). */
   installRef?: string | null;
   onInstallHandled?: () => void;
-  /** Open the HolaHub Marketplace — renders a link in the connected header. */
+  /** Open the MiraHub Marketplace — renders a link in the connected header. */
   onBrowseMarketplace?: () => void;
 }) {
   if (mode === "browse") {
@@ -95,7 +95,8 @@ function McpsBrowse({
   installRef?: string | null;
   onInstallHandled?: () => void;
 }) {
-  const { catalog, install, uninstall, refresh } = useMcpCatalog();
+  const { catalog, error: catalogError, install, uninstall, refresh } =
+    useMcpCatalog();
   const [pending, setPending] = useState<Set<string>>(new Set());
   const [installEntry, setInstallEntry] = useState<McpCatalogEntry | null>(null);
   const [consentEntry, setConsentEntry] = useState<McpCatalogEntry | null>(null);
@@ -109,8 +110,13 @@ function McpsBrowse({
   );
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    const search = browseQuery?.trim() ?? "";
+    const timer = setTimeout(
+      () => void refresh(search),
+      search.length >= 3 ? 250 : 0,
+    );
+    return () => clearTimeout(timer);
+  }, [browseQuery, refresh]);
 
   const reloadConnected = useCallback(async () => {
     if (!workspaceId) {
@@ -222,7 +228,7 @@ function McpsBrowse({
     }
   };
 
-  // HolaHub "Install" hand-off: auto-trigger install of a specific catalog MCP
+  // MiraHub "Install" hand-off: auto-trigger install of a specific catalog MCP
   // once the catalog has loaded (keyless attaches directly; keyed opens the key
   // dialog; unverified opens the consent gate — same as clicking its card).
   // Skips an already-installed server so we never toggle it back off.
@@ -243,6 +249,27 @@ function McpsBrowse({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
       <div className="mx-auto w-full max-w-5xl space-y-6 px-6">
+        {catalogError ? (
+          <div
+            className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm"
+            role="alert"
+          >
+            <span className="text-muted-foreground">
+              Couldn't load the public MCP Registry. Installed servers remain
+              available locally. {catalogError}
+            </span>
+            <Button
+              className="shrink-0"
+              onClick={() => void refresh(browseQuery)}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              <RefreshCw className="size-3.5" />
+              Retry
+            </Button>
+          </div>
+        ) : null}
         {onSeeInstalled && connectedItems.length > 0 ? (
           <section className="flex flex-col gap-2.5">
             <h3 className="font-medium text-foreground text-sm">Installed</h3>
@@ -286,7 +313,7 @@ function McpsBrowse({
 
         {catalog.length === 0 ? (
           <div className="py-16 text-center text-muted-foreground text-sm">
-            No MCP servers available yet.
+            No MCP servers found in the official registry.
           </div>
         ) : visible.length === 0 ? (
           <div className="py-16 text-center text-muted-foreground text-sm">
@@ -320,7 +347,7 @@ function McpsBrowse({
       {consentEntry ? (
         <ConfirmDialog
           confirmLabel="Install anyway"
-          description={`${consentEntry.name} is community-contributed and hasn't been vetted by holaOS — its tools run inside your agent. Only install servers you trust.`}
+          description={`${consentEntry.name} is community-contributed and hasn't been vetted by MiraOS — its tools run inside your agent. Only install servers you trust.`}
           destructive
           onConfirm={() => void toggle(consentEntry, true)}
           onOpenChange={(next) => {
@@ -401,7 +428,7 @@ function McpsConnected({
     [workspaceId, reload],
   );
 
-  // Custom HolaApp connectors (ownerAppId `custom-…`) are user-created and freely
+  // Custom MiraApp connectors (ownerAppId `custom-…`) are user-created and freely
   // removable — unlike a hosted app's server. They're hidden from the standalone
   // list (filtered by ownerAppId) AND absent from the Apps tab, so a connector whose
   // OAuth was never completed (e.g. a pasted HeyGen URL) errors every turn with no
@@ -414,11 +441,11 @@ function McpsConnected({
         return;
       }
       const title =
-        readCustomHolaApps().find((app) => app.holaAppId === holaAppId)?.title ??
+        readCustomMiraApps().find((app) => app.holaAppId === holaAppId)?.title ??
         server.id;
       setDeleteBusyId(server.id);
       try {
-        deleteCustomHolaApp(holaAppId);
+        deleteCustomMiraApp(holaAppId);
         await window.electronAPI.holaApps?.uninstall(holaAppId);
         setServers((previous) =>
           previous.filter((entry) => entry.id !== server.id),
@@ -577,7 +604,7 @@ function McpsConnected({
 
   // A custom app's title, for the connector row label. Cheap localStorage read.
   const customTitleById = new Map(
-    readCustomHolaApps().map((app) => [app.holaAppId, app.title] as const),
+    readCustomMiraApps().map((app) => [app.holaAppId, app.title] as const),
   );
 
   const renderCustomAppRow = (server: WorkspaceMcpServerEntryPayload) => {

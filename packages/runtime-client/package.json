@@ -1,7 +1,7 @@
 {
-  "name": "@holaboss/runtime-client",
+  "name": "@miraos/runtime-client",
   "version": "0.1.0",
-  "description": "Holaboss Runtime Client — TypeScript client for the in-sandbox runtime API server",
+  "description": "MiraOS Runtime Client — TypeScript client for the in-sandbox runtime API server",
   "private": true,
   "type": "module",
   "main": "./dist/index.cjs",
@@ -46,7 +46,7 @@
     "typescript": "^5"
   },
   "devDependencies": {
-    "@holaboss/tsconfig": "workspace:*",
+    "@miraos/tsconfig": "workspace:*",
     "@types/node": "^24.3.0",
     "tsdown": "^0.21.4",
     "typescript": "^5.9.3",

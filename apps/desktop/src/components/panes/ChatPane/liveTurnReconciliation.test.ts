@@ -80,8 +80,15 @@ test("the live turn carries the spacing its committed form will have", () => {
   );
 });
 
-test("avatar and spacing agree on where the assistant group starts", () => {
-  // showAvatar and the spacing both hang off the same predicate. Computing them
-  // separately is how they drift apart.
-  assert.match(source, /showAvatar=\{liveIsFirstInAssistantGroup\}/);
+test("the live turn never renders an identity avatar over its status line", () => {
+  // The live turn's header slot is the ACTIVE status ("Working"). An avatar
+  // there put the agent's icon above that text and then removed it when the turn
+  // settled — a visible jump carrying no information. Spacing still hangs off
+  // the group predicate, so the live and committed wrappers stay aligned.
+  assert.match(source, /showAvatar=\{false\}/);
+  assert.doesNotMatch(source, /showAvatar=\{liveIsFirstInAssistantGroup\}/);
+  assert.match(
+    source,
+    /liveIsGroupedContinuation =\s*livePrevious\?\.role === "assistant" && !liveIsFirstInAssistantGroup;/,
+  );
 });

@@ -1,0 +1,292 @@
+{
+  "schema_version": "mimosa-task-review/v2",
+  "run_id": "20261204T152705191Z-24912-8b0e42641856",
+  "run_status": "inconclusive",
+  "errors": [
+    {
+      "stage": "scan",
+      "target": "src/components/layout/shell/Sidebar.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "electron/runtime-archive.test.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "electron/runtime-archive.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "supply-chain-check",
+      "target": ".",
+      "reason": "stop_budget_exhausted: focused supply-chain check was not run before the gate budget"
+    }
+  ],
+  "coverage": {
+    "schema_version": "mimosa-hook-coverage/v1",
+    "status": "partial",
+    "scope": "hook_observed_diff",
+    "baseline": {
+      "complete": true,
+      "captured_files": 529,
+      "candidate_limit": 5000,
+      "truncated": false,
+      "enumeration_error_count": 0,
+      "snapshot_error_count": 0,
+      "compensated_target_count": 4
+    },
+    "change_tracking": {
+      "touched_observed": 0,
+      "touched_retained": 0,
+      "truncated": false,
+      "bash_mutation": true,
+      "bash_discovered": 4,
+      "bash_discovery_limit": 80,
+      "bash_discovery_truncated": false
+    },
+    "candidates": {
+      "eligible_files": 4,
+      "selected_files": 4,
+      "limit": 20,
+      "truncated": false
+    },
+    "scanning": {
+      "required_files": 3,
+      "scanned_files": 0,
+      "skipped_files": 0,
+      "failed_files": 3,
+      "project_checks_required": 1,
+      "project_checks_completed": 0
+    },
+    "notification": {
+      "eligible_findings": 0,
+      "detailed_findings": 0,
+      "detail_limit": 3,
+      "truncated": false
+    },
+    "reason_counts": {
+      "scanner_failed": 3,
+      "stop_budget_exhausted": 1,
+      "project_check_failed": 4
+    },
+    "reasons": [
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/components/layout/shell/Sidebar.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "electron/runtime-archive.test.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "electron/runtime-archive.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "stop_budget_exhausted",
+        "stage": "supply-chain-check",
+        "target": ".",
+        "detail": "focused supply-chain check was not run before the gate budget",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/components/layout/shell/Sidebar.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "electron/runtime-archive.test.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "electron/runtime-archive.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "supply-chain-check",
+        "target": ".",
+        "detail": "stop_budget_exhausted: focused supply-chain check was not run before the gate budget",
+        "affects_completion": true
+      }
+    ],
+    "reasons_truncated": false
+  },
+  "generated_at": "2026-12-04T15:27:05.191Z",
+  "session_id": "sess_0573e207-6c0d-4f5d-8bcb-073807ca2228",
+  "target": ".",
+  "revision": "4684714ee133794cdbb86630e42b7d93447fb2e2",
+  "rules_version": "unavailable",
+  "diff_hash": "3c9fc2bf2be0c95040d2b4cbde12b4e267228d11ca41f04f77e3351e11d3d1f6",
+  "diff": {
+    "algorithm": "sha256",
+    "changed_file_count": 4,
+    "changed_files": [
+      {
+        "file": "electron/runtime-archive.test.ts",
+        "ranges": [
+          {
+            "start": 12,
+            "end": 12
+          },
+          {
+            "start": 128,
+            "end": 237
+          }
+        ],
+        "before_hash": "7d12c38fd3dc8dfb8d1833b249faa6d2529fa9281eadcba8659a4d3530ff7f88",
+        "after_hash": "f25ea63951162b138266ec642b0377789b89e0902f0634d662ecb03e934f5486"
+      },
+      {
+        "file": "electron/runtime-archive.ts",
+        "ranges": [
+          {
+            "start": 107,
+            "end": 122
+          },
+          {
+            "start": 162,
+            "end": 168
+          },
+          {
+            "start": 174,
+            "end": 188
+          },
+          {
+            "start": 190,
+            "end": 205
+          },
+          {
+            "start": 211,
+            "end": 219
+          },
+          {
+            "start": 230,
+            "end": 232
+          }
+        ],
+        "before_hash": "baa1336096228930a9b828a0133c39d5f0928c1ec4267bc05984fda3d5c05a32",
+        "after_hash": "314aaa4b7c91dc42d0ced28e793ad92288632df03ffd306cabc4a0d83ccdc384"
+      },
+      {
+        "file": "package.json",
+        "ranges": [
+          {
+            "start": 5,
+            "end": 5
+          }
+        ],
+        "before_hash": "abfe411395cb62f90571b09fd23a822a5fb215ed670caccff54b1187412c7ab1",
+        "after_hash": "045b2c9a82421b7fcab257f966f3b4fdf2f4485364697eec97e32929f08752c5"
+      },
+      {
+        "file": "src/components/layout/shell/Sidebar.tsx",
+        "ranges": [
+          {
+            "start": 963,
+            "end": 963
+          },
+          {
+            "start": 970,
+            "end": 971
+          },
+          {
+            "start": 987,
+            "end": 995
+          },
+          {
+            "start": 1009,
+            "end": 1017
+          },
+          {
+            "start": 1566,
+            "end": 1568
+          },
+          {
+            "start": 1614,
+            "end": 1614
+          },
+          {
+            "start": 1623,
+            "end": 1628
+          },
+          {
+            "start": 1652,
+            "end": 1652
+          }
+        ],
+        "before_hash": "94e7b9c3acb4848c24bb543f17e6bb9628d38c7c19b3971845918a264a73097e",
+        "after_hash": "b6485cd607257dae797f0808f1adf73fa716efb7623d8f4b415caac55b4b74b4"
+      }
+    ]
+  },
+  "timing": {
+    "started_at": "2026-12-04T15:27:01.767Z",
+    "completed_at": "2026-12-04T15:27:05.191Z",
+    "duration_ms": 3424,
+    "measurement": "hook_wall_clock"
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "model_calls": 0,
+    "measurement": "known-zero"
+  },
+  "telemetry": {
+    "schemaVersion": "mimosa-gate-telemetry/v1",
+    "profile": "gate",
+    "operation": "Stop",
+    "outcome": "partial/INCONCLUSIVE",
+    "latencyMs": 3424,
+    "peakMemoryBytes": 98074624,
+    "memoryMeasurement": "max-observed-process-rss",
+    "scannedFiles": 0,
+    "cache": {
+      "hits": 0,
+      "misses": 0,
+      "measurement": "not-applicable"
+    },
+    "denyCount": 0,
+    "tokens": {
+      "input": 0,
+      "output": 0,
+      "total": 0,
+      "modelCalls": 0,
+      "measurement": "known-zero"
+    }
+  },
+  "finding_count": 0,
+  "rewake_finding_count": 0,
+  "evidence_boundary": {
+    "scan": "candidate",
+    "static_fix_verification": "observed_static_only",
+    "runtime_verification": "not_performed"
+  },
+  "finding_events": [],
+  "findings": [],
+  "artifacts": {
+    "immutable_report": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228-20261204T152705191Z-24912-8b0e42641856.json",
+    "latest_report": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228.json",
+    "history_summary": ".mimosa/history/run-20261204T152705191Z-24912-8b0e42641856.json"
+  }
+}

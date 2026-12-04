@@ -7,22 +7,22 @@ import { loadDesktopEnv } from "./load-desktop-env.mjs";
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const desktopRoot = path.resolve(scriptDir, "..");
 const outputDir = path.join(desktopRoot, "out");
-const outputPath = path.join(outputDir, "holaboss-config.json");
+const outputPath = path.join(outputDir, "miraos-config.json");
 
 function resolveUpdateChannel() {
-  const rawValue = (process.env.HOLABOSS_RELEASE_CHANNEL || "").trim().toLowerCase();
+  const rawValue = (process.env.MIRAOS_RELEASE_CHANNEL || "").trim().toLowerCase();
   if (!rawValue || rawValue === "latest") {
     return "latest";
   }
   if (rawValue === "beta") {
     return "beta";
   }
-  throw new Error(`Unsupported HOLABOSS_RELEASE_CHANNEL: ${rawValue}`);
+  throw new Error(`Unsupported MIRAOS_RELEASE_CHANNEL: ${rawValue}`);
 }
 
 function resolveAppUpdateEnabled() {
   const explicitValue = (
-    process.env.HOLABOSS_ENABLE_APP_UPDATES || ""
+    process.env.MIRAOS_ENABLE_APP_UPDATES || ""
   )
     .trim()
     .toLowerCase();
@@ -35,7 +35,7 @@ function resolveAppUpdateEnabled() {
 
   const releaseTag =
     process.env.RELEASE_TAG?.trim() ||
-    process.env.HOLABOSS_RELEASE_TAG?.trim() ||
+    process.env.MIRAOS_RELEASE_TAG?.trim() ||
     "";
   return Boolean(releaseTag);
 }
@@ -69,7 +69,7 @@ function resolveMacWebAuthnKeychainAccessGroup() {
   // context. Treat it as an explicit opt-in so default Developer ID builds
   // remain launchable.
   return resolveEnvValue(
-    "HOLABOSS_MAC_WEBAUTHN_KEYCHAIN_ACCESS_GROUP",
+    "MIRAOS_MAC_WEBAUTHN_KEYCHAIN_ACCESS_GROUP",
   );
 }
 
@@ -77,27 +77,27 @@ const macWebAuthnKeychainAccessGroup =
   resolveMacWebAuthnKeychainAccessGroup();
 
 const config = {
-  authBaseUrl: resolveEnvValue("HOLABOSS_AUTH_BASE_URL"),
-  authSignInUrl: resolveEnvValue("HOLABOSS_AUTH_SIGN_IN_URL"),
-  backendBaseUrl: resolveEnvValue("HOLABOSS_BACKEND_BASE_URL"),
+  authBaseUrl: resolveEnvValue("MIRAOS_AUTH_BASE_URL"),
+  authSignInUrl: resolveEnvValue("MIRAOS_AUTH_SIGN_IN_URL"),
+  backendBaseUrl: resolveEnvValue("MIRAOS_BACKEND_BASE_URL"),
   webAppBaseUrl: resolveEnvValue(
-    "HOLABOSS_WEB_APP_BASE_URL",
+    "MIRAOS_WEB_APP_BASE_URL",
     "WEB_APP_BASE_URL"
   ),
   desktopControlPlaneBaseUrl: resolveEnvValue(
-    "HOLABOSS_DESKTOP_CONTROL_PLANE_BASE_URL"
+    "MIRAOS_DESKTOP_CONTROL_PLANE_BASE_URL"
   ),
   projectsUrl: resolveEnvValue(
-    "HOLABOSS_PROJECTS_URL",
-    "HOLABOSS_CLI_PROJECTS_URL"
+    "MIRAOS_PROJECTS_URL",
+    "MIRAOS_CLI_PROJECTS_URL"
   ),
   marketplaceUrl: resolveEnvValue(
-    "HOLABOSS_MARKETPLACE_URL",
-    "HOLABOSS_CLI_MARKETPLACE_URL"
+    "MIRAOS_MARKETPLACE_URL",
+    "MIRAOS_CLI_MARKETPLACE_URL"
   ),
   proactiveUrl: resolveEnvValue(
-    "HOLABOSS_PROACTIVE_URL",
-    "HOLABOSS_CLI_PROACTIVE_URL"
+    "MIRAOS_PROACTIVE_URL",
+    "MIRAOS_CLI_PROACTIVE_URL"
   ),
   appUpdateEnabled,
   ...(macWebAuthnKeychainAccessGroup

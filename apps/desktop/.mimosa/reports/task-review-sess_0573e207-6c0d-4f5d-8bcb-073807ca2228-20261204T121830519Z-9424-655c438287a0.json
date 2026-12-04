@@ -1,0 +1,1070 @@
+{
+  "schema_version": "mimosa-task-review/v2",
+  "run_id": "20261204T121830519Z-9424-655c438287a0",
+  "run_status": "inconclusive",
+  "errors": [
+    {
+      "stage": "candidate-select",
+      "target": "electron/main.ts",
+      "reason": "candidate_limit_exceeded: 5 changed reviewable file(s) were not scanned because the limit is 20"
+    },
+    {
+      "stage": "baseline-read",
+      "target": "src/lib/useRemoteSshWorkspace.test.tsx",
+      "reason": "baseline_snapshot_unreadable: file is missing from task baseline"
+    },
+    {
+      "stage": "baseline-read",
+      "target": "src/components/panes/GithubSkillImportDialog.tsx",
+      "reason": "baseline_snapshot_unreadable: file is missing from task baseline"
+    },
+    {
+      "stage": "baseline-read",
+      "target": "src/components/layout/shell/state/remoteWorkspace.test.ts",
+      "reason": "baseline_snapshot_unreadable: file is missing from task baseline"
+    },
+    {
+      "stage": "scan",
+      "target": "src/types/electron.d.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/lib/remoteApiClient.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/lib/useRemoteSshWorkspace.test.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/lib/useRemoteSshWorkspace.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/lib/billing/billing-links.test.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/components/projects/RemoteSshConnectDialog.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/components/panes/CapabilityImportPane.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/components/panes/GithubSkillImportDialog.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/components/panes/SkillsPane.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/components/panes/SkillsStorePane.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/components/panes/ChatPane/constants.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/components/panes/ChatPane/index.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/components/panes/ChatPane/Composer/index.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/components/layout/shell/Sidebar.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/components/layout/shell/useStartNewChat.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/components/layout/shell/state/remoteWorkspace.test.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/components/layout/shell/state/remoteWorkspace.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "shared/remote-ssh-protocol.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "electron/json-state-file.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "supply-chain-check",
+      "target": ".",
+      "reason": "stop_budget_exhausted: focused supply-chain check was not run before the gate budget"
+    }
+  ],
+  "coverage": {
+    "schema_version": "mimosa-hook-coverage/v1",
+    "status": "partial",
+    "scope": "hook_observed_diff",
+    "baseline": {
+      "complete": true,
+      "captured_files": 526,
+      "candidate_limit": 5000,
+      "truncated": false,
+      "enumeration_error_count": 0,
+      "snapshot_error_count": 0,
+      "compensated_target_count": 22
+    },
+    "change_tracking": {
+      "touched_observed": 0,
+      "touched_retained": 0,
+      "truncated": false,
+      "bash_mutation": true,
+      "bash_discovered": 25,
+      "bash_discovery_limit": 80,
+      "bash_discovery_truncated": false
+    },
+    "candidates": {
+      "eligible_files": 25,
+      "selected_files": 20,
+      "limit": 20,
+      "truncated": true
+    },
+    "scanning": {
+      "required_files": 19,
+      "scanned_files": 0,
+      "skipped_files": 0,
+      "failed_files": 19,
+      "project_checks_required": 1,
+      "project_checks_completed": 0
+    },
+    "notification": {
+      "eligible_findings": 0,
+      "detailed_findings": 0,
+      "detail_limit": 3,
+      "truncated": false
+    },
+    "reason_counts": {
+      "candidate_limit_exceeded": 1,
+      "baseline_snapshot_unreadable": 3,
+      "scanner_failed": 19,
+      "stop_budget_exhausted": 1,
+      "project_check_failed": 24
+    },
+    "reasons": [
+      {
+        "code": "candidate_limit_exceeded",
+        "stage": "candidate-select",
+        "target": "electron/main.ts",
+        "detail": "5 changed reviewable file(s) were not scanned because the limit is 20",
+        "affects_completion": true
+      },
+      {
+        "code": "baseline_snapshot_unreadable",
+        "stage": "baseline-read",
+        "target": "src/lib/useRemoteSshWorkspace.test.tsx",
+        "detail": "file is missing from task baseline",
+        "affects_completion": true
+      },
+      {
+        "code": "baseline_snapshot_unreadable",
+        "stage": "baseline-read",
+        "target": "src/components/panes/GithubSkillImportDialog.tsx",
+        "detail": "file is missing from task baseline",
+        "affects_completion": true
+      },
+      {
+        "code": "baseline_snapshot_unreadable",
+        "stage": "baseline-read",
+        "target": "src/components/layout/shell/state/remoteWorkspace.test.ts",
+        "detail": "file is missing from task baseline",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/types/electron.d.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/lib/remoteApiClient.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/lib/useRemoteSshWorkspace.test.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/lib/useRemoteSshWorkspace.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/lib/billing/billing-links.test.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/components/projects/RemoteSshConnectDialog.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/components/panes/CapabilityImportPane.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/components/panes/GithubSkillImportDialog.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/components/panes/SkillsPane.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/components/panes/SkillsStorePane.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/components/panes/ChatPane/constants.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/components/panes/ChatPane/index.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/components/panes/ChatPane/Composer/index.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/components/layout/shell/Sidebar.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/components/layout/shell/useStartNewChat.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/components/layout/shell/state/remoteWorkspace.test.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/components/layout/shell/state/remoteWorkspace.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "shared/remote-ssh-protocol.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "electron/json-state-file.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "stop_budget_exhausted",
+        "stage": "supply-chain-check",
+        "target": ".",
+        "detail": "focused supply-chain check was not run before the gate budget",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "candidate-select",
+        "target": "electron/main.ts",
+        "detail": "candidate_limit_exceeded: 5 changed reviewable file(s) were not scanned because the limit is 20",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "baseline-read",
+        "target": "src/lib/useRemoteSshWorkspace.test.tsx",
+        "detail": "baseline_snapshot_unreadable: file is missing from task baseline",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "baseline-read",
+        "target": "src/components/panes/GithubSkillImportDialog.tsx",
+        "detail": "baseline_snapshot_unreadable: file is missing from task baseline",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "baseline-read",
+        "target": "src/components/layout/shell/state/remoteWorkspace.test.ts",
+        "detail": "baseline_snapshot_unreadable: file is missing from task baseline",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/types/electron.d.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/lib/remoteApiClient.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/lib/useRemoteSshWorkspace.test.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/lib/useRemoteSshWorkspace.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/lib/billing/billing-links.test.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/components/projects/RemoteSshConnectDialog.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/components/panes/CapabilityImportPane.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/components/panes/GithubSkillImportDialog.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/components/panes/SkillsPane.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/components/panes/SkillsStorePane.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/components/panes/ChatPane/constants.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/components/panes/ChatPane/index.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/components/panes/ChatPane/Composer/index.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/components/layout/shell/Sidebar.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/components/layout/shell/useStartNewChat.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/components/layout/shell/state/remoteWorkspace.test.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/components/layout/shell/state/remoteWorkspace.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "shared/remote-ssh-protocol.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "electron/json-state-file.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "supply-chain-check",
+        "target": ".",
+        "detail": "stop_budget_exhausted: focused supply-chain check was not run before the gate budget",
+        "affects_completion": true
+      }
+    ],
+    "reasons_truncated": false
+  },
+  "generated_at": "2026-12-04T12:18:30.519Z",
+  "session_id": "sess_0573e207-6c0d-4f5d-8bcb-073807ca2228",
+  "target": ".",
+  "revision": "4684714ee133794cdbb86630e42b7d93447fb2e2",
+  "rules_version": "unavailable",
+  "diff_hash": "71d7b5b82712fff376f5fe082aa52969f3ec76d45ccb2d03ad1231e7715c6b59",
+  "diff": {
+    "algorithm": "sha256",
+    "changed_file_count": 20,
+    "changed_files": [
+      {
+        "file": "electron/json-state-file.ts",
+        "ranges": [
+          {
+            "start": 5,
+            "end": 36
+          },
+          {
+            "start": 61,
+            "end": 80
+          },
+          {
+            "start": 95,
+            "end": 103
+          }
+        ],
+        "before_hash": "160d59a11e7ae33697626ae3a40cc1345ac3df5bd98879648b9239dc2a4334ae",
+        "after_hash": "331710bdaf8e9d03a3ec313b58e7661fd4a1820170bab9308ca66b330f1f71c4"
+      },
+      {
+        "file": "package.json",
+        "ranges": [
+          {
+            "start": 5,
+            "end": 5
+          },
+          {
+            "start": 98,
+            "end": 98
+          },
+          {
+            "start": 105,
+            "end": 105
+          },
+          {
+            "start": 156,
+            "end": 157
+          }
+        ],
+        "before_hash": "d7cccca40dc5ff0ce086111bbec7747aae33cea4029a8f819dee1bb2e3195442",
+        "after_hash": "abfe411395cb62f90571b09fd23a822a5fb215ed670caccff54b1187412c7ab1"
+      },
+      {
+        "file": "shared/remote-ssh-protocol.ts",
+        "ranges": [
+          {
+            "start": 118,
+            "end": 118
+          }
+        ],
+        "before_hash": "db1c1d85ce97bfc8c04eae8d8d073ede29d203b9bdc13e70ba9e612327d47fd6",
+        "after_hash": "762e70added5649b116fa24144bca4ad5723c0c86807b132ca6370f57ee94590"
+      },
+      {
+        "file": "src/components/layout/shell/Sidebar.tsx",
+        "ranges": [
+          {
+            "start": 364,
+            "end": 364
+          },
+          {
+            "start": 408,
+            "end": 408
+          },
+          {
+            "start": 427,
+            "end": 428
+          },
+          {
+            "start": 443,
+            "end": 443
+          },
+          {
+            "start": 958,
+            "end": 958
+          },
+          {
+            "start": 964,
+            "end": 964
+          },
+          {
+            "start": 984,
+            "end": 984
+          },
+          {
+            "start": 1004,
+            "end": 1004
+          },
+          {
+            "start": 1550,
+            "end": 1559
+          },
+          {
+            "start": 1593,
+            "end": 1593
+          },
+          {
+            "start": 1602,
+            "end": 1602
+          },
+          {
+            "start": 1607,
+            "end": 1607
+          },
+          {
+            "start": 1627,
+            "end": 1627
+          }
+        ],
+        "before_hash": "be66af2b278abd36f073cb14e226ade13586195b9ef881c6a751404fe554fb6a",
+        "after_hash": "3babd7de3c44fff15831ad428e08b5293efed089b57455be60bfd4baf57e968e"
+      },
+      {
+        "file": "src/components/layout/shell/state/remoteWorkspace.test.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 61
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "7be4cae6feaf17d8ddddcc70b6f8450897fd41985718ee56a860e34ee587f0a2"
+      },
+      {
+        "file": "src/components/layout/shell/state/remoteWorkspace.ts",
+        "ranges": [
+          {
+            "start": 40,
+            "end": 42
+          },
+          {
+            "start": 90,
+            "end": 107
+          }
+        ],
+        "before_hash": "6d2fc8c0ac1ec2055a814ada5ae461f5f0e0243fe7609af2931e2cdaf9584541",
+        "after_hash": "52b1578cef7f5db35a9840bebedd269a3f2b5fca580bc1bde9ff87c3e7bfd0aa"
+      },
+      {
+        "file": "src/components/layout/shell/useStartNewChat.ts",
+        "ranges": [
+          {
+            "start": 12,
+            "end": 14
+          },
+          {
+            "start": 17,
+            "end": 20
+          },
+          {
+            "start": 23,
+            "end": 23
+          },
+          {
+            "start": 33,
+            "end": 33
+          },
+          {
+            "start": 35,
+            "end": 35
+          },
+          {
+            "start": 45,
+            "end": 45
+          },
+          {
+            "start": 61,
+            "end": 61
+          }
+        ],
+        "before_hash": "35fde17f883bc98f3f12e2a3b35698a8551b56ad9378782a2bd275f85e414a2d",
+        "after_hash": "180f10babe06d53d57723d61e6d7ebc18ce40fc0313eb14306386be8a1365182"
+      },
+      {
+        "file": "src/components/panes/CapabilityImportPane.tsx",
+        "ranges": [
+          {
+            "start": 27,
+            "end": 29
+          },
+          {
+            "start": 53,
+            "end": 55
+          },
+          {
+            "start": 58,
+            "end": 58
+          },
+          {
+            "start": 65,
+            "end": 65
+          }
+        ],
+        "before_hash": "9cc653c8e917b6639d68d8a95d573ae7da930506040f04372aeb6be3813c5132",
+        "after_hash": "959f8a65d5ce2cfde88f850f5d2989b786c814336d294aa076b9e329e2589064"
+      },
+      {
+        "file": "src/components/panes/ChatPane/Composer/index.tsx",
+        "ranges": [
+          {
+            "start": 932,
+            "end": 933
+          }
+        ],
+        "before_hash": "286869c35ec0ee70c8e0047a405f03297f91fa64f9da3dec9246316d36cabef3",
+        "after_hash": "f966c2625953fb01f71748cce00a8eeefe6c256e007e3705a0d82b25c214abe5"
+      },
+      {
+        "file": "src/components/panes/ChatPane/constants.ts",
+        "ranges": [
+          {
+            "start": 70,
+            "end": 76
+          }
+        ],
+        "before_hash": "de5ef049d6f9085cb02cf83872e0b9d5b409ca52fbd989167189efd70e66b58d",
+        "after_hash": "ed33ce7f998384f2d6a1345eea4bff6d8c02d589c508685ac3b1d7bd6d582536"
+      },
+      {
+        "file": "src/components/panes/ChatPane/index.tsx",
+        "ranges": [
+          {
+            "start": 113,
+            "end": 113
+          },
+          {
+            "start": 116,
+            "end": 116
+          },
+          {
+            "start": 3566,
+            "end": 3574
+          },
+          {
+            "start": 7234,
+            "end": 7243
+          },
+          {
+            "start": 9298,
+            "end": 9306
+          },
+          {
+            "start": 9318,
+            "end": 9325
+          },
+          {
+            "start": 9621,
+            "end": 9627
+          },
+          {
+            "start": 9633,
+            "end": 9636
+          }
+        ],
+        "before_hash": "ab123b7585f7c593fbaa0fedf89e6b1bc83e03cb7c388c5f13219b5b01ca2eb8",
+        "after_hash": "d88e92c8c5861c5d222d19ec855364f91d0ecc244144c9585fce96994661eab5"
+      },
+      {
+        "file": "src/components/panes/GithubSkillImportDialog.tsx",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 265
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "55b3a4a931de0340479ee8367244626cc8f0a293a40705eee848ffdc923a2c06"
+      },
+      {
+        "file": "src/components/panes/SkillsPane.tsx",
+        "ranges": [
+          {
+            "start": 9,
+            "end": 9
+          },
+          {
+            "start": 19,
+            "end": 19
+          },
+          {
+            "start": 109,
+            "end": 109
+          },
+          {
+            "start": 360,
+            "end": 360
+          },
+          {
+            "start": 408,
+            "end": 408
+          },
+          {
+            "start": 429,
+            "end": 434
+          },
+          {
+            "start": 568,
+            "end": 576
+          }
+        ],
+        "before_hash": "ecf72299d70994e79fba9c4caccb90c89679c329c1b5ad7fab7ba3b6cd8afa7f",
+        "after_hash": "8af23db9972594589500f42e8458b44f6496d4b77b3acf7185b6bc48d8214fe9"
+      },
+      {
+        "file": "src/components/panes/SkillsStorePane.tsx",
+        "ranges": [
+          {
+            "start": 14,
+            "end": 14
+          },
+          {
+            "start": 30,
+            "end": 30
+          },
+          {
+            "start": 99,
+            "end": 99
+          },
+          {
+            "start": 290,
+            "end": 290
+          },
+          {
+            "start": 324,
+            "end": 324
+          },
+          {
+            "start": 411,
+            "end": 411
+          },
+          {
+            "start": 515,
+            "end": 525
+          },
+          {
+            "start": 805,
+            "end": 805
+          },
+          {
+            "start": 810,
+            "end": 810
+          },
+          {
+            "start": 834,
+            "end": 837
+          }
+        ],
+        "before_hash": "6d448d53d707c7516621fd9aaffa055cc846a53d92d0bd7bd608ebf2f2137524",
+        "after_hash": "a35d445281be28a91f65ec1271f2a0cb960c27d278ef136968b37dccee762ad7"
+      },
+      {
+        "file": "src/components/projects/RemoteSshConnectDialog.tsx",
+        "ranges": [
+          {
+            "start": 13,
+            "end": 13
+          },
+          {
+            "start": 33,
+            "end": 34
+          },
+          {
+            "start": 39,
+            "end": 40
+          },
+          {
+            "start": 42,
+            "end": 42
+          },
+          {
+            "start": 46,
+            "end": 47
+          },
+          {
+            "start": 58,
+            "end": 58
+          },
+          {
+            "start": 89,
+            "end": 89
+          },
+          {
+            "start": 154,
+            "end": 188
+          },
+          {
+            "start": 223,
+            "end": 223
+          },
+          {
+            "start": 225,
+            "end": 226
+          },
+          {
+            "start": 228,
+            "end": 234
+          },
+          {
+            "start": 236,
+            "end": 242
+          },
+          {
+            "start": 244,
+            "end": 259
+          },
+          {
+            "start": 264,
+            "end": 269
+          },
+          {
+            "start": 297,
+            "end": 356
+          }
+        ],
+        "before_hash": "f90453483c741b907474c671da9bc9a8b4fae33f18aed954b1d41a91c12e80c6",
+        "after_hash": "e62a8226a063ea42b984af32cfbab244685430368b51ac93fec69877adeb1d81"
+      },
+      {
+        "file": "src/lib/billing/billing-links.test.ts",
+        "ranges": [
+          {
+            "start": 33,
+            "end": 33
+          },
+          {
+            "start": 37,
+            "end": 37
+          }
+        ],
+        "before_hash": "8a56034c0801ae64c4850035cf9a99cce7ccffdaa8ff79ab85740f0d556e192f",
+        "after_hash": "9ec8904d48baec114b9f2addddadde3530e5ab4548e01a6c6cd9dcd6e92901b6"
+      },
+      {
+        "file": "src/lib/remoteApiClient.ts",
+        "ranges": [
+          {
+            "start": 88,
+            "end": 89
+          },
+          {
+            "start": 91,
+            "end": 99
+          }
+        ],
+        "before_hash": "9415d042d46ec911f6a30e91c231e5f23b451512c7c8b5a55cc157f530e463bb",
+        "after_hash": "a4fb74be162e94fc2e0ac04071a4db1a182ce815ed3f353338576e5371764b97"
+      },
+      {
+        "file": "src/lib/useRemoteSshWorkspace.test.tsx",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 241
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "954de777ba53a28d25b0daedb7ec5e7a2ba68d4ac8647b81692d4881fce61534"
+      },
+      {
+        "file": "src/lib/useRemoteSshWorkspace.ts",
+        "ranges": [
+          {
+            "start": 40,
+            "end": 47
+          },
+          {
+            "start": 64,
+            "end": 64
+          },
+          {
+            "start": 193,
+            "end": 204
+          },
+          {
+            "start": 216,
+            "end": 216
+          }
+        ],
+        "before_hash": "d3c0416288e4e1a881e3411038c9ed4c0146e446b3dab68d44deb8220c483870",
+        "after_hash": "6e4662583a124180e16f7f1c47026d80ec5b9c5dd60db2ac0c03984011fe0fdd"
+      },
+      {
+        "file": "src/types/electron.d.ts",
+        "ranges": [
+          {
+            "start": 2405,
+            "end": 2407
+          }
+        ],
+        "before_hash": "41b352876823a3be505ef8ea1bfd6c5ede9a6fea2882c3f18db475981a4ef9e3",
+        "after_hash": "e6e77a6f381058c3d10894e0fbbcdd7d4dad4b40df36174e9e0ef57b816d7a1a"
+      }
+    ]
+  },
+  "timing": {
+    "started_at": "2026-12-04T12:18:26.543Z",
+    "completed_at": "2026-12-04T12:18:30.519Z",
+    "duration_ms": 3976,
+    "measurement": "hook_wall_clock"
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "model_calls": 0,
+    "measurement": "known-zero"
+  },
+  "telemetry": {
+    "schemaVersion": "mimosa-gate-telemetry/v1",
+    "profile": "gate",
+    "operation": "Stop",
+    "outcome": "partial/INCONCLUSIVE",
+    "latencyMs": 3976,
+    "peakMemoryBytes": 99082240,
+    "memoryMeasurement": "max-observed-process-rss",
+    "scannedFiles": 0,
+    "cache": {
+      "hits": 0,
+      "misses": 0,
+      "measurement": "not-applicable"
+    },
+    "denyCount": 0,
+    "tokens": {
+      "input": 0,
+      "output": 0,
+      "total": 0,
+      "modelCalls": 0,
+      "measurement": "known-zero"
+    }
+  },
+  "finding_count": 0,
+  "rewake_finding_count": 0,
+  "evidence_boundary": {
+    "scan": "candidate",
+    "static_fix_verification": "observed_static_only",
+    "runtime_verification": "not_performed"
+  },
+  "finding_events": [],
+  "findings": [],
+  "artifacts": {
+    "immutable_report": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228-20261204T121830519Z-9424-655c438287a0.json",
+    "latest_report": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228.json",
+    "history_summary": ".mimosa/history/run-20261204T121830519Z-9424-655c438287a0.json"
+  }
+}

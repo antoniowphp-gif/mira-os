@@ -1,5 +1,5 @@
 // One "add this App" verb across every App tier — the Step 2 orchestrator of the
-// integrations↔HolaApp merge (docs/plans/2026-07-12-integrations-holaapp-merge.md).
+// integrations↔MiraApp merge (docs/plans/2026-07-12-integrations-holaapp-merge.md).
 //
 // A connection-tier App (former "integration") is added by running the Composio
 // OAuth, binding the connection to the workspace, and ensuring the shared Composio
@@ -13,7 +13,7 @@
 // The renderer wires the real deps (useIntegrationConnect.connect,
 // bindConnectionToWorkspace, composioMcpEnsureRunning, marketplace.install) in Step 3.
 
-import { type AppCatalogEntry, appKind } from "./holaAppMarketplace";
+import { type AppCatalogEntry, appKind } from "./miraAppMarketplace";
 import type { IntegrationConnectOutcome } from "./useIntegrationConnect";
 
 export type AddAppOutcome =

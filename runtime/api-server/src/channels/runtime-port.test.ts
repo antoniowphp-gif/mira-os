@@ -4,8 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import type { IncomingMessage } from "@holaboss/runtime-channel-gateway";
-import { RuntimeStateStore } from "@holaboss/runtime-state-store";
+import type { IncomingMessage } from "@miraos/runtime-channel-gateway";
+import { RuntimeStateStore } from "@miraos/runtime-state-store";
 import { seedWorkspaceRecord } from "../__test-helpers__/seed-workspace.js";
 
 import { createChannelRuntimePort } from "./runtime-port.js";
@@ -165,7 +165,7 @@ test("switching a connection's harness rebinds the existing conversation on the 
   try {
     const sessionId = "im:telegram:dm:123";
 
-    // Conversation starts on Hola (no connection override → workspace default "pi").
+    // Conversation starts on Mira (no connection override → workspace default "pi").
     port.fireMessage({ message: makeMessage(), sessionId, idempotencyKey: "k1" });
     assert.equal(
       store.getBinding({ workspaceId: "w1", sessionId })!.harness,

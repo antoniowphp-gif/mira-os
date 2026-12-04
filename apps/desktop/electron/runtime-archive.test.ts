@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 
 import {
@@ -125,3 +125,113 @@ test(
     }
   },
 );
+
+function makeArchive(
+  sysTar: string,
+  scratch: string,
+  files: Record<string, string>,
+): string {
+  const tree = join(scratch, "tree");
+  for (const [relativePath, contents] of Object.entries(files)) {
+    mkdirSync(dirname(join(tree, relativePath)), { recursive: true });
+    writeFileSync(join(tree, relativePath), contents);
+  }
+  const resources = join(scratch, "resources");
+  mkdirSync(resources, { recursive: true });
+  const archivePath = join(resources, "runtime-windows.tar.gz");
+  const created = spawnSync(
+    sysTar,
+    ["-c", "-z", "-f", archivePath, "-C", tree, "."],
+    { stdio: "pipe" },
+  );
+  assert.equal(created.status, 0, created.stderr?.toString());
+  return resources;
+}
+
+test(
+  "a pre-existing target tree does not abort the extraction",
+  { skip: tarAvailable ? false : "no tar CLI available" },
+  async () => {
+    const sysTar =
+      process.platform === "win32"
+        ? join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe")
+        : "tar";
+    const scratch = mkdtempSync(join(tmpdir(), "runtime-archive-stale-"));
+    try {
+      const resources = makeArchive(sysTar, scratch, {
+        "bin/runtime.sh": "#!/bin/sh\n",
+        "package-metadata.json": "{}\n",
+      });
+
+      const userData = join(scratch, "userData");
+      const target = join(userData, "runtime-windows");
+      // The real failure mode: an INCOMPLETE tree already sits at the target
+      // (a runtime process held it, so rmSync threw EPERM and the app looped on
+      // "extracting → failed" forever).
+      mkdirSync(join(target, "runtime"), { recursive: true });
+      writeFileSync(join(target, "package-metadata.json"), '{"stale":true}\n');
+
+      const root = await ensureExtractedWindowsRuntime({
+        platform: "win32",
+        isPackaged: true,
+        resourcesPath: resources,
+        userDataDir: userData,
+        bundleDirName: "runtime-windows",
+        log: () => {},
+      });
+
+      assert.ok(root, "extraction must succeed with a pre-existing tree");
+      assert.ok(existsSync(join(root!, "bin", "runtime.sh")));
+      assert.equal(
+        readFileSync(join(root!, "package-metadata.json"), "utf8").includes("stale"),
+        false,
+        "the stale tree must not survive at the canonical path",
+      );
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  },
+);
+
+test("a failed extraction is latched, not retried on every poll", async () => {
+  const { resetExtractionFailureLatch } = await import("./runtime-archive");
+  resetExtractionFailureLatch();
+
+  const scratch = mkdtempSync(join(tmpdir(), "runtime-archive-loop-"));
+  try {
+    const resources = join(scratch, "resources");
+    mkdirSync(resources, { recursive: true });
+    // A corrupt archive: tar fails, which is the case that used to retry on
+    // every boot poll — 26 MB of log while the agent never started.
+    writeFileSync(join(resources, "runtime-windows.tar.gz"), "not a tarball");
+
+    const userData = join(scratch, "userData");
+    mkdirSync(userData, { recursive: true });
+    let extractions = 0;
+    const opts = {
+      platform: "win32" as NodeJS.Platform,
+      isPackaged: true,
+      resourcesPath: resources,
+      userDataDir: userData,
+      bundleDirName: "runtime-windows",
+      log: (message: string) => {
+        if (message.startsWith("extracting runtime bundle")) extractions += 1;
+      },
+    };
+
+    assert.equal(await ensureExtractedWindowsRuntime(opts), null);
+    assert.equal(await ensureExtractedWindowsRuntime(opts), null);
+    assert.equal(await ensureExtractedWindowsRuntime(opts), null);
+
+    // Exactly ONE attempt regardless of how often the boot path asks.
+    assert.equal(
+      extractions,
+      1,
+      `a failed extraction must be latched (saw ${extractions} attempts)`,
+    );
+  } finally {
+    const { resetExtractionFailureLatch } = await import("./runtime-archive");
+    resetExtractionFailureLatch();
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});

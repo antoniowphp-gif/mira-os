@@ -4,7 +4,7 @@ import { apiKeyConnectedAppsAtom } from "@/components/layout/shell/state/ui";
 import { Button } from "@/components/ui/button";
 import { ArrowUpRight, KeyRound, LoaderCircle } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
-import type { ApiKeyGateConfig } from "@/lib/holaAppMarketplace";
+import type { ApiKeyGateConfig } from "@/lib/miraAppMarketplace";
 
 /**
  * SURFACE-based install-gate overlay (OmniSocials, Publora). ChatPane renders it

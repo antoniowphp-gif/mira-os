@@ -33,11 +33,14 @@ import { ViewTransition } from "@/components/ui/view-transition";
 import { getCapabilityIcon } from "@/lib/capabilityGlyph";
 import {
   type DirectoryMcpRequiredKeyDto,
+  anthropicSkillGithubUrl,
+  directorySkillDisplayName,
   fetchDirectoryCapabilities,
-  fetchDirectorySkillBody,
 } from "@/lib/directoryClient";
 import { readInstalledMcpIds } from "@/lib/localMcpKeys";
+import { importWorkspaceSkillFromGithub } from "@/lib/remoteApiClient";
 import { remoteApiQuery } from "@/lib/remoteApiQuery";
+import { withSkillDisplayTitle } from "@/lib/skillDisplayTitle";
 import { cn } from "@/lib/utils";
 import { composioToolkitSlugForProvider } from "@/lib/workspaceDesktop";
 
@@ -243,15 +246,15 @@ export function CapabilitiesMarketPane({
   onManage: () => void;
   onNew: () => void;
   onChanged: () => void;
-  /** A capability id to auto-open in the detail view (HolaHub install hand-off). */
+  /** A capability id to auto-open in the detail view (MiraHub install hand-off). */
   openDetailRef?: string | null;
   onDetailOpened?: () => void;
   workspaceId: string | null;
   /** Manage-first mode: show Installed + Recommended only; full browsing lives
-   *  in the HolaHub Marketplace, so the search box, category chips and browse grid
+   *  in the MiraHub Marketplace, so the search box, category chips and browse grid
    *  are hidden. */
   manageOnly?: boolean;
-  /** Open the HolaHub Marketplace (the full browse surface). Renders a link in the
+  /** Open the MiraHub Marketplace (the full browse surface). Renders a link in the
    *  Recommended header. */
   onBrowseMarketplace?: () => void;
 }) {
@@ -282,7 +285,7 @@ export function CapabilitiesMarketPane({
     queryKey: ["directory-central", "capabilities"],
     queryFn: fetchDirectoryCapabilities,
     retry: 2,
-    staleTime: 60_000,
+    staleTime: 10 * 60_000,
   });
   const runtimeQuery = useQuery(
     remoteApiQuery.capabilities.catalog.queryOptions({ input: {} }),
@@ -313,11 +316,28 @@ export function CapabilitiesMarketPane({
     remoteApiQuery.capabilities.create.mutationOptions(),
   );
 
-  // The list is sourced from the central registry only — the runtime's local
-  // embedded catalog is used solely to route installs (below), never shown, so
-  // a stale/local entry can't leak into the grid before the registry loads.
-  const items: MarketItem[] = (centralQuery.data?.capabilities ?? []).map(
-    (entry) => ({
+  const runtimeItems: MarketItem[] = (
+    runtimeQuery.data?.capabilities ?? []
+  ).map((entry) => ({
+    id: entry.id,
+    name: entry.name,
+    description: entry.description,
+    icon: entry.icon ?? undefined,
+    category:
+      "category" in entry && typeof entry.category === "string"
+        ? entry.category
+        : undefined,
+    skills: toIdList(entry.skills),
+    integrations: toIdList(entry.integrations),
+    requiredProviders: toRequiredProviders(entry.integrations),
+    mcps: [],
+  }));
+  const embeddedIds = new Set(runtimeItems.map((item) => item.id));
+  const marketplaceItems: MarketItem[] = (
+    centralQuery.data?.capabilities ?? []
+  )
+    .filter((entry) => !embeddedIds.has(entry.id))
+    .map((entry) => ({
       id: entry.id,
       name: entry.name,
       description: entry.description,
@@ -338,13 +358,8 @@ export function CapabilitiesMarketPane({
         requiredKeys: m.requiredKeys ?? [],
         required: m.required,
       })),
-    }),
-  );
-  // Built-ins live in the runtime's embedded catalog and install via the
-  // runtime path; registry capabilities are ref-based.
-  const embeddedIds = new Set(
-    (runtimeQuery.data?.capabilities ?? []).map((c) => c.id),
-  );
+    }));
+  const items = [...runtimeItems, ...marketplaceItems];
 
   const normalized = query.trim().toLowerCase();
   const categories = useMemo(() => {
@@ -386,7 +401,9 @@ export function CapabilitiesMarketPane({
     [items, installedIds],
   );
 
-  const isLoading = centralQuery.isLoading;
+  const isLoading =
+    items.length === 0 &&
+    (centralQuery.isLoading || runtimeQuery.isLoading);
 
   const handleAdd = async (item: MarketItem) => {
     setPendingId(item.id);
@@ -395,12 +412,23 @@ export function CapabilitiesMarketPane({
       if (embeddedIds.has(item.id)) {
         await installMutation.mutateAsync({ capabilityId: item.id });
       } else {
+        if (!workspaceId) {
+          throw new Error("Choose a workspace before installing a combo.");
+        }
         const installedSkillIds: string[] = [];
         for (const skillId of item.skills) {
           try {
-            const resolved = await fetchDirectorySkillBody(skillId);
-            await skillInstall.mutateAsync({ skillId, content: resolved.body });
-            installedSkillIds.push(skillId);
+            const imported = await importWorkspaceSkillFromGithub({
+              url: anthropicSkillGithubUrl(skillId),
+            });
+            await skillInstall.mutateAsync({
+              skillId: imported.id,
+              content: withSkillDisplayTitle(
+                imported.content,
+                directorySkillDisplayName(skillId),
+              ),
+            });
+            installedSkillIds.push(imported.id);
           } catch (skillError) {
             // A skill whose body can't be resolved (e.g. a community skill
             // whose external source is unreachable) shouldn't sink the whole
@@ -447,7 +475,7 @@ export function CapabilitiesMarketPane({
     }
   };
 
-  // HolaHub "Install" hand-off: auto-install the target capability once the
+  // MiraHub "Install" hand-off: auto-install the target capability once the
   // directory loads — keyless installs straight away (no second click); a
   // capability that needs a connect (required integration / keyed MCP) opens its
   // detail so the user can connect first.
@@ -525,15 +553,39 @@ export function CapabilitiesMarketPane({
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 [scrollbar-gutter:stable_both-edges]">
         {isLoading ? (
           <CardGridSkeleton />
-        ) : centralQuery.isError ? (
+        ) : items.length === 0 &&
+          centralQuery.isError &&
+          runtimeQuery.isError ? (
           <MarketLoadError
             label="combos"
-            onRetry={() => void centralQuery.refetch()}
+            onRetry={() => {
+              void centralQuery.refetch();
+              void runtimeQuery.refetch();
+            }}
           />
         ) : (
           <ViewTransition
             transitionKey={detailItem ? `detail:${detailItem.id}` : "list"}
           >
+            {centralQuery.isError && runtimeItems.length > 0 ? (
+              <div
+                className="mx-auto mb-4 flex w-full max-w-5xl items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm"
+                role="alert"
+              >
+                <span className="text-muted-foreground">
+                  Couldn't refresh Claude plugin bundles. Local combos remain
+                  available.
+                </span>
+                <Button
+                  onClick={() => void centralQuery.refetch()}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  Try again
+                </Button>
+              </div>
+            ) : null}
             {detailItem ? (
               <div className="mx-auto w-full max-w-5xl px-6">
                 {detailRecord ? (

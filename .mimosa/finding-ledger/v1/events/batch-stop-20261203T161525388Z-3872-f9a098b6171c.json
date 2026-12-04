@@ -1,0 +1,293 @@
+{
+  "schemaVersion": "mimosa-finding-ledger-batch/v1",
+  "batchId": "stop-20261203T161525388Z-3872-f9a098b6171c",
+  "runId": "20261203T161525388Z-3872-f9a098b6171c",
+  "runStatus": "inconclusive",
+  "coverage": {
+    "status": "partial",
+    "reasons": [
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/shared/remote-ssh-protocol.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/remote-ssh-profile-store.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/remote-ssh-session.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/main.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/preload.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/types/electron.d.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/projects/RemoteSshConnectDialog.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/ui/icons.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/remote-ssh-session.test.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/remote-ssh-session.integration.test.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/lib/useRemoteSshWorkspace.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/panes/ChatPane/Composer/index.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/state/remoteWorkspace.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/projects/RemoteSshWorkspaceDialog.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/shared/remote-ssh-protocol.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/remote-ssh-profile-store.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/remote-ssh-session.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/main.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/preload.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/types/electron.d.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/projects/RemoteSshConnectDialog.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/ui/icons.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/remote-ssh-session.test.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/remote-ssh-session.integration.test.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/lib/useRemoteSshWorkspace.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/panes/ChatPane/Composer/index.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/state/remoteWorkspace.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/projects/RemoteSshWorkspaceDialog.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affectsCompletion": true
+      }
+    ]
+  },
+  "source": {
+    "component": "zcode-hook",
+    "operationId": "Stop"
+  },
+  "revision": "4684714ee133794cdbb86630e42b7d93447fb2e2",
+  "diffHash": "f34c41702dcc169c13644073eb04b6f709a4974ace814b7587cbdd5a9f9db66c",
+  "rulesVersion": "unavailable",
+  "sessionHash": "f204802124db5e939ec97c801bfd453004748902f13178b19548c07d283cc688",
+  "reportRef": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228-20261203T161525388Z-3872-f9a098b6171c.json",
+  "events": [
+    {
+      "eventId": "hook-c95ee445450a854df572c5f56058d98b",
+      "findingId": "mimosa-7bbb997cf067b6cca5d446f0",
+      "type": "finding_blocked",
+      "at": "2026-12-03T14:47:25.374Z",
+      "identity": {
+        "projectRelativeFile": "apps/desktop/electron/main.ts",
+        "ruleId": "security",
+        "codeEvidenceHash": "db59af676a565a7bd81d6961bfaf43ae92bcf769aa5404e46f6d7de5b70751d6",
+        "confidence": "stable"
+      },
+      "scope": "direct",
+      "line": 128,
+      "endLine": 128,
+      "reasonCode": "deny",
+      "reportedToAgent": true,
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "evidenceHash": "db59af676a565a7bd81d6961bfaf43ae92bcf769aa5404e46f6d7de5b70751d6"
+      },
+      "sequence": 0
+    },
+    {
+      "eventId": "hook-be1474ac4ffde2a8a7c938ab742c6fa8",
+      "findingId": "mimosa-7bbb997cf067b6cca5d446f0",
+      "type": "static_fix_verified",
+      "at": "2026-12-03T14:49:08.453Z",
+      "identity": {
+        "projectRelativeFile": "apps/desktop/electron/main.ts",
+        "ruleId": "security",
+        "codeEvidenceHash": "db59af676a565a7bd81d6961bfaf43ae92bcf769aa5404e46f6d7de5b70751d6",
+        "confidence": "stable"
+      },
+      "scope": "direct",
+      "line": 128,
+      "endLine": 128,
+      "reasonCode": "static_rescan_passed",
+      "reportedToAgent": false,
+      "evidence": {
+        "kind": "static_scan",
+        "boundary": "observed",
+        "producer": "deterministic",
+        "evidenceHash": "db59af676a565a7bd81d6961bfaf43ae92bcf769aa5404e46f6d7de5b70751d6"
+      },
+      "sequence": 1
+    },
+    {
+      "eventId": "hook-64984506089f050957c3a2e43b18fee4",
+      "findingId": "mimosa-45a69426360c9ba68f7ed447",
+      "type": "finding_observed",
+      "at": "2026-12-03T14:49:09.675Z",
+      "identity": {
+        "projectRelativeFile": "apps/desktop/electron/main.ts",
+        "ruleId": "security",
+        "codeEvidenceHash": "c290367821a67f6f490c8dee014a194954a93d7b8cb86fa5e5b93bf884a585ef",
+        "confidence": "stable"
+      },
+      "scope": "direct",
+      "line": 25498,
+      "endLine": 25498,
+      "reasonCode": "advisory",
+      "reportedToAgent": true,
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "evidenceHash": "c290367821a67f6f490c8dee014a194954a93d7b8cb86fa5e5b93bf884a585ef"
+      },
+      "sequence": 2
+    }
+  ],
+  "observedFindingIds": [],
+  "verifiedFiles": [],
+  "recordedAt": "2026-12-03T16:15:26.075Z"
+}

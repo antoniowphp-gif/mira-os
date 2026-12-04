@@ -13,7 +13,7 @@ import {
 const tempDirs: string[] = [];
 const ORIGINAL_ENV = {
   HB_SANDBOX_ROOT: process.env.HB_SANDBOX_ROOT,
-  HOLABOSS_RUNTIME_CONFIG_PATH: process.env.HOLABOSS_RUNTIME_CONFIG_PATH,
+  MIRAOS_RUNTIME_CONFIG_PATH: process.env.MIRAOS_RUNTIME_CONFIG_PATH,
 };
 
 afterEach(() => {
@@ -25,10 +25,10 @@ afterEach(() => {
   } else {
     process.env.HB_SANDBOX_ROOT = ORIGINAL_ENV.HB_SANDBOX_ROOT;
   }
-  if (ORIGINAL_ENV.HOLABOSS_RUNTIME_CONFIG_PATH === undefined) {
-    delete process.env.HOLABOSS_RUNTIME_CONFIG_PATH;
+  if (ORIGINAL_ENV.MIRAOS_RUNTIME_CONFIG_PATH === undefined) {
+    delete process.env.MIRAOS_RUNTIME_CONFIG_PATH;
   } else {
-    process.env.HOLABOSS_RUNTIME_CONFIG_PATH = ORIGINAL_ENV.HOLABOSS_RUNTIME_CONFIG_PATH;
+    process.env.MIRAOS_RUNTIME_CONFIG_PATH = ORIGINAL_ENV.MIRAOS_RUNTIME_CONFIG_PATH;
   }
 });
 
@@ -43,7 +43,7 @@ function writeRuntimeConfig(root: string, document: Record<string, unknown>): vo
   fs.mkdirSync(path.dirname(configPath), { recursive: true });
   fs.writeFileSync(configPath, `${JSON.stringify(document, null, 2)}\n`, "utf8");
   process.env.HB_SANDBOX_ROOT = root;
-  process.env.HOLABOSS_RUNTIME_CONFIG_PATH = configPath;
+  process.env.MIRAOS_RUNTIME_CONFIG_PATH = configPath;
 }
 
 test("background task model selection prefers explicit runtime.background_tasks settings", () => {
@@ -136,7 +136,7 @@ test("background task model selection falls back to legacy provider background m
 });
 
 test("background task default model suggestions use GPT-5.4 for managed and direct OpenAI providers", () => {
-  assert.equal(defaultBackgroundTaskModelForProvider("holaboss_model_proxy"), "gpt-5.4");
+  assert.equal(defaultBackgroundTaskModelForProvider("miraos_model_proxy"), "gpt-5.4");
   assert.equal(defaultBackgroundTaskModelForProvider("openai_direct"), "gpt-5.4");
   assert.equal(defaultBackgroundTaskModelForProvider("openrouter_direct"), "openai/gpt-5.4");
 });

@@ -10,7 +10,7 @@ import {
   type RuntimeStateStore,
   type SemanticMemoryCategory,
   utcNowIso,
-} from "@holaboss/runtime-state-store";
+} from "@miraos/runtime-state-store";
 
 import { createBackgroundTaskMemoryModelClient } from "./background-task-model.js";
 import {

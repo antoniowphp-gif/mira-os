@@ -8,12 +8,20 @@ import type {
 	InstallStatusEventPayload,
 	OpenAppEventPayload,
 	ShareDraft,
-} from "@holaboss/app-host/protocol";
+} from "@miraos/app-host/protocol";
 import type { IWorkbookData } from "@univerjs/core";
+import type {
+	RemoteSshConnectRequest,
+	RemoteSshDirectoryListing,
+	RemoteSshProfile,
+	RemoteSshSaveProfileRequest,
+	RemoteSshSaveProfileResult,
+	RemoteSshSessionInfo,
+} from "../../shared/remote-ssh-protocol";
 
 declare global {
-	/** Payload of the `host:openChat` event main emits after a hosted HolaApp
-	 * page calls `window.__holabossHost.chat.start` (the session is already
+	/** Payload of the `host:openChat` event main emits after a hosted MiraApp
+	 * page calls `window.__miraosHost.chat.start` (the session is already
 	 * created). The shell opens it + prefills the composer. */
 	interface HostOpenChatPayload {
 		session: MainSessionRecordPayload;
@@ -957,11 +965,11 @@ declare global {
 		/** When non-null, binds the new session to a project so the run uses
 		 * the project's path as cwd. Null = General (workspace-scoped). */
 		project_id?: string | null;
-		/** Harness picked at session start (e.g. "pi" for Hola, "claude-code",
+		/** Harness picked at session start (e.g. "pi" for Mira, "claude-code",
 		 * "codex"). Immutable after creation; switching harnesses mid-session
 		 * is not supported. Omit to inherit the workspace default. */
 		harness_id?: string | null;
-		/** Owning HolaApp. When set, the runtime does NOT promote the session to the
+		/** Owning MiraApp. When set, the runtime does NOT promote the session to the
 		 * workspace's active main_session — it belongs to the app. */
 		app_id?: string | null;
 	}
@@ -1006,7 +1014,7 @@ declare global {
 		 * session runs instead of the global preference. Null => no session model
 		 * yet (composer falls back to the global default that seeds new chats). */
 		selected_model?: string | null;
-		/** The HolaApp that owns this session, or null for a workspace/project
+		/** The MiraApp that owns this session, or null for a workspace/project
 		 * session. App sessions are listed via the app's dropdown, not the sidebar. */
 		owning_app_id?: string | null;
 		created_at: string;
@@ -1087,7 +1095,7 @@ declare global {
 		/** Either the resolved binary path or a one-line install hint. */
 		detection: string;
 		/** Models this harness's host runner accepts. Empty means the
-		 * harness uses the runtime model catalogue (pi/Hola); non-empty
+		 * harness uses the runtime model catalogue (pi/Mira); non-empty
 		 * means this harness has its own namespace and the desktop should
 		 * render a picker scoped to these entries. */
 		supported_models: HarnessSupportedModelPayload[];
@@ -1156,7 +1164,7 @@ declare global {
 		parent_session_id?: string | null;
 		project_id?: string | null;
 		created_by?: string | null;
-		/** Owning HolaApp — stamps owning_app_id on the created session. */
+		/** Owning MiraApp — stamps owning_app_id on the created session. */
 		app_id?: string | null;
 	}
 
@@ -1431,17 +1439,17 @@ declare global {
 		status: string;
 	}
 
-	interface HolabossAnswerUserQuestionAnswer {
+	interface MiraOSAnswerUserQuestionAnswer {
 		question_id: string;
 		option_id?: string | null;
 		response_text?: string | null;
 		notes?: string | null;
 	}
 
-	interface HolabossAnswerUserQuestionPayload {
+	interface MiraOSAnswerUserQuestionPayload {
 		workspace_id: string;
 		session_id: string;
-		answers: HolabossAnswerUserQuestionAnswer[];
+		answers: MiraOSAnswerUserQuestionAnswer[];
 		model?: string | null;
 		thinking_value?: string | null;
 	}
@@ -1469,7 +1477,7 @@ declare global {
 		updated_at: string;
 	}
 
-	interface HolabossClientConfigPayload {
+	interface MiraOSClientConfigPayload {
 		projectsUrl: string;
 		marketplaceUrl: string;
 	}
@@ -1827,8 +1835,8 @@ declare global {
 		| { state: "reconnecting"; nextAttemptInMs: number; attempt: number }
 		| { state: "stopped"; reason: string };
 
-	interface HolabossCreateWorkspacePayload {
-		holaboss_user_id: string;
+	interface MiraOSCreateWorkspacePayload {
+		miraos_user_id: string;
 		location?: WorkspaceLocationPayload | null;
 		harness?: string | null;
 		name: string;
@@ -1855,9 +1863,9 @@ declare global {
 		rootPath: string | null;
 	}
 
-	interface HolabossQueueSessionInputPayload {
+	interface MiraOSQueueSessionInputPayload {
 		text: string;
-		/** Ambient context about the open HolaApp/surface (the "user currently has
+		/** Ambient context about the open MiraApp/surface (the "user currently has
 		 * <app> open …" block + the app's MCP tool hint). Sent to the AGENT only —
 		 * the runtime folds it into the turn instruction and never persists it as
 		 * the user message, so the visible bubble stays exactly what the user typed. */
@@ -1870,11 +1878,11 @@ declare global {
 		priority?: number;
 		model?: string | null;
 		thinking_value?: string | null;
-		/** Owning HolaApp — stamps owning_app_id when this lazily creates the session. */
+		/** Owning MiraApp — stamps owning_app_id when this lazily creates the session. */
 		app_id?: string | null;
 	}
 
-	interface HolabossStreamSessionOutputsPayload {
+	interface MiraOSStreamSessionOutputsPayload {
 		sessionId: string;
 		workspaceId?: string | null;
 		inputId?: string | null;
@@ -1882,29 +1890,29 @@ declare global {
 		stopOnTerminal?: boolean;
 	}
 
-	interface HolabossPauseSessionRunPayload {
+	interface MiraOSPauseSessionRunPayload {
 		workspace_id: string;
 		session_id: string;
 	}
 
-	interface HolabossUpdateQueuedSessionInputPayload {
+	interface MiraOSUpdateQueuedSessionInputPayload {
 		workspace_id: string;
 		session_id: string;
 		input_id: string;
 		text: string;
 	}
 
-	interface HolabossCancelQueuedSessionInputPayload {
+	interface MiraOSCancelQueuedSessionInputPayload {
 		workspace_id: string;
 		session_id: string;
 		input_id: string;
 	}
 
-	interface HolabossSessionStreamHandlePayload {
+	interface MiraOSSessionStreamHandlePayload {
 		streamId: string;
 	}
 
-	interface HolabossSessionStreamEventPayload {
+	interface MiraOSSessionStreamEventPayload {
 		streamId: string;
 		type: "event" | "error" | "done";
 		event?: {
@@ -1921,7 +1929,7 @@ declare global {
 		mandate?: string;
 		model?: string;
 		connectorCount?: number;
-		/** The permanent preset "Hola" employee — wears the Holaboss brand mark and
+		/** The permanent preset "Mira" employee — wears the MiraOS brand mark and
 		 *  can't be archived. */
 		preset?: boolean;
 		/** Deterministic avatar (bg color + emoji) for the roster row. */
@@ -1957,7 +1965,7 @@ declare global {
 		integrations: { slug: string; name: string }[];
 	}
 
-	interface HolabossSessionStreamDebugEntry {
+	interface MiraOSSessionStreamDebugEntry {
 		at: string;
 		streamId: string;
 		phase: string;
@@ -2378,6 +2386,44 @@ declare global {
 			relaunch: () => Promise<void>;
 			onCloseActiveTab: (listener: () => void) => () => void;
 		};
+		/**
+		 * SSH remote workspaces. SFTP is not a separate surface — it is how files
+		 * move over these same sessions. No `exec` is exposed on purpose.
+		 */
+		remoteSsh: {
+			listProfiles: () => Promise<RemoteSshProfile[]>;
+			saveProfile: (
+				payload: RemoteSshSaveProfileRequest,
+			) => Promise<RemoteSshSaveProfileResult>;
+			deleteProfile: (id: string) => Promise<boolean>;
+			connect: (request: RemoteSshConnectRequest) => Promise<{
+				session: RemoteSshSessionInfo;
+				secretPersisted: boolean;
+			}>;
+			disconnect: (sessionId: string) => Promise<{ ok: boolean }>;
+			listSessions: () => Promise<RemoteSshSessionInfo[]>;
+			onSessionChange: (
+				listener: (session: RemoteSshSessionInfo) => void,
+			) => () => void;
+			listDirectory: (payload: {
+				sessionId: string;
+				path?: string;
+			}) => Promise<RemoteSshDirectoryListing>;
+			/** Commit the agent's working directory. Browsing never moves it. */
+			selectWorkspacePath: (payload: {
+				sessionId: string;
+				path: string;
+			}) => Promise<{ ok: boolean; path: string }>;
+			/**
+			 * Re-open the connection a saved profile points at, using the keychain.
+			 * Used on startup so a bound remote workspace comes back by itself.
+			 */
+			reconnect: (payload: {
+				profileId: string;
+			}) => Promise<{ session: RemoteSshSessionInfo }>;
+			/** Opens a FILE picker — a key is a file, not a directory. */
+			pickPrivateKey: () => Promise<string | null>;
+		};
 		runtime: {
 			getStatus: () => Promise<RuntimeStatusPayload>;
 			getDbMaintenance: () => Promise<DbMaintenanceStatusPayload | null>;
@@ -2398,6 +2444,10 @@ declare global {
 			validateProvider: (
 				providerId: string,
 			) => Promise<{ ok: boolean; detail: string }>;
+		fetchProviderModels: (payload: {
+			baseUrl: string;
+			apiKey?: string;
+		}) => Promise<{ models: string[] }>;
 			onConfigChange: (
 				listener: (config: RuntimeConfigPayload) => void,
 			) => () => void;
@@ -2463,8 +2513,8 @@ declare global {
 			) => () => void;
 		};
 		appSurface: {
-			/** Web deep link (ai.holaboss.app://open-app?appId=…) forwarded from main;
-			 * the subscriber drives useOpenHolaApp() to open the app surface. */
+			/** Web deep link (ai.miraos.app://open-app?appId=…) forwarded from main;
+			 * the subscriber drives useOpenMiraApp() to open the app surface. */
 			onOpenFromDeepLink(
 				listener: (target: { appId: string; path?: string }) => void,
 			): () => void;
@@ -2491,7 +2541,7 @@ declare global {
 				soft?: boolean,
 			): Promise<void>;
 			destroyWebApp(holaAppId: string): Promise<void>;
-			/** Background-load a web HolaApp surface into its detached, invisible
+			/** Background-load a web MiraApp surface into its detached, invisible
 			 * BrowserView so the first open reveals instantly (warm-reopen) instead of
 			 * a cold SPA load. Best-effort; no-op if unauthenticated or already warm. */
 			prewarmWebApp(holaAppId: string): Promise<void>;
@@ -2564,18 +2614,18 @@ declare global {
 			install(config: {
 				id: string;
 				mcpUrl: string;
-				holabossHosted: boolean;
+				miraosHosted: boolean;
 				headerKeys: Record<string, string>;
 				queryKeys: Record<string, string>;
 				envKeys: Record<string, string>;
 				tools: string[];
 			}): Promise<void>;
-			/** Attach an app-owned hosted MCP (HolaApp hostedMcpInstall) — written to
+			/** Attach an app-owned hosted MCP (MiraApp hostedMcpInstall) — written to
 			 *  app_servers, bypassing the marketplace's catalog-reconciled set. */
 			attachAppOwned(config: {
 				id: string;
 				mcpUrl: string;
-				holabossHosted: boolean;
+				miraosHosted: boolean;
 				headerKeys: Record<string, string>;
 				queryKeys: Record<string, string>;
 				envKeys: Record<string, string>;
@@ -2587,7 +2637,7 @@ declare global {
 				configs: {
 					id: string;
 					mcpUrl: string;
-					holabossHosted: boolean;
+					miraosHosted: boolean;
 					headerKeys: Record<string, string>;
 					queryKeys: Record<string, string>;
 					envKeys: Record<string, string>;
@@ -2601,7 +2651,7 @@ declare global {
 				configs: {
 					id: string;
 					mcpUrl: string;
-					holabossHosted: boolean;
+					miraosHosted: boolean;
 					headerKeys: Record<string, string>;
 					queryKeys: Record<string, string>;
 					envKeys: Record<string, string>;
@@ -2625,7 +2675,7 @@ declare global {
 			stageShare(draft: ShareDraft): Promise<boolean>;
 		};
 		workspace: {
-			getClientConfig: () => Promise<HolabossClientConfigPayload>;
+			getClientConfig: () => Promise<MiraOSClientConfigPayload>;
 			pickTemplateFolder: () => Promise<TemplateFolderSelectionPayload>;
 			pickWorkspaceRuntimeFolder: () => Promise<WorkspaceRuntimeFolderSelectionPayload>;
 			pickWorkspaceRelocationFolder: (
@@ -2836,28 +2886,28 @@ declare global {
 				payload: StageSessionAttachmentPathsPayload,
 			) => Promise<StageSessionAttachmentsResponsePayload>;
 			queueSessionInput: (
-				payload: HolabossQueueSessionInputPayload,
+				payload: MiraOSQueueSessionInputPayload,
 			) => Promise<EnqueueSessionInputResponsePayload>;
 			pauseSessionRun: (
-				payload: HolabossPauseSessionRunPayload,
+				payload: MiraOSPauseSessionRunPayload,
 			) => Promise<PauseSessionRunResponsePayload>;
 			answerUserQuestion: (
-				payload: HolabossAnswerUserQuestionPayload,
+				payload: MiraOSAnswerUserQuestionPayload,
 			) => Promise<AnswerUserQuestionResponsePayload>;
 			updateQueuedSessionInput: (
-				payload: HolabossUpdateQueuedSessionInputPayload,
+				payload: MiraOSUpdateQueuedSessionInputPayload,
 			) => Promise<UpdateQueuedSessionInputResponsePayload>;
 			cancelQueuedSessionInput: (
-				payload: HolabossCancelQueuedSessionInputPayload,
+				payload: MiraOSCancelQueuedSessionInputPayload,
 			) => Promise<CancelQueuedSessionInputResponsePayload>;
 			openSessionOutputStream: (
-				payload: HolabossStreamSessionOutputsPayload,
-			) => Promise<HolabossSessionStreamHandlePayload>;
+				payload: MiraOSStreamSessionOutputsPayload,
+			) => Promise<MiraOSSessionStreamHandlePayload>;
 			closeSessionOutputStream: (
 				streamId: string,
 				reason?: string,
 			) => Promise<void>;
-			getSessionStreamDebug: () => Promise<HolabossSessionStreamDebugEntry[]>;
+			getSessionStreamDebug: () => Promise<MiraOSSessionStreamDebugEntry[]>;
 			isVerboseTelemetryEnabled: () => Promise<boolean>;
 			listIntegrationCatalog: () => Promise<IntegrationCatalogResponsePayload>;
 			listIntegrationConnections: (params?: {
@@ -3030,7 +3080,7 @@ declare global {
 			}>;
 			composioMcpEnsureRunning: (workspaceId: string) => Promise<unknown>;
 			resolveTemplateIntegrations: (
-				payload: HolabossCreateWorkspacePayload,
+				payload: MiraOSCreateWorkspacePayload,
 			) => Promise<ResolveTemplateIntegrationsResult>;
 			generateTemplateContent(params: {
 				contentType: "onboarding" | "readme";
@@ -3069,7 +3119,7 @@ declare global {
 				context: OperatorSurfaceContextPayload | null,
 			): Promise<void>;
 			onSessionStreamEvent: (
-				listener: (payload: HolabossSessionStreamEventPayload) => void,
+				listener: (payload: MiraOSSessionStreamEventPayload) => void,
 			) => () => void;
 		};
 		holaemployee: {
@@ -3091,23 +3141,27 @@ declare global {
 					mimeType: string;
 					contentBase64: string;
 				}[];
-			}) => Promise<HolabossSessionStreamHandlePayload>;
+			}) => Promise<MiraOSSessionStreamHandlePayload>;
 			closeChatStream: (streamId: string) => Promise<void>;
 			onChatStreamEvent: (
-				listener: (payload: HolabossSessionStreamEventPayload) => void,
+				listener: (payload: MiraOSSessionStreamEventPayload) => void,
 			) => () => void;
 		};
 		auth: {
 			getUser: () => Promise<AuthUserPayload | null>;
+			createProfile: (payload: { name: string; email: string; password: string }) => Promise<AuthUserPayload>;
+			signInLocal: (payload: { email: string; password: string }) => Promise<AuthUserPayload>;
 			// Renderer-side BFF clients reach the API via the bff.fetch bridge —
 			// these accessors expose only the host URLs the renderer should target.
 			getApiBaseUrl: () => Promise<string>;
 			getMarketplaceBaseUrl: () => Promise<string>;
 			getBackendBaseUrl: () => Promise<string>;
+			/** Whether a hosted (Better-Auth) session exists at all. */
+			getHostedSessionState: () => Promise<{ configured: boolean; hasSession: boolean }>;
 			requestAuth: () => Promise<void>;
 			signOut: () => Promise<void>;
 			// Organization (tenant) context. Switching the active org re-scopes every
-			// backend call (the gateway injects x-holaboss-org-id from the session).
+			// backend call (the gateway injects x-miraos-org-id from the session).
 			listOrganizations: () => Promise<DesktopOrganizationPayload[]>;
 			getActiveOrganization: () => Promise<DesktopActiveOrganizationPayload | null>;
 			setActiveOrganization: (

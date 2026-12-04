@@ -116,7 +116,7 @@ export function ImageComposerControls() {
     mediaGenerationDefaultModel("image", runtimeConfig ?? null);
 
   const selectModel = useCallback(async (model: string) => {
-    setDraft({ providerId: "holaboss", model });
+    setDraft({ providerId: "miraos", model });
     try {
       await persistMediaGenerationModel("image", model);
     } catch {

@@ -1,5 +1,5 @@
 {
-  "extends": "@holaboss/tsconfig/dom.json",
+  "extends": "@miraos/tsconfig/dom.json",
   "compilerOptions": {
     "outDir": "dist",
     "types": ["node"]

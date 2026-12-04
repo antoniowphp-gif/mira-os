@@ -5,7 +5,7 @@ export interface DesktopBillingLinks {
   usageUrl: string;
 }
 
-export const HOLAOS_HOME_URL = "https://www.holaos.ai";
+export const HOLAOS_HOME_URL = "https://www.miraos.ai";
 
 export function normalizeBaseUrl(value: string | null | undefined): string {
   return (value ?? "").replace(/\/+$/u, "");
@@ -25,11 +25,11 @@ export function deriveAppBaseUrl(apiBaseUrl: string): string {
       parsed.hostname = parsed.hostname.replace(/^api-preview\./u, "preview.");
       return parsed.origin;
     }
-    if (parsed.hostname === "api.holaos.ai") {
-      // holaos.ai's web app is served from www., not app. (the app. subdomain
-      // is unused). Other api.* hosts (e.g. api.holaboss.ai, api.imerchstaging.com)
+    if (parsed.hostname === "api.miraos.ai") {
+      // miraos.ai's web app is served from www., not app. (the app. subdomain
+      // is unused). Other api.* hosts (e.g. api.miraos.ai, api.imerchstaging.com)
       // still pair with app.* per their deploy layouts.
-      parsed.hostname = "www.holaos.ai";
+      parsed.hostname = "www.miraos.ai";
       return parsed.origin;
     }
     if (parsed.hostname.startsWith("api.")) {

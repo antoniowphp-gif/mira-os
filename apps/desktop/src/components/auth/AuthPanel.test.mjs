@@ -6,12 +6,12 @@ const AUTH_PANEL_PATH = new URL("./AuthPanel.tsx", import.meta.url);
 const BILLING_SUMMARY_CARD_PATH = new URL("../billing/BillingSummaryCard.tsx", import.meta.url);
 const INDEX_CSS_PATH = new URL("../../index.css", import.meta.url);
 
-test("account auth panel reuses the shared billing summary card", async () => {
+test("account auth panel uses shared runtime state without hosted billing chrome", async () => {
   const source = await readFile(AUTH_PANEL_PATH, "utf8");
 
-  assert.match(source, /import \{ BillingSummaryCard \} from "@\/components\/billing\/BillingSummaryCard";/);
-  assert.match(source, /const billingState = useDesktopBilling\(\);/);
-  assert.match(source, /<BillingSummaryCard/);
+  assert.match(source, /const sessionState = useDesktopAuthSession\(\);/);
+  assert.match(source, /const \{ runtimeConfig: sharedRuntimeConfig \} = useWorkspaceDesktop\(\);/);
+  assert.doesNotMatch(source, /BillingSummaryCard|useDesktopBilling/);
   assert.doesNotMatch(source, /statusDescription/);
   assert.doesNotMatch(source, /Configure model providers and defaults for this desktop runtime\./);
   assert.doesNotMatch(source, /Configure known providers instead of editing raw runtime JSON\./);
@@ -47,19 +47,19 @@ test("auth panel derives runtime readiness from the shared desktop runtime state
   assert.match(source, /setHasLoadedRuntimeConfigDocument\(true\);/);
 });
 
-test("runtime auth panel removes provider branding chrome after collapsing to holaboss-only settings", async () => {
+test("runtime auth panel removes provider branding chrome after collapsing to miraos-only settings", async () => {
   const source = await readFile(AUTH_PANEL_PATH, "utf8");
 
   assert.doesNotMatch(source, /function ProviderBrandIcon\(/);
-  assert.doesNotMatch(source, /holabossLogoUrl/);
+  assert.doesNotMatch(source, /miraosLogoUrl/);
   assert.doesNotMatch(
     source,
-    /Catalog, base URL, and credentials come from your Holaboss runtime\s+binding\./,
+    /Catalog, base URL, and credentials come from your MiraOS runtime\s+binding\./,
   );
   assert.doesNotMatch(source, /Supported models/);
   assert.doesNotMatch(
     source,
-    /No managed models are available yet\.\s+Refresh your runtime binding\s+to load the latest Holaboss catalog\./,
+    /No managed models are available yet\.\s+Refresh your runtime binding\s+to load the latest MiraOS catalog\./,
   );
   assert.doesNotMatch(source, /open=\{Boolean\(expandedProviderId\)\}/);
   assert.doesNotMatch(source, /renderProviderDrawerContent\(expandedProviderId\)/);

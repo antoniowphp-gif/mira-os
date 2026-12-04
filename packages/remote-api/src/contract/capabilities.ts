@@ -80,9 +80,15 @@ const createInputSchema = workspaceScoped.extend({
     .default([]),
 });
 
-const importPluginInputSchema = workspaceScoped.extend({
-  pluginPath: z.string().min(1),
-});
+const importPluginInputSchema = workspaceScoped
+  .extend({
+    pluginPath: z.string().trim().min(1).optional(),
+    pluginUrl: z.string().trim().min(1).optional(),
+    ref: z.string().optional(),
+  })
+  .refine((input) => Boolean(input.pluginPath) !== Boolean(input.pluginUrl), {
+    message: "Provide exactly one of pluginPath or pluginUrl",
+  });
 
 export const capabilitiesContract = {
   catalog: oc.input(z.object({})).output(catalogOutputSchema),

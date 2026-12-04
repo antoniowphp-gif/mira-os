@@ -39,7 +39,7 @@ export interface BrowserHttpServiceDeps {
   closeBrowserProfile: (profileId: string) => { ok: boolean };
   /**
    * The profile a browser DRIVE targets when the request carries no explicit
-   * `x-holaboss-browser-profile-id` header. Since the embedded browser is gone,
+   * `x-miraos-browser-profile-id` header. Since the embedded browser is gone,
    * this makes the agent's browser tools always act on a real profile window
    * (the always-present "Default" profile) instead of the dead Electron tab —
    * so `browser_navigate` etc. auto-launch + drive a profile with no prior
@@ -146,9 +146,9 @@ export interface BrowserHttpServiceDeps {
       }>
     >;
   };
-  // Same driver contract as profileCdp, but keyed by a HolaApp id instead of a
+  // Same driver contract as profileCdp, but keyed by a MiraApp id instead of a
   // browser-profile id — it drives that app's own Electron BrowserView (the view
-  // the user sees). Selected when the request carries `x-holaboss-browser-space: app`.
+  // the user sees). Selected when the request carries `x-miraos-browser-space: app`.
   appSurfaceCdp?: BrowserHttpServiceDeps["profileCdp"];
   getAuthToken: () => string;
   homeUrl: string;
@@ -182,25 +182,25 @@ const INTERACTIVE_ELEMENTS_SELECTOR = [
 ].join(",");
 
 function tokenFromRequest(request: IncomingMessage): string {
-  const raw = request.headers["x-holaboss-desktop-token"];
+  const raw = request.headers["x-miraos-desktop-token"];
   if (Array.isArray(raw)) return (raw[0] || "").trim();
   return typeof raw === "string" ? raw.trim() : "";
 }
 
 function workspaceIdFromRequest(request: IncomingMessage): string {
-  const raw = request.headers["x-holaboss-workspace-id"];
+  const raw = request.headers["x-miraos-workspace-id"];
   if (Array.isArray(raw)) return (raw[0] || "").trim();
   return typeof raw === "string" ? raw.trim() : "";
 }
 
 function browserProfileIdFromRequest(request: IncomingMessage): string {
-  const raw = request.headers["x-holaboss-browser-profile-id"];
+  const raw = request.headers["x-miraos-browser-profile-id"];
   if (Array.isArray(raw)) return (raw[0] || "").trim();
   return typeof raw === "string" ? raw.trim() : "";
 }
 
 function sessionIdFromRequest(request: IncomingMessage): string {
-  const raw = request.headers["x-holaboss-session-id"];
+  const raw = request.headers["x-miraos-session-id"];
   if (Array.isArray(raw)) return (raw[0] || "").trim();
   return typeof raw === "string" ? raw.trim() : "";
 }
@@ -209,7 +209,7 @@ function spaceFromRequest(
   request: IncomingMessage,
   browserSpaceId: BrowserHttpServiceDeps["browserSpaceId"],
 ): BrowserSpaceId {
-  const raw = request.headers["x-holaboss-browser-space"];
+  const raw = request.headers["x-miraos-browser-space"];
   if (Array.isArray(raw)) return browserSpaceId(raw[0] || "", "agent");
   return browserSpaceId(typeof raw === "string" ? raw.trim() : "", "agent");
 }
@@ -403,14 +403,14 @@ export function createBrowserHttpService(
       const pathname = requestUrl.pathname;
       const method = (request.method || "GET").toUpperCase();
       const targetSpace = spaceFromRequest(request, deps.browserSpaceId);
-      // A HolaApp-owned session drives its OWN Electron app surface (the view the
+      // A MiraApp-owned session drives its OWN Electron app surface (the view the
       // user is looking at), not the separate agent-profile Chromium. The runtime
-      // relay signals this with `x-holaboss-browser-space: app` and the app id in
+      // relay signals this with `x-miraos-browser-space: app` and the app id in
       // the profile header. We read the raw header (the normalized space type only
       // knows "agent") and, when it's "app", swap the driver to the app-surface
       // one — keyed by the app id exactly where profile ops are keyed by profile id.
       const rawBrowserSpace = (() => {
-        const raw = request.headers["x-holaboss-browser-space"];
+        const raw = request.headers["x-miraos-browser-space"];
         if (Array.isArray(raw)) return (raw[0] || "").trim();
         return typeof raw === "string" ? raw.trim() : "";
       })();
@@ -467,7 +467,7 @@ export function createBrowserHttpService(
       if (CDP_DRIVING_PATHS.has(pathname) && !cdpProfileId) {
         writeJson(response, 409, {
           error: isAppSurface
-            ? "This HolaApp's surface is not open, so its browser view can't be inspected right now."
+            ? "This MiraApp's surface is not open, so its browser view can't be inspected right now."
             : "No browser profile is available to drive. Make sure Google Chrome is installed so a Browser Profile can launch.",
         });
         return;
@@ -484,7 +484,7 @@ export function createBrowserHttpService(
       }
 
       // Launch / close a profile's native Chromium window. The target profile is
-      // carried in the x-holaboss-browser-profile-id header (resolved agent-side).
+      // carried in the x-miraos-browser-profile-id header (resolved agent-side).
       if (
         method === "POST" &&
         pathname === "/api/v1/browser/profiles/launch"

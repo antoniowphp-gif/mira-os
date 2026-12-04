@@ -67,7 +67,7 @@ test("decodeRunnerRequestBase64 applies defaults for optional fields", () => {
   );
 
   assert.deepEqual(request, {
-    holaboss_user_id: undefined,
+    miraos_user_id: undefined,
     workspace_id: "workspace-1",
     session_id: "session-1",
     session_kind: undefined,
@@ -101,6 +101,12 @@ test("decodeHarnessHostPiRequestBase64 validates and normalizes request payloads
       session_id: "session-1",
       browser_tools_enabled: true,
       browser_space: "agent",
+      remote_ssh: {
+        host: "build.example.test",
+        port: 2222,
+        username: "ana",
+        private_key: "test-private-key",
+      },
       force_compaction: true,
       input_id: "input-1",
       instruction: "Do the thing",
@@ -111,7 +117,7 @@ test("decodeHarnessHostPiRequestBase64 validates and normalizes request payloads
       thinking_value: "medium",
       provider_id: "openai",
       model_id: "gpt-5.1",
-      selected_model: "holaboss_model_proxy/gpt-5.4",
+      selected_model: "miraos_model_proxy/gpt-5.4",
       timeout_seconds: 30,
       runtime_api_base_url: "http://127.0.0.1:5060",
       system_prompt: "system",
@@ -138,6 +144,12 @@ test("decodeHarnessHostPiRequestBase64 validates and normalizes request payloads
     session_id: "session-1",
     browser_tools_enabled: true,
     browser_space: "agent",
+    remote_ssh: {
+      host: "build.example.test",
+      port: 2222,
+      username: "ana",
+      private_key: "test-private-key",
+    },
     browser_profile_id: undefined,
     force_compaction: true,
     input_id: "input-1",
@@ -153,7 +165,7 @@ test("decodeHarnessHostPiRequestBase64 validates and normalizes request payloads
     persisted_harness_session_id: undefined,
     provider_id: "openai",
     model_id: "gpt-5.1",
-    selected_model: "holaboss_model_proxy/gpt-5.4",
+    selected_model: "miraos_model_proxy/gpt-5.4",
     timeout_seconds: 30,
     runtime_api_base_url: "http://127.0.0.1:5060",
     system_prompt: "system",

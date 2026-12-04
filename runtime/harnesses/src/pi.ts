@@ -22,11 +22,11 @@ function agentRoleFromSessionKind(
 export const piHarnessDefinition: HarnessDefinition = {
   id: "pi",
   hostCommand: "run-pi",
-  displayName: "Hola",
+  displayName: "Mira",
   runtimeAdapter: {
     id: "pi",
     hostCommand: "run-pi",
-    displayName: "Hola",
+    displayName: "Mira",
     capabilities: {
       requiresBackend: false,
       supportsStructuredOutput: false,
@@ -60,6 +60,9 @@ export const piHarnessDefinition: HarnessDefinition = {
         // workspace_dir but spawns the agent (and the boundary policy)
         // around agent_cwd.
         agent_cwd: params.bootstrap.agentCwd ?? params.bootstrap.workspaceDir,
+        ...(params.request.remote_ssh
+          ? { remote_ssh: params.request.remote_ssh }
+          : {}),
         session_id: params.request.session_id,
         browser_tools_enabled: browserToolsEnabledForSessionKind(
           params.request.session_kind,
@@ -75,7 +78,7 @@ export const piHarnessDefinition: HarnessDefinition = {
         // `true`. runtimeConfig.tools is derived from the capability manifest,
         // which only knows MCP tools that were in the runtime-config request's
         // resolved refs — so auto-attached workspace.yaml MCP servers (e.g. a
-        // web HolaApp's need-review tools) are MISSING from it even though they
+        // web MiraApp's need-review tools) are MISSING from it even though they
         // ARE in mcp_tool_refs and connect/discover fine. That desync made pi
         // silently filter every such tool out. Enable every resolved MCP tool
         // by its harness name here so `tools` can never lag `mcp_tool_refs`.
@@ -118,7 +121,7 @@ export const piHarnessDefinition: HarnessDefinition = {
         mcp_servers: params.mcpServers.map((server) => ({
           name: server.name,
           config: { ...server.config },
-          ...(server._holaboss_force_refresh ? { _holaboss_force_refresh: true } : {}),
+          ...(server._miraos_force_refresh ? { _miraos_force_refresh: true } : {}),
         })),
         mcp_tool_refs: params.mcpToolRefs.map((toolRef) => ({ ...toolRef })),
         workspace_config_checksum: params.runtimeConfig.workspace_config_checksum,

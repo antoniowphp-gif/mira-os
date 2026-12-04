@@ -1,4 +1,4 @@
-ARG TOOLCHAIN_IMAGE=holaboss/sandbox-base-toolchain:dev
+ARG TOOLCHAIN_IMAGE=miraos/sandbox-base-toolchain:dev
 FROM ${TOOLCHAIN_IMAGE}
 
 WORKDIR /tmp/runtime-source
@@ -22,16 +22,16 @@ COPY runtime/api-server/tsconfig.json /tmp/runtime-source/api-server/tsconfig.js
 COPY runtime/api-server/tsup.config.ts /tmp/runtime-source/api-server/tsup.config.ts
 COPY runtime/api-server/src/ /tmp/runtime-source/api-server/src/
 RUN chmod +x /tmp/runtime-source/deploy/build_runtime_root.sh \
-    && /tmp/runtime-source/deploy/build_runtime_root.sh /opt/holaboss-runtime
+    && /tmp/runtime-source/deploy/build_runtime_root.sh /opt/miraos-runtime
 
 WORKDIR /app
 
 RUN mkdir -p /app \
-    && cp -R /opt/holaboss-runtime/api-server /app/api-server \
-    && cp -R /opt/holaboss-runtime/harness-host /app/harness-host \
-    && cp -R /opt/holaboss-runtime/state-store /app/state-store \
-    && cp /opt/holaboss-runtime/metadata.json /app/metadata.json \
-    && chmod +x /opt/holaboss-runtime/bootstrap/*.sh
+    && cp -R /opt/miraos-runtime/api-server /app/api-server \
+    && cp -R /opt/miraos-runtime/harness-host /app/harness-host \
+    && cp -R /opt/miraos-runtime/state-store /app/state-store \
+    && cp /opt/miraos-runtime/metadata.json /app/metadata.json \
+    && chmod +x /opt/miraos-runtime/bootstrap/*.sh
 
 WORKDIR /app
 

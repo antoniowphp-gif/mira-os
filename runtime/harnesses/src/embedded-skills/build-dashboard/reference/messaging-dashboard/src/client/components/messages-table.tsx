@@ -1,4 +1,4 @@
-import { Button } from "@holaboss/ui"
+import { Button } from "@miraos/ui"
 import { Pencil, RotateCw } from "lucide-react"
 import type { MessageRow } from "../lib/sample-data"
 import { StatusBadge } from "./status-badge"

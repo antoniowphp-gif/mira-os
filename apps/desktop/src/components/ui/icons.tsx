@@ -43,6 +43,7 @@ import {
 	Comment01Icon as Comment01Icon_svg,
 	Compass01Icon as Compass01Icon_svg,
 	Copy01Icon as Copy01Icon_svg,
+	ComputerTerminal01Icon as ComputerTerminal01Icon_svg,
 	CreditCardIcon as CreditCardIcon_svg,
 	CrownIcon as CrownIcon_svg,
 	DashboardSquare01Icon as DashboardSquare01Icon_svg,
@@ -302,6 +303,7 @@ export const Cloud = makeIcon(CloudIcon_svg);
 export const Code2 = makeIcon(CodeIcon_svg);
 export const Compass = makeIcon(Compass01Icon_svg);
 export const Copy = makeIcon(Copy01Icon_svg);
+export const ComputerTerminal = makeIcon(ComputerTerminal01Icon_svg);
 export const CornerDownLeft = makeIcon(ArrowTurnBackwardIcon_svg);
 export const CreditCard = makeIcon(CreditCardIcon_svg);
 export const Crown = makeIcon(CrownIcon_svg);

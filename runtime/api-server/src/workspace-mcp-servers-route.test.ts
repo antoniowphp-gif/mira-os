@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { RuntimeStateStore } from "@holaboss/runtime-state-store";
+import { RuntimeStateStore } from "@miraos/runtime-state-store";
 
 import { seedWorkspaceRecord } from "./__test-helpers__/seed-workspace.js";
 import { buildRuntimeApiServer } from "./app.js";

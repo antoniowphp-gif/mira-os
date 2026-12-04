@@ -6,7 +6,7 @@ import {
   type SessionInputRecord,
   type SessionRuntimeStateRecord,
   utcNowIso,
-} from "@holaboss/runtime-state-store";
+} from "@miraos/runtime-state-store";
 
 import { processClaimedInput } from "./claimed-input-executor.js";
 import type { MemoryServiceLike } from "./memory.js";
@@ -110,6 +110,41 @@ export function runtimeQueueWorkerClaimedBy(prefix = DEFAULT_CLAIMED_BY): string
   return `${normalized}:${process.pid}:${randomUUID()}`;
 }
 
+export function persistPausedQueuedInput(
+  store: RuntimeStateStore,
+  record: SessionInputRecord,
+): boolean {
+  const completedAt = utcNowIso();
+  const events = store.listOutputEvents({
+    workspaceId: record.workspaceId,
+    sessionId: record.sessionId,
+    inputId: record.inputId,
+  });
+  const completed = buildRunCompletedEvent({
+    sessionId: record.sessionId,
+    inputId: record.inputId,
+    sequence: Math.max(0, ...events.map((event) => event.sequence)) + 1,
+    payload: {
+      status: "paused",
+      stop_reason: "paused",
+      message: "Run paused by user request",
+    },
+  });
+  return store.finalizeQueuedInputPause({
+    workspaceId: record.workspaceId,
+    sessionId: record.sessionId,
+    inputId: record.inputId,
+    eventSequence:
+      typeof completed.sequence === "number"
+        ? completed.sequence
+        : events.length + 1,
+    eventType: String(completed.event_type),
+    eventPayload: completed.payload as Record<string, unknown>,
+    startedAt: record.createdAt,
+    completedAt,
+  });
+}
+
 export class RuntimeQueueWorker implements QueueWorkerLike {
   readonly #store: RuntimeStateStore;
   readonly #logger: RuntimeQueueWorkerOptions["logger"];
@@ -203,11 +238,40 @@ export class RuntimeQueueWorker implements QueueWorkerLike {
     }
 
     if (record.status === "QUEUED") {
-      this.#persistPausedQueuedInput(record);
+      if (persistPausedQueuedInput(this.#store, record)) {
+        return {
+          inputId: record.inputId,
+          sessionId: record.sessionId,
+          status: "PAUSED",
+        };
+      }
+
+      const currentRecord = this.#store.getInput({
+        workspaceId: params.workspaceId,
+        inputId: record.inputId,
+      });
+      if (
+        !currentRecord ||
+        currentRecord.sessionId !== params.sessionId ||
+        currentRecord.status !== "CLAIMED"
+      ) {
+        return null;
+      }
+      const activeRun = this.#activeRuns.get(record.inputId);
+      if (activeRun) {
+        activeRun.controller.abort("user_requested_pause");
+      } else if (
+        !this.#store.requestInputPause({
+          workspaceId: params.workspaceId,
+          inputId: record.inputId,
+        })
+      ) {
+        return null;
+      }
       return {
         inputId: record.inputId,
         sessionId: record.sessionId,
-        status: "PAUSED",
+        status: "PAUSING",
       };
     }
 
@@ -328,7 +392,39 @@ export class RuntimeQueueWorker implements QueueWorkerLike {
         });
       }
     };
+    const observePersistedPauseRequest = () => {
+      const request = this.#store.listPendingInputPauses({
+        workspaceId: record.workspaceId,
+        inputId: record.inputId,
+      })[0];
+      if (!request) {
+        return;
+      }
+      if (
+        controller.signal.aborted &&
+        controller.signal.reason !== "user_requested_pause"
+      ) {
+        return;
+      }
+      if (!controller.signal.aborted) {
+        controller.abort("user_requested_pause");
+      }
+      this.#store.acknowledgeInputPause({
+        workspaceId: record.workspaceId,
+        inputId: record.inputId,
+      });
+    };
     keepalive = setInterval(() => {
+      try {
+        observePersistedPauseRequest();
+      } catch (error) {
+        this.#logger?.error?.("active run pause request check failed (will retry)", {
+          inputId: record.inputId,
+          workspaceId: record.workspaceId,
+          sessionId: record.sessionId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
       // A transient "database is locked" (or any store error) here must NEVER
       // crash the runtime: this callback runs on a timer, so an unguarded throw
       // becomes an uncaughtException → process.exit(1), aborting the in-flight
@@ -666,73 +762,4 @@ export class RuntimeQueueWorker implements QueueWorkerLike {
     return false;
   }
 
-  #persistPausedQueuedInput(record: SessionInputRecord): void {
-    const completedAt = utcNowIso();
-    const events = this.#store.listOutputEvents({
-      workspaceId: record.workspaceId,
-      sessionId: record.sessionId,
-      inputId: record.inputId,
-    });
-    const completed = buildRunCompletedEvent({
-      sessionId: record.sessionId,
-      inputId: record.inputId,
-      sequence: Math.max(0, ...events.map((event) => event.sequence)) + 1,
-      payload: {
-        status: "paused",
-        stop_reason: "paused",
-        message: "Run paused by user request",
-      },
-    });
-    this.#store.appendOutputEvent({
-      workspaceId: record.workspaceId,
-      sessionId: record.sessionId,
-      inputId: record.inputId,
-      sequence: typeof completed.sequence === "number" ? completed.sequence : events.length + 1,
-      eventType: String(completed.event_type),
-      payload: completed.payload as Record<string, unknown>,
-      createdAt: completedAt,
-    });
-    this.#store.updateInput({
-      workspaceId: record.workspaceId,
-      inputId: record.inputId,
-      fields: {
-        status: "PAUSED",
-        claimedBy: null,
-        claimedUntil: null,
-      },
-    });
-    this.#store.updateRuntimeState({
-      workspaceId: record.workspaceId,
-      sessionId: record.sessionId,
-      status: "PAUSED",
-      currentInputId: null,
-      currentWorkerId: null,
-      leaseUntil: null,
-      heartbeatAt: null,
-      lastError: null,
-    });
-    this.#store.upsertTurnResult({
-      workspaceId: record.workspaceId,
-      sessionId: record.sessionId,
-      inputId: record.inputId,
-      startedAt: record.createdAt,
-      completedAt,
-      status: "paused",
-      stopReason: "paused",
-      assistantText: "",
-      toolUsageSummary: {
-        total_calls: 0,
-        completed_calls: 0,
-        failed_calls: 0,
-        tool_names: [],
-        tool_ids: [],
-      },
-      permissionDenials: [],
-      promptSectionIds: [],
-      capabilityManifestFingerprint: null,
-      requestSnapshotFingerprint: null,
-      promptCacheProfile: null,
-      tokenUsage: null,
-    });
-  }
 }

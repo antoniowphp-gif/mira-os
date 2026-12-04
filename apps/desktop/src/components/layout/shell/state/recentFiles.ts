@@ -19,7 +19,7 @@ export type RecentFile = {
 };
 
 export const recentFilesAtom = atomWithStorage<RecentFile[]>(
-  "holaboss-new-shell-recent-files-v1",
+  "miraos-new-shell-recent-files-v1",
   [],
 );
 

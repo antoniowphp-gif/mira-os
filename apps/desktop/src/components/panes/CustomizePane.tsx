@@ -1,15 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
 import { useEffect, useMemo, useState } from "react";
-import { CustomHolaAppCreateDialog } from "@/components/layout/shell/CustomHolaAppCreateDialog";
-import { HolaAppMarketplacePane } from "@/components/layout/shell/HolaAppMarketplacePane";
+import { CustomMiraAppCreateDialog } from "@/components/layout/shell/CustomMiraAppCreateDialog";
+import { MiraAppMarketplacePane } from "@/components/layout/shell/MiraAppMarketplacePane";
 import {
 	type CustomizeTab,
 	customizeTabAtom,
 	pendingHubInstallAtom,
 } from "@/components/layout/shell/state/ui";
-import { useHolaAppCatalog } from "@/components/layout/shell/useHolaAppCatalog";
-import { useOpenDiscover } from "@/components/layout/shell/useOpenDiscover";
+import { useMiraAppCatalog } from "@/components/layout/shell/useMiraAppCatalog";
 import { useStartCapabilityCreation } from "@/components/layout/shell/useStartCapabilityCreation";
 import { useStartChatDraft } from "@/components/layout/shell/useStartChatDraft";
 import { useStartSkillCreation } from "@/components/layout/shell/useStartSkillCreation";
@@ -29,7 +28,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
-	ArrowUpRight,
 	Boxes,
 	ChevronLeft,
 	ChevronRight,
@@ -50,21 +48,9 @@ const SEGMENTS: { id: CustomizeTab; label: string }[] = [
 	{ id: "mcps", label: "MCPs" },
 ];
 
-// Full browsing lives in the HolaHub Marketplace; each tab links out to its
-// matching marketplace type. (Customize itself is for managing what's installed.)
-const MARKETPLACE_TYPE_BY_TAB: Record<CustomizeTab, string> = {
-	apps: "holaapp",
-	capabilities: "capability",
-	skills: "skill",
-	mcps: "mcp",
-};
-
 export function CustomizePane({ workspaceId }: { workspaceId: string | null }) {
-	const openDiscover = useOpenDiscover();
 	const [tab, setTab] = useAtom(customizeTabAtom);
-	const browseMarketplace = () =>
-		openDiscover(`/marketplace?type=${MARKETPLACE_TYPE_BY_TAB[tab]}`);
-	const { refresh: refreshHolaApps } = useHolaAppCatalog();
+	const { refresh: refreshMiraApps } = useMiraAppCatalog();
 	const [customAppsOpen, setCustomAppsOpen] = useState(false);
 	const [selectedCapabilityId, setSelectedCapabilityId] = useState<
 		string | null
@@ -76,7 +62,7 @@ export function CustomizePane({ workspaceId }: { workspaceId: string | null }) {
 	const [importing, setImporting] = useState(false);
 	const [mcpsView, setMcpsView] = useState<"store" | "connected">("connected");
 	const [mcpsQuery, setMcpsQuery] = useState("");
-	// A catalog id to auto-open/install when HolaHub's "Install" op routes a
+	// A catalog id to auto-open/install when MiraHub's "Install" op routes a
 	// KEYED/gated item here (HeadlessInstaller → pendingHubInstallAtom) so the user
 	// can complete its connect step — one per tab's native surface.
 	const [openCapabilityRef, setOpenCapabilityRef] = useState<string | null>(
@@ -103,7 +89,7 @@ export function CustomizePane({ workspaceId }: { workspaceId: string | null }) {
 	const selectedCapability =
 		installed.find((c) => c.capabilityId === selectedCapabilityId) ?? null;
 
-	// Consume a HolaHub "install" intent (routed here by HeadlessInstaller for
+	// Consume a MiraHub "install" intent (routed here by HeadlessInstaller for
 	// keyed/gated items): open the item's tab and focus it in its native install
 	// surface so the user can connect, then clear the intent.
 	useEffect(() => {
@@ -168,14 +154,6 @@ export function CustomizePane({ workspaceId }: { workspaceId: string | null }) {
 									</span>
 								</button>
 							) : null}
-							<button
-								className="inline-flex items-center gap-1 font-medium text-primary text-sm transition-colors hover:text-primary/80"
-								onClick={browseMarketplace}
-								type="button"
-							>
-								Browse in Marketplace
-								<ArrowUpRight className="size-4" />
-							</button>
 						</div>
 					</div>
 				}
@@ -183,15 +161,10 @@ export function CustomizePane({ workspaceId }: { workspaceId: string | null }) {
 
 			<div className="min-h-0 flex-1 overflow-hidden">
 				{tab === "apps" ? (
-					<HolaAppMarketplacePane
-						embedded
-						onBrowseMarketplace={browseMarketplace}
-					/>
+					<MiraAppMarketplacePane embedded />
 				) : tab === "skills" ? (
 					<SkillsStorePane
 						installRef={openSkillRef}
-						manageOnly
-						onBrowseMarketplace={browseMarketplace}
 						onCreateSkill={startSkillCreation}
 						onInstallHandled={() => setOpenSkillRef(null)}
 						onTryWithAgent={(skillId) =>
@@ -237,7 +210,6 @@ export function CustomizePane({ workspaceId }: { workspaceId: string | null }) {
 											returnTo: "customize",
 										})
 									}
-									onBrowseMarketplace={browseMarketplace}
 									workspaceId={workspaceId}
 								/>
 							</div>
@@ -250,8 +222,6 @@ export function CustomizePane({ workspaceId }: { workspaceId: string | null }) {
 								<CapabilitiesMarketPane
 									installedCount={installed.length}
 									installedIds={installedIds}
-									manageOnly
-									onBrowseMarketplace={browseMarketplace}
 									onChanged={() => void installedQuery.refetch()}
 									onDetailOpened={() => setOpenCapabilityRef(null)}
 									onManage={() => setCapabilityView("installed")}
@@ -405,8 +375,8 @@ export function CustomizePane({ workspaceId }: { workspaceId: string | null }) {
 				)}
 			</div>
 
-			<CustomHolaAppCreateDialog
-				onChanged={() => void refreshHolaApps()}
+			<CustomMiraAppCreateDialog
+				onChanged={() => void refreshMiraApps()}
 				onOpenChange={setCustomAppsOpen}
 				open={customAppsOpen}
 				workspaceId={workspaceId}

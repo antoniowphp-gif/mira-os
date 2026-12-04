@@ -10,7 +10,7 @@ import type { HarnessSupportedModel } from "../../harnesses/src/types.js";
 
 /**
  * Local CLI binary that, when found on PATH, signals that a harness can be
- * used on this machine. The pi harness has no binary requirement (Hola runs
+ * used on this machine. The pi harness has no binary requirement (Mira runs
  * in-process) — its absence from this map means it's always available.
  */
 const HARNESS_REQUIRED_BINARY: Record<string, string> = {
@@ -31,7 +31,7 @@ export interface HarnessAvailability {
   detection: string;
   /**
    * Models the harness's host runner accepts. Empty array means the
-   * harness uses the runtime's dynamic provider catalogue (pi/Hola)
+   * harness uses the runtime's dynamic provider catalogue (pi/Mira)
    * and the desktop should keep its existing ModelCombobox; non-empty
    * means the harness has its own namespace and the desktop should
    * render a picker scoped to these entries.
@@ -133,7 +133,7 @@ async function refreshHarnessModels(cwd: string): Promise<HarnessAvailability[]>
 /**
  * Pick a default harness for a new workspace when the client doesn't
  * supply one. Preference order:
- *   1. The current pi harness (Hola) — always available, lowest risk.
+ *   1. The current pi harness (Mira) — always available, lowest risk.
  *   2. Any other available CLI harness in registration order.
  *   3. Pi anyway, as a last resort, so callers always get a non-null id.
  *

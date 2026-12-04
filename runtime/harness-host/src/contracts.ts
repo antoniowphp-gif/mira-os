@@ -34,7 +34,7 @@ export interface RunnerOutputEvent {
 export type RunnerOutputEventPayload = RunnerOutputEvent;
 
 export interface RunnerRequest {
-  holaboss_user_id?: string | null;
+  miraos_user_id?: string | null;
   workspace_id: string;
   session_id: string;
   session_kind?: string | null;
@@ -107,6 +107,11 @@ export interface HarnessHostPiRequest {
   run_started_payload: JsonObject;
   model_client: HarnessHostModelClientPayload;
   agent_role?: string | null;
+  /**
+   * Bind the agent's tools to a remote host. Absent (or null) keeps the default
+   * local behaviour; there is no partial-remote mode.
+   */
+  remote_ssh?: HarnessHostRemoteSshTarget | null;
 }
 
 export type PiHarnessHostRequest = HarnessHostPiRequest;
@@ -115,6 +120,27 @@ export interface HarnessHostPiMcpToolRef {
   tool_id: string;
   server_id: string;
   tool_name: string;
+}
+
+/**
+ * When present, the agent's coding tools run on a REMOTE host over SSH instead
+ * of this machine.
+ *
+ * `agent_cwd` then names a path ON THAT HOST. The harness swaps every tool's
+ * `operations` for SSH-backed ones, so bash/read/write/edit/grep/find/ls all act
+ * there — nothing is silently executed or read locally.
+ *
+ * Credentials travel with the request only for the duration of the run. The
+ * desktop keeps them in the OS keychain and hands them over per request; they
+ * are never written into the runtime config on disk.
+ */
+export interface HarnessHostRemoteSshTarget {
+  host: string;
+  port: number;
+  username: string;
+  password?: string | null;
+  private_key?: string | null;
+  private_key_passphrase?: string | null;
 }
 
 export interface WorkspaceMcpSidecarCliRequest {
@@ -209,6 +235,47 @@ function optionalString(value: unknown): string | null | undefined {
     return null;
   }
   return typeof value === "string" ? value : undefined;
+}
+
+function optionalRemoteSshTarget(
+  value: unknown,
+): HarnessHostRemoteSshTarget | null | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (value === null) {
+    return null;
+  }
+  if (!isRecord(value)) {
+    throw new Error("remote_ssh must be an object");
+  }
+  const port = requiredInteger(value.port, "remote_ssh.port");
+  if (port < 1 || port > 65_535) {
+    throw new Error("remote_ssh.port must be between 1 and 65535");
+  }
+  const optionalCredential = (field: string): string | undefined => {
+    const credential = value[field];
+    if (credential === undefined || credential === null) {
+      return undefined;
+    }
+    if (typeof credential !== "string") {
+      throw new Error(`remote_ssh.${field} must be a string`);
+    }
+    return credential;
+  };
+  const password = optionalCredential("password");
+  const privateKey = optionalCredential("private_key");
+  const privateKeyPassphrase = optionalCredential("private_key_passphrase");
+  return {
+    host: requiredString(value.host, "remote_ssh.host"),
+    port,
+    username: requiredString(value.username, "remote_ssh.username"),
+    ...(password !== undefined ? { password } : {}),
+    ...(privateKey !== undefined ? { private_key: privateKey } : {}),
+    ...(privateKeyPassphrase !== undefined
+      ? { private_key_passphrase: privateKeyPassphrase }
+      : {}),
+  };
 }
 
 function stringOrEmpty(value: unknown, fieldName: string): string {
@@ -384,7 +451,7 @@ export function decodeRunnerRequestBase64(encoded: string): RunnerRequest {
     throw new Error("runner request payload must be an object");
   }
   return {
-    holaboss_user_id: optionalString(parsed.holaboss_user_id),
+    miraos_user_id: optionalString(parsed.miraos_user_id),
     workspace_id: requiredString(parsed.workspace_id, "workspace_id"),
     session_id: requiredString(parsed.session_id, "session_id"),
     session_kind: optionalString(parsed.session_kind),
@@ -413,6 +480,9 @@ export function decodeHarnessHostPiRequestBase64(encoded: string): HarnessHostPi
     // dir into the SDK's pi-session JSONL header — exactly the bug we are
     // fixing across the executor + harness-host plumbing.
     agent_cwd: optionalString(parsed.agent_cwd),
+    ...(parsed.remote_ssh === undefined
+      ? {}
+      : { remote_ssh: optionalRemoteSshTarget(parsed.remote_ssh) }),
     session_id: requiredString(parsed.session_id, "session_id"),
     browser_tools_enabled: optionalBoolean(parsed.browser_tools_enabled, false),
     browser_space: optionalBrowserSpace(parsed.browser_space),

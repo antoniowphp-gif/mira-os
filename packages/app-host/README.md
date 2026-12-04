@@ -1,24 +1,24 @@
-# @holaboss/app-host
+# @miraos/app-host
 
-The **HolaApp desktop host bridge**. Lets a HolaApp web page (running inside the
-holaOS desktop client) request native desktop operations — the first one being
+The **MiraApp desktop host bridge**. Lets a MiraApp web page (running inside the
+MiraOS desktop client) request native desktop operations — the first one being
 "open a chat session pre-filled with this context."
 
-> Distinct from `@holaboss/app-sdk` (the generated product REST client) and
-> `@holaboss/app-builder-sdk` (for authoring app *modules*). This package is the
+> Distinct from `@miraos/app-sdk` (the generated product REST client) and
+> `@miraos/app-builder-sdk` (for authoring app *modules*). This package is the
 > *host RPC* a hosted web page uses to drive the desktop UI.
 
 Two entry points:
 
-- **`@holaboss/app-host`** — the web client. Safe to import anywhere; degrades
+- **`@miraos/app-host`** — the web client. Safe to import anywhere; degrades
   to a no-op when not inside the desktop.
-- **`@holaboss/app-host/protocol`** — the shared contract (constants + types).
+- **`@miraos/app-host/protocol`** — the shared contract (constants + types).
   The desktop preload + main import this so the two sides can't drift.
 
 ## Usage (web)
 
 ```ts
-import { host } from "@holaboss/app-host";
+import { host } from "@miraos/app-host";
 
 async function discuss(record) {
   if (!host.isAvailable()) {

@@ -18,8 +18,8 @@ const mainSourcePath = path.join(__dirname, "main.ts");
 test("prewarming restores background throttling once the load finishes", async () => {
   const source = await readFile(mainSourcePath, "utf8");
 
-  const start = source.indexOf("async function prewarmWebHolaAppSurface");
-  assert.notEqual(start, -1, "prewarmWebHolaAppSurface was not found");
+  const start = source.indexOf("async function prewarmWebMiraAppSurface");
+  assert.notEqual(start, -1, "prewarmWebMiraAppSurface was not found");
   const fn = source.slice(start, source.indexOf("\n}\n", start));
 
   const disableAt = fn.indexOf("setBackgroundThrottling(false)");

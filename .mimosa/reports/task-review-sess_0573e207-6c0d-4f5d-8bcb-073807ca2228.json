@@ -1,0 +1,220 @@
+{
+  "schema_version": "mimosa-task-review/v2",
+  "run_id": "20261204T205114317Z-21600-15abdf41f15d",
+  "run_status": "inconclusive",
+  "errors": [
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/layout/shell/Sidebar.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "supply-chain-check",
+      "target": ".",
+      "reason": "stop_budget_exhausted: focused supply-chain check was not run before the gate budget"
+    }
+  ],
+  "coverage": {
+    "schema_version": "mimosa-hook-coverage/v1",
+    "status": "partial",
+    "scope": "hook_observed_diff",
+    "baseline": {
+      "complete": true,
+      "captured_files": 1464,
+      "candidate_limit": 5000,
+      "truncated": false,
+      "enumeration_error_count": 0,
+      "snapshot_error_count": 0,
+      "compensated_target_count": 2
+    },
+    "change_tracking": {
+      "touched_observed": 1,
+      "touched_retained": 1,
+      "truncated": false,
+      "bash_mutation": true,
+      "bash_discovered": 2,
+      "bash_discovery_limit": 80,
+      "bash_discovery_truncated": false
+    },
+    "candidates": {
+      "eligible_files": 2,
+      "selected_files": 2,
+      "limit": 20,
+      "truncated": false
+    },
+    "scanning": {
+      "required_files": 1,
+      "scanned_files": 0,
+      "skipped_files": 0,
+      "failed_files": 1,
+      "project_checks_required": 1,
+      "project_checks_completed": 0
+    },
+    "notification": {
+      "eligible_findings": 0,
+      "detailed_findings": 0,
+      "detail_limit": 3,
+      "truncated": false
+    },
+    "reason_counts": {
+      "scanner_failed": 1,
+      "stop_budget_exhausted": 1,
+      "project_check_failed": 2
+    },
+    "reasons": [
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/Sidebar.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "stop_budget_exhausted",
+        "stage": "supply-chain-check",
+        "target": ".",
+        "detail": "focused supply-chain check was not run before the gate budget",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/Sidebar.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "supply-chain-check",
+        "target": ".",
+        "detail": "stop_budget_exhausted: focused supply-chain check was not run before the gate budget",
+        "affects_completion": true
+      }
+    ],
+    "reasons_truncated": false
+  },
+  "generated_at": "2026-12-04T20:51:14.317Z",
+  "session_id": "sess_0573e207-6c0d-4f5d-8bcb-073807ca2228",
+  "target": ".",
+  "revision": "4684714ee133794cdbb86630e42b7d93447fb2e2",
+  "rules_version": "unavailable",
+  "diff_hash": "af21b0e56d209487ff1de2faf80de545930c6842132e8e7bbc845938592f8162",
+  "diff": {
+    "algorithm": "sha256",
+    "changed_file_count": 2,
+    "changed_files": [
+      {
+        "file": "apps/desktop/package.json",
+        "ranges": [
+          {
+            "start": 5,
+            "end": 5
+          }
+        ],
+        "before_hash": "379352f418f1172595f115015af56eaf0c3be89b782f903374e30e5853e18c87",
+        "after_hash": "9855c54ac010368efedb22146d56d105d6f466c8272cd386ea394f47f72bb91d"
+      },
+      {
+        "file": "apps/desktop/src/components/layout/shell/Sidebar.tsx",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 1
+          },
+          {
+            "start": 1097,
+            "end": 1097
+          },
+          {
+            "start": 1130,
+            "end": 1130
+          },
+          {
+            "start": 1136,
+            "end": 1136
+          },
+          {
+            "start": 1145,
+            "end": 1145
+          },
+          {
+            "start": 1151,
+            "end": 1151
+          },
+          {
+            "start": 1157,
+            "end": 1157
+          },
+          {
+            "start": 1163,
+            "end": 1163
+          },
+          {
+            "start": 1385,
+            "end": 1385
+          },
+          {
+            "start": 1568,
+            "end": 1568
+          },
+          {
+            "start": 1581,
+            "end": 1581
+          }
+        ],
+        "before_hash": "b6485cd607257dae797f0808f1adf73fa716efb7623d8f4b415caac55b4b74b4",
+        "after_hash": "edf5408d5e1bf204328aa39d33099114f3037233c5529e2c0ccf31dcec7581fe"
+      }
+    ]
+  },
+  "timing": {
+    "started_at": "2026-12-04T20:51:10.960Z",
+    "completed_at": "2026-12-04T20:51:14.317Z",
+    "duration_ms": 3357,
+    "measurement": "hook_wall_clock"
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "model_calls": 0,
+    "measurement": "known-zero"
+  },
+  "telemetry": {
+    "schemaVersion": "mimosa-gate-telemetry/v1",
+    "profile": "gate",
+    "operation": "Stop",
+    "outcome": "partial/INCONCLUSIVE",
+    "latencyMs": 3357,
+    "peakMemoryBytes": 97173504,
+    "memoryMeasurement": "max-observed-process-rss",
+    "scannedFiles": 0,
+    "cache": {
+      "hits": 0,
+      "misses": 0,
+      "measurement": "not-applicable"
+    },
+    "denyCount": 0,
+    "tokens": {
+      "input": 0,
+      "output": 0,
+      "total": 0,
+      "modelCalls": 0,
+      "measurement": "known-zero"
+    }
+  },
+  "finding_count": 0,
+  "rewake_finding_count": 0,
+  "evidence_boundary": {
+    "scan": "candidate",
+    "static_fix_verification": "observed_static_only",
+    "runtime_verification": "not_performed"
+  },
+  "finding_events": [],
+  "findings": [],
+  "artifacts": {
+    "immutable_report": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228-20261204T205114317Z-21600-15abdf41f15d.json",
+    "latest_report": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228.json",
+    "history_summary": ".mimosa/history/run-20261204T205114317Z-21600-15abdf41f15d.json"
+  }
+}

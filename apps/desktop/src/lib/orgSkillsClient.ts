@@ -10,7 +10,7 @@
 import {
   installImportedMarketplaceSkill,
   listWorkspaceMarketplaceSkills,
-} from "@holaboss/app-sdk";
+} from "@miraos/app-sdk";
 import { getMarketplaceAppSdkClient } from "@/lib/app-sdk-client";
 
 export interface OrgSkill {

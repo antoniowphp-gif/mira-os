@@ -3,7 +3,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
 function resolveRuntimePlatform() {
-  const explicitPlatform = (process.env.HOLABOSS_RUNTIME_PLATFORM || "").trim().toLowerCase();
+  const explicitPlatform = (process.env.MIRAOS_RUNTIME_PLATFORM || "").trim().toLowerCase();
   if (explicitPlatform) {
     switch (explicitPlatform) {
       case "macos":
@@ -11,7 +11,7 @@ function resolveRuntimePlatform() {
       case "windows":
         return explicitPlatform;
       default:
-        throw new Error(`Unsupported HOLABOSS_RUNTIME_PLATFORM: ${explicitPlatform}`);
+        throw new Error(`Unsupported MIRAOS_RUNTIME_PLATFORM: ${explicitPlatform}`);
     }
   }
 
@@ -33,7 +33,7 @@ const runtimeBundlePath = path.join(__dirname, "out", runtimeBundleDir);
 // Windows-only: ship the runtime as ONE archive the app extracts on first
 // launch, instead of ~41k loose files NSIS writes (and Defender scans)
 // individually — the cause of the multi-minute install. macOS/Linux copy the
-// app bundle wholesale, so they keep the loose tree. HOLABOSS_RUNTIME_NO_ARCHIVE
+// app bundle wholesale, so they keep the loose tree. MIRAOS_RUNTIME_NO_ARCHIVE
 // reverts Windows to the tree too (escape hatch). Kept in sync with
 // scripts/archive-runtime-bundle.mjs + electron/runtime-archive.ts.
 const runtimeArchiveBasename = "runtime-windows.tar.gz";
@@ -41,10 +41,38 @@ const runtimeArchivePath = path.join(__dirname, "out", runtimeArchiveBasename);
 const runtimeArchiveEnabled =
   runtimePlatform === "windows" &&
   !["1", "true", "yes", "on"].includes(
-    (process.env.HOLABOSS_RUNTIME_NO_ARCHIVE || "").trim().toLowerCase(),
+    (process.env.MIRAOS_RUNTIME_NO_ARCHIVE || "").trim().toLowerCase(),
   );
-const githubReleasesOwner = "holaboss-ai";
-const githubReleasesRepo = "holaOS-releases";
+// Where in-app updates are published and read from.
+//
+// Overridable by env so a fork can point at ITS OWN releases without editing this
+// file: an update that resolves against the upstream repo would try to install
+// upstream builds into this fork.
+//
+// `MIRAOS_RELEASES_REPO` holds the canonical `owner/repo` form (the CI already
+// sets it that way). The split `MIRAOS_RELEASES_OWNER` / `..._REPO_NAME` pair is
+// also accepted for local builds, and wins when both are present.
+function resolveGithubReleasesTarget() {
+  const ownerOverride = readEnv("MIRAOS_RELEASES_OWNER");
+  const repoNameOverride = readEnv("MIRAOS_RELEASES_REPO_NAME");
+  if (ownerOverride && repoNameOverride) {
+    return { owner: ownerOverride, repo: repoNameOverride };
+  }
+  const combined = readEnv("MIRAOS_RELEASES_REPO");
+  // `owner/repo` only. A bare name (used by older local scripts) is not enough to
+  // identify a target, so it falls through to the default repo.
+  if (combined.includes("/")) {
+    const [owner, repo] = combined.split("/").slice(0, 2).map((part) => part.trim());
+    if (owner && repo) {
+      return { owner, repo };
+    }
+  }
+  return { owner: "miraos-ai", repo: "MiraOS-releases" };
+}
+
+const githubReleasesTarget = resolveGithubReleasesTarget();
+const githubReleasesOwner = githubReleasesTarget.owner;
+const githubReleasesRepo = githubReleasesTarget.repo;
 
 function readEnv(name) {
   return (process.env[name] || "").trim();
@@ -87,9 +115,9 @@ if (windowsAzureSigningConfigured && windowsCertificateSigningConfigured) {
 const windowsSigningConfigured =
   windowsAzureSigningConfigured || windowsCertificateSigningConfigured;
 const configuredReleaseChannel = (
-  process.env.HOLABOSS_RELEASE_CHANNEL || ""
+  process.env.MIRAOS_RELEASE_CHANNEL || ""
 ).trim().toLowerCase();
-const configuredAppUpdatesEnabled = readEnv("HOLABOSS_ENABLE_APP_UPDATES").toLowerCase();
+const configuredAppUpdatesEnabled = readEnv("MIRAOS_ENABLE_APP_UPDATES").toLowerCase();
 
 function resolveReleaseChannel() {
   if (!configuredReleaseChannel || configuredReleaseChannel === "latest") {
@@ -99,7 +127,7 @@ function resolveReleaseChannel() {
     return "beta";
   }
   throw new Error(
-    `Unsupported HOLABOSS_RELEASE_CHANNEL: ${configuredReleaseChannel}`,
+    `Unsupported MIRAOS_RELEASE_CHANNEL: ${configuredReleaseChannel}`,
   );
 }
 
@@ -117,7 +145,7 @@ function shouldEnableAppUpdates() {
 
 const appUpdatesEnabled = shouldEnableAppUpdates();
 const configuredAppUpdateConfigBehavior = (
-  process.env.HOLABOSS_WRITE_APP_UPDATE_CONFIG || ""
+  process.env.MIRAOS_WRITE_APP_UPDATE_CONFIG || ""
 ).trim().toLowerCase();
 function shouldWriteAppUpdateConfig() {
   if (!configuredAppUpdateConfigBehavior) {
@@ -130,11 +158,11 @@ function shouldWriteAppUpdateConfig() {
     return false;
   }
   throw new Error(
-    `Unsupported HOLABOSS_WRITE_APP_UPDATE_CONFIG: ${configuredAppUpdateConfigBehavior}`,
+    `Unsupported MIRAOS_WRITE_APP_UPDATE_CONFIG: ${configuredAppUpdateConfigBehavior}`,
   );
 }
 const writeAppUpdateConfigEnabled = shouldWriteAppUpdateConfig();
-const macIdentity = (process.env.HOLABOSS_MAC_IDENTITY || "").trim();
+const macIdentity = (process.env.MIRAOS_MAC_IDENTITY || "").trim();
 const extraResources = [
   {
     from: "resources/icon.png",
@@ -142,7 +170,7 @@ const extraResources = [
   },
   {
     // Handed to the fingerprint engine to re-icon the Camoufox.app bundle so a
-    // launched profile shows the holaOS icon (see fingerprintBrandIconPath).
+    // launched profile shows the MiraOS icon (see fingerprintBrandIconPath).
     from: "resources/icon.icns",
     to: "icon.icns"
   },
@@ -155,16 +183,16 @@ const extraResources = [
     to: "default-skills"
   },
   {
-    from: "resources/holaStatusTemplate.png",
-    to: "holaStatusTemplate.png"
+    from: "resources/miraStatusTemplate.png",
+    to: "miraStatusTemplate.png"
   },
   {
-    from: "resources/holaStatusTemplate@2x.png",
-    to: "holaStatusTemplate@2x.png"
+    from: "resources/miraStatusTemplate@2x.png",
+    to: "miraStatusTemplate@2x.png"
   },
   {
-    from: "out/holaboss-config.json",
-    to: "holaboss-config.json"
+    from: "out/miraos-config.json",
+    to: "miraos-config.json"
   },
   runtimeArchiveEnabled
     ? {
@@ -185,8 +213,8 @@ const extraResources = [
 ];
 
 module.exports = {
-  appId: "com.holaboss.workspace",
-  productName: "holaOS",
+  appId: "com.miraos.workspace",
+  productName: "MiraOS",
   ...(appUpdatesEnabled ? { generateUpdatesFilesForAllChannels: true } : {}),
   directories: {
     output: "out/release"
@@ -200,9 +228,9 @@ module.exports = {
   asar: true,
   protocols: [
     {
-      name: "Holaboss Auth Callback",
+      name: "MiraOS Auth Callback",
       schemes: [
-        "ai.holaboss.app"
+        "ai.miraos.app"
       ]
     }
   ],
@@ -218,7 +246,7 @@ module.exports = {
     ...(macIdentity ? { identity: macIdentity } : {})
   },
   dmg: {
-    artifactName: "holaOS-macos-${arch}.dmg",
+    artifactName: "MiraOS-macos-${arch}.dmg",
     // electron-builder delegates DMG packing to a vendored Python `dmgbuild`,
     // which sizes the image itself: 128MB base + sum(roundup(fileSize, 4096)),
     // then `str(total / 1000) + "K"` — bytes divided by 1000 but labelled K
@@ -226,8 +254,8 @@ module.exports = {
     // journal, xattrs that lstat never counted) eats that, and the copy is
     // `subprocess.call(["/usr/bin/ditto", ...])` with the exit code DISCARDED
     // — so an ENOSPC mid-copy silently yields a DMG missing files while
-    // electron-builder still reports success. That shipped holaOS-2026.608.2
-    // and blocked holaOS-2026.815.1, both times dropping the ~200MB
+    // electron-builder still reports success. That shipped MiraOS-2026.608.2
+    // and blocked MiraOS-2026.815.1, both times dropping the ~200MB
     // `Electron Framework` binary (Intel first: the x64 payload runs ~15%
     // larger than arm64, so it crosses the line first).
     // `shrink` defaults to true and dmgbuild resizes to minimum after copying,
@@ -248,7 +276,13 @@ module.exports = {
     : {}),
   win: {
     icon: "resources/icon.ico",
-    signAndEditExecutable: windowsSigningConfigured,
+    // NOTE: do NOT tie this to signing availability. `signAndEditExecutable`
+    // gates BOTH code signing AND stamping the icon/version resource onto
+    // MiraOS.exe, so without a certificate the binary kept Electron's stock
+    // icon — the installer and the taskbar showed the Electron logo.
+    // `signExecutable` skips only the signature, leaving the resource edit in
+    // place, which is what an unsigned local build wants.
+    signExecutable: windowsSigningConfigured,
     ...(windowsAzureSigningConfigured
       ? {
           azureSignOptions: windowsAzureSigningConfig
@@ -275,7 +309,7 @@ module.exports = {
     }
     if (runtimeArchiveEnabled && !fs.existsSync(runtimeArchivePath)) {
       throw new Error(
-        `Missing runtime archive at ${runtimeArchivePath}. prepare:runtime:windows builds it; set HOLABOSS_RUNTIME_NO_ARCHIVE=1 to ship the loose tree instead.`
+        `Missing runtime archive at ${runtimeArchivePath}. prepare:runtime:windows builds it; set MIRAOS_RUNTIME_NO_ARCHIVE=1 to ship the loose tree instead.`
       );
     }
   },

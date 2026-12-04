@@ -45,7 +45,13 @@ function baseContext(): Omit<RemoteApiContext, "identity"> {
       update: notUsed,
       delete: notUsed,
     },
-    skills: { catalog: notUsed, install: notUsed, importUpload: notUsed },
+    skills: {
+      catalog: notUsed,
+      install: notUsed,
+      importUpload: notUsed,
+      importGithub: notUsed,
+      previewGithub: notUsed,
+    },
     channels: {
       list: notUsed,
       validate: notUsed,

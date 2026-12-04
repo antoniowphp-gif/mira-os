@@ -9,6 +9,7 @@ import {
   AuthStorage,
   createAgentSession,
   createCodingTools,
+  createFindTool,
   createGrepTool,
   createLsTool,
   DefaultResourceLoader,
@@ -118,6 +119,14 @@ import { createPiDocumentReadToolDefinitions } from "./pi-document-read-tool.js"
 import { downscaleInlineImage } from "./image-downscale.js";
 import { wrapToolWithImageCap } from "./tool-image-cap.js";
 import { createPiSearchToolDefinition } from "./pi-search-tool.js";
+import {
+  createRemoteToolOperations,
+  type RemoteTransport,
+} from "./remote-tool-operations.js";
+import {
+  preflightRemoteWorkspace,
+  SshRemoteTransport,
+} from "./remote-ssh-transport.js";
 import { consolidateRuntimeToolFamilies } from "./consolidate-tool-family.js";
 import { installBenignStdioEpipeGuard } from "./stdio-epipe.js";
 import {
@@ -167,6 +176,38 @@ function sanitizeToolSchemas<T extends { name: string; parameters: unknown }>(
   });
 }
 
+export function createPiWorkspaceTools(
+  cwd: string,
+  remoteOperations: ReturnType<typeof createRemoteToolOperations> | null = null,
+) {
+  const codingTools = createCodingTools(
+    cwd,
+    remoteOperations
+      ? {
+          bash: { operations: remoteOperations.bash },
+          read: { operations: remoteOperations.read },
+          write: { operations: remoteOperations.write },
+          edit: { operations: remoteOperations.edit },
+        }
+      : undefined,
+  );
+
+  if (remoteOperations) {
+    return [
+      ...codingTools,
+      createFindTool(cwd, { operations: remoteOperations.find }),
+      createLsTool(cwd, { operations: remoteOperations.ls }),
+    ];
+  }
+
+  return [
+    ...codingTools.filter((tool) => tool.name !== "read"),
+    createPiSearchToolDefinition(cwd),
+    createPiFindToolDefinition(cwd),
+    createLsTool(cwd),
+  ];
+}
+
 export type PiMappedEvent = {
   event_type: RunnerEventType;
   payload: JsonObject;
@@ -209,6 +250,12 @@ export interface PiSessionHandle {
   sessionFile: string;
   mcpToolMetadata: Map<string, PiMcpToolMetadata>;
   skillMetadataByAlias: Map<string, PiSkillMetadata>;
+  /**
+   * The SSH connection backing a remote_ssh run, so the prompt builder can
+   * upload this turn's attachments to the host over the SAME session the tools
+   * use — no second connection, no second authentication.
+   */
+  remoteTransport?: SshRemoteTransport | null;
   unavailableMcpServers?: PiMcpServerUnavailableInfo[];
   /** Toolkits whose inline Composio tools could not be resolved this turn. The
    *  MCP path has surfaced its unavailable servers for a while; this is the
@@ -306,9 +353,9 @@ type PiRequestedThinkingLevel = HarnessRequestedThinkingLevel;
 type PiThinkingBudgetLevel = HarnessThinkingBudgetLevel;
 type PiThinkingSelection = HarnessThinkingSelection;
 
-const PI_AGENT_STATE_DIR = ".holaboss/pi-agent";
-const PI_SESSION_DIR = ".holaboss/pi-sessions";
-const PI_HARNESS_CLIENT_NAME = "holaboss-pi-harness";
+const PI_AGENT_STATE_DIR = ".miraos/pi-agent";
+const PI_SESSION_DIR = ".miraos/pi-sessions";
+const PI_HARNESS_CLIENT_NAME = "miraos-pi-harness";
 const PI_HARNESS_CLIENT_VERSION = "0.1.0";
 const PI_REQUEST_TOOL_NAME_ALIASES: Record<string, string[]> = {
   ls: ["list"],
@@ -439,7 +486,7 @@ function createRequestAttachmentBoundaryPolicy(request: HarnessHostPiRequest) {
 
 function resolveAttachmentAbsolutePath(request: HarnessHostPiRequest, attachment: PiAttachment): string {
   // Staged attachments (screenshots, dropped files, records) are written
-  // relative to workspace_dir (under <workspace_dir>/.holaboss/input-attachments/),
+  // relative to workspace_dir (under <workspace_dir>/.miraos/input-attachments/),
   // whereas @-mention attachments may live under the agent cwd (the project
   // folder, or HOME for General chats). For a General session those roots
   // differ — workspace_dir is the sandbox dir, agent cwd is HOME — so resolving
@@ -539,7 +586,7 @@ function imageUrlPromptLabel(imageUrl: string, index: number, request: HarnessHo
       if (resolvedPath) {
         // Display path is relative to the AGENT's cwd, not the workspace
         // metadata root: a file under the project should render as
-        // `./poem.txt`, not `../../../Holaboss/Projects/test8/poem.txt`.
+        // `./poem.txt`, not `../../../MiraOS/Projects/test8/poem.txt`.
         const relativeRoot = resolveRequestAgentCwd(request);
         const relativePath = path
           .relative(relativeRoot, resolvedPath)
@@ -686,7 +733,96 @@ function piModelSupportsImageInputs(request: HarnessHostPiRequest): boolean {
   return resolvePiModelProfile(request).input.includes("image");
 }
 
-export async function buildPiPromptPayload(request: HarnessHostPiRequest): Promise<PiPromptPayload> {
+/**
+ * Copy this run's attachments onto the SSH host, into the agent's own cwd.
+ *
+ * Why this exists: attachments are staged by the DESKTOP into the LOCAL
+ * workspace dir (`.miraos/input-attachments/<batch>/…`). For a remote_ssh run
+ * the agent's tools read the HOST, so every attachment resolved locally and then
+ * vanished — the user saw "the agent can't see the files I send". Uploading into
+ * the remote project is what makes an attachment actually reachable, and it also
+ * puts the file where the user is working instead of leaving it as a
+ * view-only link.
+ *
+ * Destination: `<remoteCwd>/.miraos/input-attachments/<batch>/<name>` — the same
+ * layout the local side uses, so prompts, mentions and cleanup behave
+ * identically whichever machine the agent runs on.
+ */
+export async function materializeAttachmentsOnRemoteHost(
+  request: HarnessHostPiRequest,
+  // Structural type, not the concrete class: only write+mkdir are needed, and a
+  // narrower contract keeps this testable with a fake transport.
+  transport: Pick<RemoteTransport, "writeFile" | "ensureDirectory">,
+): Promise<Map<string, string>> {
+  const uploaded = new Map<string, string>();
+  const attachments = request.attachments ?? [];
+  if (attachments.length === 0) {
+    return uploaded;
+  }
+  const remoteCwd = resolveRequestAgentCwd(request);
+  if (!remoteCwd.startsWith("/")) {
+    // A relative cwd would land somewhere unpredictable on the host.
+    return uploaded;
+  }
+
+  // One directory per run: predictable, and it never overwrites a file the user
+  // already has in the project.
+  const batchId = `${request.session_id}-${request.input_id}`.replace(
+    /[^A-Za-z0-9._-]+/g,
+    "_",
+  );
+  const remoteBatchDir = `${remoteCwd.replace(/\/+$/, "")}/.miraos/input-attachments/${batchId}`;
+  try {
+    await transport.ensureDirectory(remoteBatchDir);
+  } catch {
+    // No directory, no uploads — the prompt falls back to naming the attachment
+    // and the run continues rather than failing outright.
+    return uploaded;
+  }
+
+  for (const attachment of attachments) {
+    // A folder attachment has no bytes to move; it names a directory that is
+    // expected to exist on the host already.
+    if (isHarnessFolderAttachment(attachment)) {
+      continue;
+    }
+    let sourcePath: string;
+    try {
+      sourcePath = resolveAttachmentAbsolutePath(request, attachment);
+    } catch {
+      continue;
+    }
+    let bytes: Buffer;
+    try {
+      bytes = await fs.promises.readFile(sourcePath);
+    } catch {
+      // Missing locally: nothing to upload, and the prompt still names it.
+      continue;
+    }
+    const safeName =
+      path.posix.basename(attachment.workspace_path) ||
+      attachment.name.replace(/[^A-Za-z0-9._-]+/g, "_");
+    const remotePath = `${remoteBatchDir}/${safeName}`;
+    try {
+      await transport.writeFile(remotePath, bytes);
+      uploaded.set(attachment.id, remotePath);
+    } catch {
+      // A failed upload must not abort the turn; the attachment simply stays
+      // unreachable and the prompt says so.
+    }
+  }
+  return uploaded;
+}
+
+export async function buildPiPromptPayload(
+  request: HarnessHostPiRequest,
+  /**
+   * Present for a remote_ssh run. When given, attachments are uploaded to the
+   * host first and the prompt references those remote paths — otherwise the
+   * agent would be told about files that only exist on this machine.
+   */
+  remoteTransport?: SshRemoteTransport | null,
+): Promise<PiPromptPayload> {
   const sections: string[] = [];
   const imageLines: string[] = [];
   const folderLines: string[] = [];
@@ -695,6 +831,12 @@ export async function buildPiPromptPayload(request: HarnessHostPiRequest): Promi
   const imageUrlFallbackLines: string[] = [];
   const images: ImageContent[] = [];
   const attachments = request.attachments ?? [];
+  // Upload once, before anything resolves a path: from here on an attachment is
+  // a file ON THE HOST, so `resolveAttachmentAbsolutePath` is only consulted for
+  // the local bytes to send.
+  const remoteAttachmentPaths = remoteTransport
+    ? await materializeAttachmentsOnRemoteHost(request, remoteTransport)
+    : new Map<string, string>();
   const imageUrls = request.image_urls ?? [];
   const canInlineImageInputs = piModelSupportsImageInputs(request);
   const documentAttachmentCount = attachments.filter((attachment) =>
@@ -745,6 +887,15 @@ export async function buildPiPromptPayload(request: HarnessHostPiRequest): Promi
     const promptPath = buildHarnessAttachmentPromptPath(attachment);
     if (isHarnessFolderAttachment(attachment)) {
       folderLines.push(buildHarnessAttachmentFallbackPromptLine(attachment, promptPath));
+      continue;
+    }
+    // A remote run references the path ON THE HOST. Telling the agent the local
+    // path would hand it a file it cannot open — the exact symptom this fixes.
+    const remotePath = remoteAttachmentPaths.get(attachment.id);
+    if (remotePath) {
+      fallbackLines.push(
+        `- ${attachment.name} (${attachment.mime_type}) uploaded to the remote host at ${remotePath}`,
+      );
       continue;
     }
     const absolutePath = resolveAttachmentAbsolutePath(request, attachment);
@@ -859,16 +1010,25 @@ export async function buildPiPromptPayload(request: HarnessHostPiRequest): Promi
   return { text, images };
 }
 
-export async function promptTextForRequest(request: HarnessHostPiRequest): Promise<string> {
-  return (await buildPiPromptPayload(request)).text;
+export async function promptTextForRequest(
+  request: HarnessHostPiRequest,
+  remoteTransport?: SshRemoteTransport | null,
+): Promise<string> {
+  return (await buildPiPromptPayload(request, remoteTransport)).text;
 }
 
-export async function promptImagesForRequest(request: HarnessHostPiRequest): Promise<ImageContent[]> {
-  return (await buildPiPromptPayload(request)).images;
+export async function promptImagesForRequest(
+  request: HarnessHostPiRequest,
+  remoteTransport?: SshRemoteTransport | null,
+): Promise<ImageContent[]> {
+  return (await buildPiPromptPayload(request, remoteTransport)).images;
 }
 
-export async function promptContentForRequest(request: HarnessHostPiRequest): Promise<Array<TextContent | ImageContent>> {
-  const prompt = await buildPiPromptPayload(request);
+export async function promptContentForRequest(
+  request: HarnessHostPiRequest,
+  remoteTransport?: SshRemoteTransport | null,
+): Promise<Array<TextContent | ImageContent>> {
+  const prompt = await buildPiPromptPayload(request, remoteTransport);
   return [{ type: "text", text: prompt.text }, ...prompt.images];
 }
 
@@ -1500,7 +1660,7 @@ const PI_SKILL_CATALOG_DESCRIPTION_MAX_CHARS = 180;
  *
  * pi emits `<name>/<description>/<location>` per skill plus a preamble telling
  * the model to `read` the skill file. Measured on a real workspace that was
- * ~4,860 tokens for 41 skills, ~1,312 of it absolute SKILL.md paths. holaOS
+ * ~4,860 tokens for 41 skills, ~1,312 of it absolute SKILL.md paths. MiraOS
  * loads skills BY NAME via its own `skill` tool — which supplies the base dir
  * when it renders the block — so the path is never needed, and pointing the
  * model at `read` competes with the tool it should actually use.
@@ -1536,7 +1696,7 @@ function loadPiSkills(skillDirs: readonly string[]): LoadSkillsResult {
     loadSkillsFromDir: (dir) =>
       loadSkillsFromDir({
         dir,
-        source: "holaboss",
+        source: "miraos",
       }),
   });
 }
@@ -1551,7 +1711,7 @@ function resolveQuotedSkillSections(
     loadSkillsFromDir: (dir) =>
       loadSkillsFromDir({
         dir,
-        source: "holaboss",
+        source: "miraos",
       }),
   });
 }
@@ -1785,7 +1945,7 @@ function envBytes(name: string, fallback: number): number {
 }
 
 function maxToolOutputBytes(): number {
-  return envBytes("HOLABOSS_MAX_TOOL_OUTPUT_BYTES", DEFAULT_MAX_TOOL_OUTPUT_BYTES);
+  return envBytes("MIRAOS_MAX_TOOL_OUTPUT_BYTES", DEFAULT_MAX_TOOL_OUTPUT_BYTES);
 }
 
 /**
@@ -1811,14 +1971,14 @@ export function createToolOutputCapState(): ToolOutputCapState {
 function effectiveMaxToolOutputBytes(state: ToolOutputCapState): number {
   const perCall = maxToolOutputBytes();
   const sessionBudget = envBytes(
-    "HOLABOSS_SESSION_TOOL_OUTPUT_BUDGET_BYTES",
+    "MIRAOS_SESSION_TOOL_OUTPUT_BUDGET_BYTES",
     DEFAULT_SESSION_TOOL_OUTPUT_BUDGET_BYTES,
   );
   if (state.inlinedBytes < sessionBudget) {
     return perCall;
   }
   const tightened = envBytes(
-    "HOLABOSS_TOOL_OUTPUT_TIGHTENED_BYTES",
+    "MIRAOS_TOOL_OUTPUT_TIGHTENED_BYTES",
     DEFAULT_TIGHTENED_TOOL_OUTPUT_BYTES,
   );
   return Math.min(perCall, tightened);
@@ -1856,7 +2016,7 @@ const DEFAULT_SESSION_IMAGE_CONTEXT_BUDGET_BYTES = 16 * 1024 * 1024;
 export function capSessionImageContext(
   session: unknown,
   budgetBytes: number = envBytes(
-    "HOLABOSS_SESSION_IMAGE_CONTEXT_BUDGET_BYTES",
+    "MIRAOS_SESSION_IMAGE_CONTEXT_BUDGET_BYTES",
     DEFAULT_SESSION_IMAGE_CONTEXT_BUDGET_BYTES,
   ),
 ): number {
@@ -2112,7 +2272,7 @@ const DEFAULT_WINDOWS_BASH_INLINE_LIMIT_BYTES = 6 * 1024;
 
 function windowsBashInlineLimitBytes(): number {
   return envBytes(
-    "HOLABOSS_WINDOWS_BASH_INLINE_LIMIT_BYTES",
+    "MIRAOS_WINDOWS_BASH_INLINE_LIMIT_BYTES",
     DEFAULT_WINDOWS_BASH_INLINE_LIMIT_BYTES,
   );
 }
@@ -2161,7 +2321,7 @@ export function wrapBashToolForWindowsCommandLimit<
       }
       let scriptPath: string;
       try {
-        const dir = path.join(os.tmpdir(), "holaboss-bash");
+        const dir = path.join(os.tmpdir(), "miraos-bash");
         fs.mkdirSync(dir, { recursive: true });
         scriptPath = path.join(dir, `cmd-${randomBytes(8).toString("hex")}.sh`);
         // LF only: Git bash reads the file directly, and a stray \r on a heredoc
@@ -2222,9 +2382,9 @@ function envSecondsAsMs(name: string, fallbackMs: number): number {
 // operator sets a global backstop. 0 means "no timeout".
 export function toolCallTimeoutMs(toolName: string): number {
   if (toolName === "bash") {
-    return envSecondsAsMs("HOLABOSS_BASH_TOOL_TIMEOUT_S", DEFAULT_BASH_TOOL_TIMEOUT_MS);
+    return envSecondsAsMs("MIRAOS_BASH_TOOL_TIMEOUT_S", DEFAULT_BASH_TOOL_TIMEOUT_MS);
   }
-  return envSecondsAsMs("HOLABOSS_TOOL_CALL_TIMEOUT_S", 0);
+  return envSecondsAsMs("MIRAOS_TOOL_CALL_TIMEOUT_S", 0);
 }
 
 const TOOL_TIMEOUT_SENTINEL = Symbol("tool-call-timeout");
@@ -2558,7 +2718,7 @@ export async function createPiMcpToolset(request: HarnessHostPiRequest): Promise
     // every server. Transports (incl. remote ones) then connect lazily on the
     // first `callTool` — mcporter memoizes per server — so a turn no longer
     // blocks startup on remote MCP round-trips. Bypassed on
-    // `_holaboss_force_refresh` (a restarted app sidecar may have changed its
+    // `_miraos_force_refresh` (a restarted app sidecar may have changed its
     // tool set).
     const cacheKey = piMcpToolCacheKey(
       request.mcp_servers,
@@ -2894,7 +3054,7 @@ export function piCompactionReserveTokens(contextWindow: number): number {
   );
 }
 
-const AGENT_ROLE_HEADER_NAME = "X-Holaboss-Agent-Role";
+const AGENT_ROLE_HEADER_NAME = "X-MiraOS-Agent-Role";
 
 function mergeAgentRoleHeader(
   headers: Record<string, string> | undefined,
@@ -3056,7 +3216,7 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
     // catalogue instead (see renderPiSkillCatalog). pi's block cost ~4,860 tokens
     // for 41 skills — over half of them the absolute `<location>` SKILL.md path
     // of every skill, plus a preamble telling the model to `read` that file.
-    // holaOS resolves skills BY NAME through its own `skill` tool (which already
+    // MiraOS resolves skills BY NAME through its own `skill` tool (which already
     // states the skill's base dir when it renders the block), so the paths are
     // dead weight and the `read` instruction actively competes with that tool.
     //
@@ -3139,17 +3299,45 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
   // resource loader so workspace.yaml and workspace-level skills stay
   // loadable; the boundary policy lists workspace_dir as an allowed
   // external dir for reads from the agent.
+  // A remote request binds every coding tool to the SSH host. agentCwd is then
+  // a path ON THE HOST, and each tool's I/O primitives go through that
+  // connection — no tool may fall back to the local filesystem, or the agent
+  // would silently read and edit the wrong machine.
+  const remoteTransport = request.remote_ssh
+    ? new SshRemoteTransport({
+          host: request.remote_ssh.host,
+          port: request.remote_ssh.port,
+          username: request.remote_ssh.username,
+          ...(request.remote_ssh.password
+            ? { password: request.remote_ssh.password }
+            : {}),
+          ...(request.remote_ssh.private_key
+            ? { privateKey: request.remote_ssh.private_key }
+            : {}),
+          ...(request.remote_ssh.private_key_passphrase
+            ? { passphrase: request.remote_ssh.private_key_passphrase }
+            : {}),
+        })
+    : null;
+  const remoteOperations = remoteTransport
+    ? createRemoteToolOperations(remoteTransport)
+    : null;
+  // The document/image `read` tool used to be DROPPED entirely on a remote run
+  // (`remoteOperations ? [] : …`), so an SSH agent had no image reading at all.
+  // It now takes the remote operations: the delegated image/binary path reads the
+  // HOST, which is what lets the agent look at a screenshot the browser wrote
+  // there.
   const documentReadTools = filterPiToolDefinitionsForRequest(
     request,
-    createPiDocumentReadToolDefinitions(agentCwd),
+    createPiDocumentReadToolDefinitions(
+      agentCwd,
+      remoteOperations ? remoteOperations.read : undefined,
+    ),
   );
   const baseTools = sanitizeToolSchemas(
     "base",
     filterPiToolDefinitionsForRequest(request, [
-      ...createCodingTools(agentCwd).filter((tool) => tool.name !== "read"),
-      createPiSearchToolDefinition(agentCwd),
-      createPiFindToolDefinition(agentCwd),
-      createLsTool(agentCwd),
+      ...createPiWorkspaceTools(agentCwd, remoteOperations),
     ]),
   );
   // Deferred tool gateway: the bulky, occasionally-used tool families — Composio
@@ -3187,7 +3375,7 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
   // ("Tool not found", then two steps rediscovering it via describe_tool).
   //
   // Also NOT here, for the same reason one step further along the same chain:
-  // holaboss_workspace_integrations_propose_connect. It is the ACTION at the end
+  // miraos_workspace_integrations_propose_connect. It is the ACTION at the end
   // of that discovery path — "can you use my notion?" runs list_catalog (native)
   // -> composio_search_tools (native) -> propose_connect — and deferring only the
   // last hop is what makes the sequence expensive. Observed live: with no schema
@@ -3210,7 +3398,7 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
     capability_install: "workspace_admin",
     open_macos_settings: "workspace_admin",
     update_workspace_instructions: "workspace_admin",
-    holaboss_workspace_integrations_set_default_account: "integration_setup",
+    miraos_workspace_integrations_set_default_account: "integration_setup",
     cronjobs: "scheduling",
     terminal_session: "terminal",
   };
@@ -3374,6 +3562,17 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
     ),
   ];
 
+  if (remoteTransport) {
+    try {
+      await timedSetup("remote_ssh", () =>
+        preflightRemoteWorkspace(remoteTransport, agentCwd),
+      );
+    } catch (error) {
+      await mcpToolset.runtime?.close();
+      throw error;
+    }
+  }
+
   const restorePromptCacheRetention = configurePiPromptCacheRetention(request);
   let session: AgentSession;
   try {
@@ -3400,7 +3599,11 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
     ));
   } catch (error) {
     restorePromptCacheRetention();
-    await mcpToolset.runtime?.close();
+    try {
+      await mcpToolset.runtime?.close();
+    } finally {
+      await remoteTransport?.close();
+    }
     throw error;
   }
 
@@ -3426,7 +3629,11 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
       try {
         await mcpToolset.runtime?.close();
       } finally {
-        restorePromptCacheRetention();
+        try {
+          await remoteTransport?.close();
+        } finally {
+          restorePromptCacheRetention();
+        }
       }
     }
     throw new Error("Pi session manager did not provide a persisted session file");
@@ -3435,6 +3642,9 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
   return {
     session,
     sessionFile,
+    // Handed back so the prompt builder uploads this turn's attachments over the
+    // connection the agent's tools already use.
+    remoteTransport,
     mcpToolMetadata: mcpToolset.mcpToolMetadata,
     skillMetadataByAlias,
     unavailableMcpServers: mcpToolset.unavailableServers,
@@ -3447,7 +3657,11 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
         try {
           await mcpToolset.runtime?.close();
         } finally {
-          restorePromptCacheRetention();
+          try {
+            await remoteTransport?.close();
+          } finally {
+            restorePromptCacheRetention();
+          }
         }
       }
     },
@@ -4182,10 +4396,10 @@ export async function runPi(request: HarnessHostPiRequest, deps: PiDeps = defaul
         workspaceId: request.workspace_id,
         sessionId: request.session_id,
         inputId: request.input_id,
-        userId: requestDefaultHeaderValue(request, "x-holaboss-user-id"),
+        userId: requestDefaultHeaderValue(request, "x-miraos-user-id"),
         sandboxId: requestDefaultHeaderValue(
           request,
-          "x-holaboss-sandbox-id",
+          "x-miraos-sandbox-id",
         ),
         agentName: "PI Agent",
         thinkingValue: request.thinking_value ?? null,
@@ -4210,7 +4424,12 @@ export async function runPi(request: HarnessHostPiRequest, deps: PiDeps = defaul
             `[pi] elided ${elidedBeforeTurn} oversized inline image(s) from the transcript before this turn to stay under the provider request-size limit`,
           );
         }
-        await handle.session.sendUserMessage(await promptContentForRequest(request));
+        // Pass the session's SSH transport so attachments are uploaded to the
+        // host before the agent reads them; without it the prompt named files
+        // that only existed on the desktop.
+        await handle.session.sendUserMessage(
+          await promptContentForRequest(request, handle.remoteTransport),
+        );
         const retryable = handle.session as unknown as {
           isRetrying?: boolean;
           waitForRetry?: () => Promise<void>;
@@ -4281,7 +4500,7 @@ export async function runPi(request: HarnessHostPiRequest, deps: PiDeps = defaul
         }
         applyHarnessGenAiUsageMetrics(span, aggregatedUsage);
         if (state.terminalState === "failed") {
-          span.setAttribute("holaboss.run_status", "failed");
+          span.setAttribute("miraos.run_status", "failed");
           span.setStatus({ code: 2, message: "internal_error" });
         } else {
           const runStatus = resolveHarnessRunStatus({
@@ -4290,7 +4509,7 @@ export async function runPi(request: HarnessHostPiRequest, deps: PiDeps = defaul
               blockedTodoShouldPause &&
               hasBlockedPersistedHarnessTodoState(stateDir, request.session_id),
           });
-          span.setAttribute("holaboss.run_status", runStatus);
+          span.setAttribute("miraos.run_status", runStatus);
           span.setStatus({ code: 1, message: "ok" });
         }
         if (state.terminalState !== "failed") {
@@ -4322,7 +4541,7 @@ export async function runPi(request: HarnessHostPiRequest, deps: PiDeps = defaul
           });
         }
         applyHarnessGenAiUsageMetrics(span, aggregatedUsage);
-        span.setAttribute("holaboss.run_status", "failed");
+        span.setAttribute("miraos.run_status", "failed");
         span.setStatus({
           code: 2,
           message: timedOut
@@ -4406,10 +4625,10 @@ export async function compactPiSession(
         workspaceId: request.workspace_id,
         sessionId: request.session_id,
         inputId: request.input_id,
-        userId: requestDefaultHeaderValue(request, "x-holaboss-user-id"),
+        userId: requestDefaultHeaderValue(request, "x-miraos-user-id"),
         sandboxId: requestDefaultHeaderValue(
           request,
-          "x-holaboss-sandbox-id",
+          "x-miraos-sandbox-id",
         ),
         agentName: "PI Compaction",
       }),
@@ -4421,7 +4640,7 @@ export async function compactPiSession(
             await runSnapshotPostRunMaintenanceCompaction(session);
           applyHarnessGenAiUsageMetrics(span, aggregatedUsage);
           if (maintenanceResult.kind === "compacted") {
-            span.setAttribute("holaboss.compaction_result", "compacted");
+            span.setAttribute("miraos.compaction_result", "compacted");
             span.setStatus({ code: 1, message: "ok" });
             return {
               compacted: true,
@@ -4443,7 +4662,7 @@ export async function compactPiSession(
             if (compactionErrorMessage) {
               const error = new Error(compactionErrorMessage);
               error.name = "PiSnapshotCompactionError";
-              span.setAttribute("holaboss.compaction_result", "error");
+              span.setAttribute("miraos.compaction_result", "error");
               span.setStatus({ code: 2, message: error.name });
               return {
                 compacted: false,
@@ -4459,7 +4678,7 @@ export async function compactPiSession(
               };
             }
             span.setAttribute(
-              "holaboss.compaction_result",
+              "miraos.compaction_result",
               maintenanceResult.reason ?? "not_compacted",
             );
             span.setStatus({ code: 1, message: "ok" });
@@ -4477,7 +4696,7 @@ export async function compactPiSession(
             };
           }
           if (maintenanceResult.kind === "error") {
-            span.setAttribute("holaboss.compaction_result", "error");
+            span.setAttribute("miraos.compaction_result", "error");
             span.setStatus({ code: 2, message: "internal_error" });
             return {
               compacted: false,
@@ -4498,7 +4717,7 @@ export async function compactPiSession(
         }
         const result = await handle.session.compact();
         applyHarnessGenAiUsageMetrics(span, aggregatedUsage);
-        span.setAttribute("holaboss.compaction_result", "compacted");
+        span.setAttribute("miraos.compaction_result", "compacted");
         span.setStatus({ code: 1, message: "ok" });
         return {
           compacted: true,
@@ -4516,7 +4735,7 @@ export async function compactPiSession(
         applyHarnessGenAiUsageMetrics(span, aggregatedUsage);
         const reason = compactionNoOpReason(error);
         if (reason) {
-          span.setAttribute("holaboss.compaction_result", reason);
+          span.setAttribute("miraos.compaction_result", reason);
           span.setStatus({ code: 1, message: "ok" });
           return {
             compacted: false,
@@ -4531,7 +4750,7 @@ export async function compactPiSession(
             error: null,
           };
         }
-        span.setAttribute("holaboss.compaction_result", "error");
+        span.setAttribute("miraos.compaction_result", "error");
         span.setStatus({
           code: 2,
           message: error instanceof Error && error.name ? error.name : "internal_error",

@@ -1,7 +1,7 @@
 import { ArrowLeft } from "@/components/ui/icons";
-import type { AppCatalogEntry } from "@/lib/holaAppMarketplace";
+import type { AppCatalogEntry } from "@/lib/miraAppMarketplace";
 import { ConnectionAccounts } from "./ConnectionAccounts";
-import { HolaAppIcon } from "./HolaAppIcon";
+import { MiraAppIcon } from "./MiraAppIcon";
 
 // The detail surface for a connection-tier App (former "integration"). It is
 // headless — there's no sidebar app or web preview to show — so this renders what
@@ -38,7 +38,7 @@ export function ConnectionAppDetail({
         </button>
 
         <div className="mt-5 flex items-start gap-4">
-          <HolaAppIcon
+          <MiraAppIcon
             hero
             holaAppId={entry.holaAppId}
             iconUrl={entry.iconUrl}

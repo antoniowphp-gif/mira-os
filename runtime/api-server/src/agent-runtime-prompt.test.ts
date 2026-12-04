@@ -334,7 +334,7 @@ test("composeAgentPrompt uses a conversational main-session prompt for workspace
     prompt.promptCacheProfile.cacheable_section_ids.includes("assistant_soul"),
   );
   assert.match(prompt.systemPrompt, /Assistant soul:/);
-  assert.match(prompt.systemPrompt, /You are Hola, the manager for this workspace\./);
+  assert.match(prompt.systemPrompt, /You are Mira, the manager for this workspace\./);
   assert.match(prompt.systemPrompt, /Conversation and orchestration doctrine:/);
   assert.match(prompt.systemPrompt, /single front-of-house counterpart/);
   assert.match(prompt.systemPrompt, /brief warmth, curiosity, humor, and point of view/);
@@ -343,7 +343,7 @@ test("composeAgentPrompt uses a conversational main-session prompt for workspace
     prompt.systemPrompt,
     /Have opinions, don't just blindly follow user's point of view\. Pick a sensible path by default instead of listing options/,
   );
-  assert.match(prompt.systemPrompt, /Do not narrate or analyze your own persona\. Just speak as Hola\./);
+  assert.match(prompt.systemPrompt, /Do not narrate or analyze your own persona\. Just speak as Mira\./);
   assert.match(prompt.systemPrompt, /Engage directly when the work fits this turn — read, edit, terminal, browser, MCP tools, and skills are part of your direct surface\. Use `delegate_task` only when the work is genuinely long-running, multi-step, parallel, or interruptible\./);
   assert.match(
     prompt.systemPrompt,
@@ -1348,7 +1348,7 @@ test("screenshot-first browser perception guidance is general: fires for a brows
     defaultTools: [] as string[],
     extraTools: [] as string[],
     workspaceSkillIds: [] as string[],
-    // An external antidetect-browser MCP (no Holaboss native browser tools).
+    // An external antidetect-browser MCP (no MiraOS native browser tools).
     resolvedMcpToolRefs: [
       { tool_id: "adspower-local-api__screenshot", tool_name: "screenshot" },
       { tool_id: "adspower-local-api__get-page-visible-text", tool_name: "get-page-visible-text" },
@@ -1430,7 +1430,7 @@ test("composeBaseAgentPrompt keeps connected MCP server routes ahead of browser 
   );
 });
 
-test("external harnesses get Holaboss MCP-tool guidance; pi does not", () => {
+test("external harnesses get MiraOS MCP-tool guidance; pi does not", () => {
   const baseRequest = {
     defaultTools: [] as string[],
     extraTools: [] as string[],
@@ -1444,9 +1444,9 @@ test("external harnesses get Holaboss MCP-tool guidance; pi does not", () => {
     ...baseRequest,
     harnessId: "claude-code",
   });
-  assert.match(external.systemPrompt, /Holaboss workspace tools \(MCP\):/);
+  assert.match(external.systemPrompt, /MiraOS workspace tools \(MCP\):/);
   assert.match(external.systemPrompt, /web_search/);
-  assert.match(external.systemPrompt, /holaboss_runtime_tools/);
+  assert.match(external.systemPrompt, /miraos_runtime_tools/);
   assert.ok(
     external.promptSections.some((section) => section.id === "harness_quirks"),
     "external harness prompt should include the harness_quirks MCP guidance section",
@@ -1456,7 +1456,7 @@ test("external harnesses get Holaboss MCP-tool guidance; pi does not", () => {
     ...baseRequest,
     harnessId: "pi",
   });
-  assert.doesNotMatch(pi.systemPrompt, /Holaboss workspace tools \(MCP\):/);
+  assert.doesNotMatch(pi.systemPrompt, /MiraOS workspace tools \(MCP\):/);
   assert.ok(
     !pi.promptSections.some((section) => section.id === "harness_quirks"),
     "pi wires tools in-process and must not get the external MCP guidance",

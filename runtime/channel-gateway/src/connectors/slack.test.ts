@@ -9,8 +9,8 @@ test("markdownToSlack converts to mrkdwn (bold/italic/links/headings)", () => {
   assert.equal(markdownToSlack("*italic*"), "_italic_");
   assert.equal(markdownToSlack("__also bold__"), "*also bold*");
   assert.equal(
-    markdownToSlack("[Holaboss](https://holaboss.ai)"),
-    "<https://holaboss.ai|Holaboss>",
+    markdownToSlack("[MiraOS](https://miraos.ai)"),
+    "<https://miraos.ai|MiraOS>",
   );
   assert.equal(markdownToSlack("# Heading"), "*Heading*");
   assert.equal(markdownToSlack("~~gone~~"), "~gone~");

@@ -7,7 +7,7 @@ import { Download, ExternalLink, Loader2, Server, X } from "@/components/ui/icon
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { McpCatalogEntry } from "@/lib/mcpMarketplace";
-import { HolaAppIcon } from "./HolaAppIcon";
+import { MiraAppIcon } from "./MiraAppIcon";
 
 // Generic install-time gate for an MCP server: one input per declared `requiredKey`
 // (label + optional help; `secret` → masked). The keys are credentials that MUST stay on
@@ -17,7 +17,7 @@ import { HolaAppIcon } from "./HolaAppIcon";
 // non-empty.
 //
 // Rendered as a Dialog (portaled above the native BrowserView layer) and bumps the shell
-// overlay counter so the native surface detaches — same pattern as HolaAppInstallDialog.
+// overlay counter so the native surface detaches — same pattern as MiraAppInstallDialog.
 export function McpInstallDialog({
   open,
   onOpenChange,
@@ -75,7 +75,7 @@ export function McpInstallDialog({
           <div className="flex items-center gap-3 border-border border-b px-4 py-3">
             <div className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-background">
               {entry.iconUrl ? (
-                <HolaAppIcon
+                <MiraAppIcon
                   iconUrl={entry.iconUrl}
                   sizeClass="size-5"
                   title={entry.name}
@@ -90,7 +90,7 @@ export function McpInstallDialog({
               </DialogPrimitive.Title>
               <DialogPrimitive.Description className="mt-0.5 text-muted-foreground text-xs">
                 Enter your credentials — they stay on this device and are never
-                sent to holaOS.
+                sent to MiraOS.
               </DialogPrimitive.Description>
             </div>
             <DialogPrimitive.Close

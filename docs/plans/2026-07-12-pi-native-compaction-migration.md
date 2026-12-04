@@ -56,7 +56,7 @@ stopped the acute bleeding; this removes the whole failure class.
 
 ## CRITICAL: pi auto-compaction does NOT fire in our per-turn model — drive it explicitly
 
-Live-driving a real **856k/1M (81.6%)** text+image session via `hola` revealed pi's
+Live-driving a real **856k/1M (81.6%)** text+image session via `mira` revealed pi's
 **auto-compaction never fired** despite correct config. Root cause: pi runs
 `_checkCompaction` inside `_processAgentEvent`, dispatched on a **detached,
 un-awaited promise queue** (`_agentEventQueue`, `.catch(()=>{})`). Our runtime
@@ -118,7 +118,7 @@ check) moves the pause to next-turn-start but degrades overflow UX; not chosen.
 ## Verification
 
 - `typecheck` + `test` (api-server, harness-host, state-store).
-- **Live (hola/desktop):** run a session past 70% usage → confirm pi emits
+- **Live (mira/desktop):** run a session past 70% usage → confirm pi emits
   `auto_compaction_start/end` and the next turn succeeds with no
   `session_reset_required`.
 - **Resume:** resume a natively-compacted session → history intact, no re-compaction

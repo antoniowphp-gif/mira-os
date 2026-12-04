@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useHolaAppCatalog } from "./useHolaAppCatalog";
+import { useMiraAppCatalog } from "./useMiraAppCatalog";
 
 // Prewarm the HolaEmployee web surface as soon as it's known to be available — i.e.
 // once the (auth-gated, org-scoped) catalog has loaded and contains it, which means
@@ -10,7 +10,7 @@ import { useHolaAppCatalog } from "./useHolaAppCatalog";
 // Fires at most once per app run. Home is already warm by being the default landing,
 // so only HolaEmployee — the other first-class surface — needs this.
 export function usePrewarmEmployeeSurface(): void {
-  const { catalog } = useHolaAppCatalog();
+  const { catalog } = useMiraAppCatalog();
   const prewarmedRef = useRef(false);
 
   useEffect(() => {

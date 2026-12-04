@@ -1,0 +1,4 @@
+bun audit v1.4.4 (38afee6c8)
+
+error: missing lockfile, nothing to audit
+note: run 'bun install' first

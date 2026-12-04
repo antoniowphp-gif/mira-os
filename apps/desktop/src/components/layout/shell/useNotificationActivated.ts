@@ -6,6 +6,7 @@ import {
   chatPanelViewAtom,
   chatSessionOpenRequestAtom,
   focusModeAtom,
+  nextSessionOpenRequestKey,
   projectViewAtom,
   selectedSessionIdAtom,
   sessionLastViewedAtAtom,
@@ -52,7 +53,7 @@ export function useNotificationActivated(): void {
         // Nudge ChatPane to actually load this session (fresh requestKey).
         setSessionOpenRequest({
           sessionId,
-          requestKey: Date.now(),
+          requestKey: nextSessionOpenRequestKey(),
           readOnly: false,
         });
         // Record the view so the unread dot clears.

@@ -1,5 +1,5 @@
 {
-  "name": "@holaboss/runtime-harnesses",
+  "name": "@miraos/runtime-harnesses",
   "private": true,
   "type": "module",
   "scripts": {

@@ -5,7 +5,7 @@ import { ErrorSegment } from "./ErrorSegment";
 import { SimpleMarkdown } from "@/components/marketplace/SimpleMarkdown";
 import { chatMessageTimeLabel } from "../helpers";
 import { useOpenDiscover } from "@/components/layout/shell/useOpenDiscover";
-import { useShareToHolahub } from "@/components/layout/shell/useShareToHolahub";
+import { useShareToMiraHub } from "@/components/layout/shell/useShareToMiraHub";
 import { useAtomValue } from "jotai";
 import {
   enrichOutputs,
@@ -72,7 +72,7 @@ function executionItemsHaveFileEdits(
   });
 }
 
-// "View on HolaHub" cards for posts the agent published this turn — clicking
+// "View on MiraHub" cards for posts the agent published this turn — clicking
 // opens our own Discover surface deep-linked to the thread.
 function PublishedHubPostCards({ posts }: { posts: ChatPublishedHubPost[] }) {
   const openDiscover = useOpenDiscover();
@@ -93,10 +93,10 @@ function PublishedHubPostCards({ posts }: { posts: ChatPublishedHubPost[] }) {
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium text-sm leading-tight">
-              {post.title || "Your HolaHub post"}
+              {post.title || "Your MiraHub post"}
             </span>
             <span className="mt-0.5 block truncate text-muted-foreground text-xs">
-              Published to HolaHub · View on Discover
+              Published to MiraHub · View on Discover
             </span>
           </span>
           <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
@@ -191,7 +191,7 @@ function AssistantTurnComponent({
   /** When set (e.g. a HolaEmployee chat), render this identity avatar instead of the
    *  harness-branded, workspace-seeded one. */
   assistantAvatar?: { color: string; emoji: string } | null;
-  /** True for the preset "Hola" employee — render the canonical Hola mascot. */
+  /** True for the preset "Mira" employee — render the canonical Mira mascot. */
   assistantAvatarPreset?: boolean;
   createdAt?: string;
   workedMs?: number;
@@ -275,7 +275,7 @@ function AssistantTurnComponent({
   );
   const hasAnyContent = renderedSegments.length > 0;
   const showActionsMenu = hasAnyContent && !live;
-  const shareToHolahub = useShareToHolahub();
+  const shareToHolahub = useShareToMiraHub();
   const shareContext = useAtomValue(shareContextAtom);
   const hasShareMediaOutput = outputs.some(isShareableMediaOutput);
   const turnStatusAnchor = turnStatus ? (

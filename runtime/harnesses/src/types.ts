@@ -30,6 +30,14 @@ export interface HarnessInputAttachmentPayload {
 
 export interface HarnessRunnerRequestLike {
   workspace_id: string;
+  remote_ssh?: {
+    host: string;
+    port: number;
+    username: string;
+    password?: string;
+    private_key?: string;
+    private_key_passphrase?: string;
+  } | null;
   session_id: string;
   session_kind?: string | null;
   input_id: string;
@@ -139,7 +147,7 @@ export interface HarnessPreparedMcpServerPayload {
     url?: string | null;
     timeout: number;
   };
-  _holaboss_force_refresh?: boolean;
+  _miraos_force_refresh?: boolean;
 }
 
 export interface HarnessHostRequestBuildParams {
@@ -269,7 +277,7 @@ export interface RuntimeHarnessAdapter {
   capabilities: HarnessCapabilities;
   /**
    * Models this harness's host runner accepts. Empty array means the
-   * harness uses the runtime's dynamic provider catalogue (pi/Hola); a
+   * harness uses the runtime's dynamic provider catalogue (pi/Mira); a
    * non-empty list is the harness's own namespace and the desktop
    * renders a flat picker scoped to these ids.
    *

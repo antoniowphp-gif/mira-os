@@ -5,6 +5,12 @@ import { piHarnessDefinition } from "./pi.js";
 
 test("pi harness enables browser tools for every session kind except onboarding", () => {
   const buildHarnessHostRequest = piHarnessDefinition.runtimeAdapter.buildHarnessHostRequest;
+  const remoteSsh = {
+    host: "build.example.test",
+    port: 2222,
+    username: "ana",
+    private_key: "test-private-key",
+  };
   const baseParams = {
     request: {
       workspace_id: "workspace-1",
@@ -13,6 +19,7 @@ test("pi harness enables browser tools for every session kind except onboarding"
       instruction: "Inspect the project",
       context: {},
       debug: false,
+      remote_ssh: remoteSsh,
     },
     bootstrap: {
       workspaceRoot: "/tmp",
@@ -51,7 +58,7 @@ test("pi harness enables browser tools for every session kind except onboarding"
     browserSpace: "agent",
     request: {
       ...baseParams.request,
-      model: "holaboss_model_proxy/gpt-5.4",
+      model: "miraos_model_proxy/gpt-5.4",
       session_kind: "subagent",
       context: { workflow_owned_subagent: true },
     },
@@ -81,12 +88,13 @@ test("pi harness enables browser tools for every session kind except onboarding"
   assert.equal(workspaceRequest.browser_space, "agent");
   assert.equal(onboardingRequest.browser_tools_enabled, false);
   assert.equal(onboardingRequest.browser_space, null);
-  assert.equal(subagentRequest.selected_model, "holaboss_model_proxy/gpt-5.4");
+  assert.equal(subagentRequest.selected_model, "miraos_model_proxy/gpt-5.4");
   assert.equal(workspaceRequest.selected_model, null);
   assert.equal(onboardingRequest.selected_model, null);
   assert.equal(subagentRequest.workflow_owned_subagent, true);
   assert.equal(workspaceRequest.workflow_owned_subagent, false);
   assert.equal(onboardingRequest.workflow_owned_subagent, false);
+  assert.deepEqual(subagentRequest.remote_ssh, remoteSsh);
   assert.deepEqual(subagentRequest.context_messages, []);
   assert.deepEqual(workspaceRequest.context_messages, []);
   assert.deepEqual(onboardingRequest.context_messages, []);

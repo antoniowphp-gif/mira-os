@@ -299,5 +299,5 @@ test("WecomConnector welcomes on enter_chat (event.enter_chat → replyWelcome)"
 
   assert.equal(welcomeCalls.length, 1);
   assert.equal(welcomeCalls[0].body.msgtype, "text");
-  assert.match(welcomeCalls[0].body.text?.content ?? "", /Hola assistant/);
+  assert.match(welcomeCalls[0].body.text?.content ?? "", /Mira assistant/);
 });

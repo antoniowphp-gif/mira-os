@@ -1,7 +1,7 @@
 import type {
   AppContext,
   ChatStartAttachment,
-} from "@holaboss/app-host/protocol";
+} from "@miraos/app-host/protocol";
 import { useSetAtom } from "jotai";
 import { persistMediaGenerationModel } from "@/lib/mediaGenerationConfig";
 import { imageComposerModeAtom } from "@/components/panes/ChatPane/Composer/imageMode";
@@ -55,13 +55,13 @@ function appContextToText(ctx: AppContext): string {
 }
 
 /**
- * Bridges the host op `window.__holabossHost.chat.start` into the shell. Main
- * creates the session for the calling web HolaApp surface, then emits
+ * Bridges the host op `window.__miraosHost.chat.start` into the shell. Main
+ * creates the session for the calling web MiraApp surface, then emits
  * `host:openChat`; here we open that session in the chat panel, prefill the
  * composer prompt, and drop each supplied AppContext into the composer as a
  * removable attachment card (its context folds into the message on send).
  *
- * The calling HolaApp surface stays in the center column (focus mode off → the
+ * The calling MiraApp surface stays in the center column (focus mode off → the
  * split layout shows the app + the new chat side by side), so "Discuss" lands
  * in context. Mount once at the shell root.
  */

@@ -1,9 +1,7 @@
 import { HarnessAvatar } from "@/components/harness/HarnessAvatar";
 import {
-  CODE_PLAN_HINT,
   harnessLoginHint,
   isBetaHarness,
-  usesExternalCodePlan,
 } from "@/components/harness/harnessMeta";
 import {
   type HarnessReadinessRecord,
@@ -39,7 +37,7 @@ const HARNESS_INSTALL_URLS: Record<string, string> = {
 
 /**
  * Env-var prefix the runtime reads to override a harness's binary / model /
- * args (HOLABOSS_<PREFIX>_PATH / _MODEL / _ARGS). Mostly the uppercased id,
+ * args (MIRAOS_<PREFIX>_PATH / _MODEL / _ARGS). Mostly the uppercased id,
  * but `claude-code` historically uses the shorter `CLAUDE` prefix.
  */
 const HARNESS_ENV_PREFIX: Record<string, string> = {
@@ -50,7 +48,7 @@ const HARNESS_ENV_PREFIX: Record<string, string> = {
 /**
  * Agents settings — a scannable roster. One quiet row per agent (icon · name ·
  * status), with a single action only when one is actually needed and everything
- * secondary tucked behind a ⋯ menu. Hola (pi) is built in and always ready;
+ * secondary tucked behind a ⋯ menu. Mira (pi) is built in and always ready;
  * every other agent is a local CLI the runtime detects on PATH.
  */
 export function AgentsSettingsPanel() {
@@ -187,11 +185,6 @@ function AgentRow({
         {isBetaHarness(entry.id) ? (
           <span className="shrink-0 text-xs font-medium uppercase tracking-wide text-amber-600 dark:text-amber-500">
             Beta
-          </span>
-        ) : null}
-        {usesExternalCodePlan(entry.id) ? (
-          <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
-            {CODE_PLAN_HINT}
           </span>
         ) : null}
       </div>
@@ -343,7 +336,7 @@ function AgentDetailsMenu({
                   key={suffix}
                   className="rounded bg-fg-4 px-1.5 py-0.5 font-mono text-[10px] leading-4 text-foreground/70"
                 >
-                  {`HOLABOSS_${envPrefix}_${suffix}`}
+                  {`MIRAOS_${envPrefix}_${suffix}`}
                 </code>
               ))}
             </div>

@@ -1,4 +1,5 @@
 import { isWindowsDesktop } from "@/lib/windowControls";
+import type { MessageKey } from "@/i18n/locales/en-US";
 
 /**
  * Source of truth for the keyboard-shortcut cheatsheet. Consumed by:
@@ -34,37 +35,46 @@ export function modifierKeyLabel(): string {
   return shortcutKeyLabel("⌘");
 }
 export interface KeyboardShortcutItem {
-  readonly label: string;
+  /** i18n key for the label; resolved at render time. */
+  readonly labelKey: MessageKey;
   readonly keys: ReadonlyArray<string>;
 }
 
 export interface KeyboardShortcutGroup {
-  readonly heading: string;
+  /** i18n key for the group heading; resolved at render time. */
+  readonly headingKey: MessageKey;
   readonly items: ReadonlyArray<KeyboardShortcutItem>;
 }
 
+/**
+ * The cheatsheet data carries i18n KEYS, not strings — this module is plain data
+ * with no React context, so translating here would need a provider at module
+ * scope. Consumers resolve the keys with `t()`.
+ */
 export const KEYBOARD_SHORTCUT_GROUPS: ReadonlyArray<KeyboardShortcutGroup> = [
   {
-    heading: "Navigation",
+    headingKey: "settings.shortcuts.navigation",
     items: [
-      { label: "Search", keys: ["⌘", "K"] },
-      { label: "New tab", keys: ["⌘", "T"] },
-      { label: "Toggle sidebar", keys: ["⌘", "\\"] },
-      { label: "Close current tab", keys: ["⌘", "W"] },
-      { label: "Close window", keys: ["⌘", "⇧", "W"] },
+      { labelKey: "settings.shortcuts.search", keys: ["⌘", "K"] },
+      { labelKey: "settings.shortcuts.newTab", keys: ["⌘", "T"] },
+      { labelKey: "settings.shortcuts.toggleSidebar", keys: ["⌘", "\\"] },
+      { labelKey: "settings.shortcuts.closeTab", keys: ["⌘", "W"] },
+      { labelKey: "settings.shortcuts.closeWindow", keys: ["⌘", "⇧", "W"] },
     ],
   },
   {
-    heading: "Chat",
+    headingKey: "settings.shortcuts.chat",
     items: [
-      { label: "New chat", keys: ["⌘", "N"] },
-      { label: "Toggle chat mode", keys: ["⌘", "."] },
-      { label: "Toggle chat panel", keys: ["⌘", "⇧", "."] },
+      { labelKey: "settings.shortcuts.newChat", keys: ["⌘", "N"] },
+      { labelKey: "settings.shortcuts.toggleChatMode", keys: ["⌘", "."] },
+      { labelKey: "settings.shortcuts.toggleChatPanel", keys: ["⌘", "⇧", "."] },
     ],
   },
   {
-    heading: "Help",
-    items: [{ label: "Keyboard shortcuts", keys: ["⌘", "/"] }],
+    headingKey: "settings.shortcuts.help",
+    items: [
+      { labelKey: "settings.shortcuts.shortcutList", keys: ["⌘", "/"] },
+    ],
   },
 ];
 

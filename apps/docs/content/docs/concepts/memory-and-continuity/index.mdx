@@ -1,9 +1,9 @@
 ---
 title: Memory and Continuity
-description: How holaOS separates memory into runtime continuity, durable recall, and workspace policy.
+description: How MiraOS separates memory into runtime continuity, durable recall, and workspace policy.
 ---
 
-`holaOS` separates three concerns that are easy to blur together:
+`MiraOS` separates three concerns that are easy to blur together:
 
 1. standing workspace policy
 2. runtime continuity for resuming active work
@@ -18,8 +18,8 @@ Today the runtime stores those concerns on different surfaces:
 | Surface | Current shape | Purpose |
 | --- | --- | --- |
 | standing workspace policy | authored workspace files such as `AGENTS.md` | human-owned operating rules |
-| runtime continuity | `turn_results`, request snapshots, persisted harness state, `.holaboss/memory/runtime/`, `.holaboss/memory/runtime/session-memory/` | cheap resume without replaying the full transcript |
-| workspace durable memory | workspace-local markdown leaves plus semantic tree markdown under `.holaboss/memory/` | interaction-derived facts, procedures, blockers, and references |
+| runtime continuity | `turn_results`, request snapshots, persisted harness state, `.miraos/memory/runtime/`, `.miraos/memory/runtime/session-memory/` | cheap resume without replaying the full transcript |
+| workspace durable memory | workspace-local markdown leaves plus semantic tree markdown under `.miraos/memory/` | interaction-derived facts, procedures, blockers, and references |
 | integration durable memory | global markdown leaves plus semantic tree markdown under `memory/` | recalled external context from Gmail, Notion, GitHub, Slack, and other integrations |
 | secondary user-memory docs | `memory/preference/` plus optional `memory/identity/` | accepted long-lived user preferences and identity-style facts outside the main interaction or integration trees |
 | canonical runtime profile | `state/control-plane.db` | profile state owned by the runtime, not by markdown memory |
@@ -28,15 +28,15 @@ Durable memory is now markdown-first and tree-based. The canonical content lives
 
 Two path conventions exist at the same time:
 
-- physical workspace-local files live under `<workspace-id>/.holaboss/memory/...`
+- physical workspace-local files live under `<workspace-id>/.miraos/memory/...`
 - memory-tool namespaces refer to those same files as `workspace/<workspace-id>/...`
 
-For example, a workspace interaction tree node can be addressed as `workspace/<workspace-id>/semantic/interaction/trees/<entity-slug>/content.md`, while the physical file lives under `<workspace-id>/.holaboss/memory/semantic/interaction/trees/<entity-slug>/content.md`.
+For example, a workspace interaction tree node can be addressed as `workspace/<workspace-id>/semantic/interaction/trees/<entity-slug>/content.md`, while the physical file lives under `<workspace-id>/.miraos/memory/semantic/interaction/trees/<entity-slug>/content.md`.
 
 That split between namespace and physical location matters:
 
 - memory tools and APIs speak in memory-root-relative paths such as `workspace/<workspace-id>/...`
-- the local filesystem stores workspace-local memory under `.holaboss/memory/`
+- the local filesystem stores workspace-local memory under `.miraos/memory/`
 - global memory such as integrations and preferences lives under the configured `memory/` root
 
 Accepted user-memory proposals are still a separate write path. They currently promote durable preference memory into `memory/preference/` and may also update runtime-owned profile state in `state/control-plane.db`. `memory/identity/` remains a supported durable namespace, but it is an optional secondary surface, not the main current auto-write path. The background evolve path does not silently create user preference or profile memory on its own.
@@ -45,9 +45,9 @@ Accepted user-memory proposals are still a separate write path. They currently p
 
 The source-of-truth split is deliberate:
 
-- runtime execution truth lives in `<workspace-id>/.holaboss/state/runtime.db`
+- runtime execution truth lives in `<workspace-id>/.miraos/state/runtime.db`
 - canonical operator profile data lives in `state/control-plane.db`
-- durable recalled memory lives in markdown under workspace-local `.holaboss/memory/` plus profile-global `memory/`
+- durable recalled memory lives in markdown under workspace-local `.miraos/memory/` plus profile-global `memory/`
 - semantic node rows, search docs, and embeddings are derived indexes over that markdown, not the canonical content
 - standing workspace policy lives in `AGENTS.md`
 

@@ -1,25 +1,13 @@
 import { HARNESS_DEFINITIONS, type HarnessHostPlugin } from "../../harnesses/src/index.js";
 import {
-  decodeHarnessHostClaudeCodeRequestBase64,
-  decodeHarnessHostCodexRequestBase64,
   decodeHarnessHostPiRequestBase64,
 } from "./contracts.js";
-import { runClaudeCode } from "./claude-code.js";
-import { runCodex } from "./codex.js";
 import { runPi } from "./pi.js";
 
 const HARNESS_HOST_IMPLEMENTATIONS = {
   pi: {
     decodeRequestBase64: (encoded: string) => decodeHarnessHostPiRequestBase64(encoded),
     run: async (request: unknown) => await runPi(request as Parameters<typeof runPi>[0]),
-  },
-  "claude-code": {
-    decodeRequestBase64: (encoded: string) => decodeHarnessHostClaudeCodeRequestBase64(encoded),
-    run: async (request: unknown) => await runClaudeCode(request as Parameters<typeof runClaudeCode>[0]),
-  },
-  codex: {
-    decodeRequestBase64: (encoded: string) => decodeHarnessHostCodexRequestBase64(encoded),
-    run: async (request: unknown) => await runCodex(request as Parameters<typeof runCodex>[0]),
   },
 } as const;
 

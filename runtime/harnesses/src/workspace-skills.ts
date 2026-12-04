@@ -127,36 +127,36 @@ function parseFrontmatterStringList(frontmatter: string, keyName: string): strin
   return [];
 }
 
-function parseHolabossNestedStringList(frontmatter: string, nestedKeyNames: string[]): string[] {
+function parseMiraOSNestedStringList(frontmatter: string, nestedKeyNames: string[]): string[] {
   const lines = frontmatter.split(/\r?\n/);
-  let holabossStart = -1;
-  let holabossIndent = -1;
+  let miraosStart = -1;
+  let miraosIndent = -1;
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? "";
-    const match = line.match(/^(\s*)holaboss\s*:\s*$/i);
+    const match = line.match(/^(\s*)miraos\s*:\s*$/i);
     if (!match) {
       continue;
     }
-    holabossStart = index + 1;
-    holabossIndent = match[1]?.length ?? 0;
+    miraosStart = index + 1;
+    miraosIndent = match[1]?.length ?? 0;
     break;
   }
-  if (holabossStart < 0) {
+  if (miraosStart < 0) {
     return [];
   }
 
   const nestedLines: string[] = [];
-  for (let index = holabossStart; index < lines.length; index += 1) {
+  for (let index = miraosStart; index < lines.length; index += 1) {
     const line = lines[index] ?? "";
     if (!line.trim()) {
       nestedLines.push(line);
       continue;
     }
     const indent = line.match(/^\s*/)?.[0]?.length ?? 0;
-    if (indent <= holabossIndent) {
+    if (indent <= miraosIndent) {
       break;
     }
-    nestedLines.push(line.slice(holabossIndent + 2));
+    nestedLines.push(line.slice(miraosIndent + 2));
   }
 
   const nestedFrontmatter = nestedLines.join("\n");
@@ -300,10 +300,10 @@ export function parseHarnessGrantedToolsFromSkillFrontmatter(frontmatter: string
     return [];
   }
   const directKeys = [
-    "holaboss_granted_tools",
-    "holaboss-granted-tools",
-    "holaboss_tools",
-    "holaboss-tools",
+    "miraos_granted_tools",
+    "miraos-granted-tools",
+    "miraos_tools",
+    "miraos-tools",
     "capability_grants",
     "capability-grants",
   ];
@@ -313,7 +313,7 @@ export function parseHarnessGrantedToolsFromSkillFrontmatter(frontmatter: string
       return [...new Set(parsed)];
     }
   }
-  const nested = parseHolabossNestedStringList(frontmatter, ["granted_tools", "granted-tools", "tools"]);
+  const nested = parseMiraOSNestedStringList(frontmatter, ["granted_tools", "granted-tools", "tools"]);
   if (nested.length > 0) {
     return [...new Set(nested)];
   }
@@ -325,10 +325,10 @@ export function parseHarnessGrantedCommandsFromSkillFrontmatter(frontmatter: str
     return [];
   }
   const directKeys = [
-    "holaboss_granted_commands",
-    "holaboss-granted-commands",
-    "holaboss_commands",
-    "holaboss-commands",
+    "miraos_granted_commands",
+    "miraos-granted-commands",
+    "miraos_commands",
+    "miraos-commands",
     "command_grants",
     "command-grants",
   ];
@@ -340,7 +340,7 @@ export function parseHarnessGrantedCommandsFromSkillFrontmatter(frontmatter: str
       return [...new Set(parsed)];
     }
   }
-  const nested = parseHolabossNestedStringList(frontmatter, ["granted_commands", "granted-commands", "commands"])
+  const nested = parseMiraOSNestedStringList(frontmatter, ["granted_commands", "granted-commands", "commands"])
     .map((commandId) => normalizeWorkspaceCommandId(commandId))
     .filter((commandId): commandId is string => Boolean(commandId));
   if (nested.length > 0) {

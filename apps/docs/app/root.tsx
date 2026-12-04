@@ -23,27 +23,27 @@ export const links: Route.LinksFunction = () => [
 ];
 
 export const meta: Route.MetaFunction = () => [
-  { title: 'holaOS Docs' },
+  { title: 'MiraOS Docs' },
   {
     name: 'description',
     content:
-      'Guides, references, and platform internals for building and running long-horizon agents on holaOS.',
+      'Guides, references, and platform internals for building and running long-horizon agents on MiraOS.',
   },
-  { property: 'og:title', content: 'holaOS Docs' },
+  { property: 'og:title', content: 'MiraOS Docs' },
   {
     property: 'og:description',
     content:
-      'Guides, references, and platform internals for building and running long-horizon agents on holaOS.',
+      'Guides, references, and platform internals for building and running long-horizon agents on MiraOS.',
   },
   { property: 'og:type', content: 'website' },
-  { property: 'og:site_name', content: 'holaOS' },
+  { property: 'og:site_name', content: 'MiraOS' },
   { property: 'og:image', content: '/docs/logo.svg' },
   { name: 'twitter:card', content: 'summary_large_image' },
-  { name: 'twitter:title', content: 'holaOS Docs' },
+  { name: 'twitter:title', content: 'MiraOS Docs' },
   {
     name: 'twitter:description',
     content:
-      'Guides, references, and platform internals for building and running long-horizon agents on holaOS.',
+      'Guides, references, and platform internals for building and running long-horizon agents on MiraOS.',
   },
   { name: 'twitter:image', content: '/docs/logo.svg' },
   { name: 'theme-color', content: '#F58419' },

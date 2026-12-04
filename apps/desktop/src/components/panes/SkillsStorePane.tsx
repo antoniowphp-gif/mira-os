@@ -11,6 +11,7 @@ import {
 } from "@/components/panes/CapabilitiesMarketPane";
 import { SkillsPane } from "@/components/panes/SkillsPane";
 import { SkillUploadDialog } from "@/components/panes/SkillUploadDialog";
+import { GithubSkillImportDialog } from "@/components/panes/GithubSkillImportDialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,6 +27,7 @@ import {
   ChevronDown,
   ChevronLeft,
   Feather,
+  GitBranch,
   Loader2,
   Plus,
   Search,
@@ -38,6 +40,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   type DirectorySkillDto,
+  anthropicSkillGithubUrl,
   fetchDirectorySkillBody,
   fetchDirectorySkills,
 } from "@/lib/directoryClient";
@@ -46,15 +49,12 @@ import { useSetAtom } from "jotai";
 import { publishSkillTitlesAtom } from "@/components/panes/ChatPane/Composer/editor/skillTitles";
 import { getSkillIcon } from "@/lib/skillVisual";
 import { withSkillDisplayTitle } from "@/lib/skillDisplayTitle";
+import { importWorkspaceSkillFromGithub } from "@/lib/remoteApiClient";
 import { remoteApiQuery } from "@/lib/remoteApiQuery";
 import {
   useWorkspaceSkills,
   workspaceSkillsKey,
 } from "@/lib/useWorkspaceSkills";
-import {
-  listOrgSkills,
-  type OrgSkill,
-} from "@/lib/orgSkillsClient";
 
 /**
  * Browse-first skills store — the same shape as the capabilities marketplace:
@@ -74,14 +74,14 @@ export function SkillsStorePane({
   workspaceId: string | null;
   onCreateSkill: () => void;
   onTryWithAgent: (skillId: string, title: string) => void;
-  /** A skill id to auto-open in the detail view (HolaHub install hand-off). */
+  /** A skill id to auto-open in the detail view (MiraHub install hand-off). */
   installRef?: string | null;
   onInstallHandled?: () => void;
   /** Manage-first mode: Installed + a short Recommended shelf only; the search
    *  box, category chips and full browse grid are hidden (browsing lives in the
-   *  HolaHub Marketplace). */
+   *  MiraHub Marketplace). */
   manageOnly?: boolean;
-  /** Open the HolaHub Marketplace — renders a link in the Recommended header. */
+  /** Open the MiraHub Marketplace — renders a link in the Recommended header. */
   onBrowseMarketplace?: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -95,15 +95,14 @@ export function SkillsStorePane({
     null,
   );
   const [removingId, setRemovingId] = useState<string | null>(null);
-  // The user's org skill library (backend, shared with the web platform) + import dialog.
-  const [principal, setPrincipal] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [githubImportOpen, setGithubImportOpen] = useState(false);
 
   const marketQuery = useQuery({
     queryKey: ["directory-central", "skills"],
     queryFn: fetchDirectorySkills,
     retry: 2,
-    staleTime: 60_000,
+    staleTime: 10 * 60_000,
   });
   const installMutation = useMutation(
     remoteApiQuery.skills.install.mutationOptions(),
@@ -127,23 +126,6 @@ export function SkillsStorePane({
       queryKey: workspaceSkillsKey(workspaceId),
     });
   };
-
-  // The org principal (user id) — the path param for the org-scoped library, matching how
-  // the web platform scopes it (org scoping itself is via the BFF's active-org header).
-  useEffect(() => {
-    void window.electronAPI?.auth
-      ?.getUser?.()
-      .then((u) => setPrincipal(u?.id ?? null))
-      .catch(() => setPrincipal(null));
-  }, []);
-
-  const orgQuery = useQuery({
-    queryKey: ["org-skills", principal],
-    queryFn: () => listOrgSkills(principal as string),
-    enabled: Boolean(principal),
-    staleTime: 60_000,
-  });
-  const orgSkills = orgQuery.data ?? [];
 
   const entries = marketQuery.data?.skills ?? [];
   // Every installed skill, in full. Sourcing this from the market catalog only
@@ -171,17 +153,6 @@ export function SkillsStorePane({
     });
   }, [entries, installedQuery.data]);
   const normalized = query.trim().toLowerCase();
-  const filteredOrg = useMemo(
-    () =>
-      orgSkills.filter(
-        (s) =>
-          !normalized ||
-          [s.name, s.description].some((f) =>
-            f?.toLowerCase().includes(normalized),
-          ),
-      ),
-    [orgSkills, normalized],
-  );
   const categories = useMemo(() => {
     const set = new Set<string>();
     for (const entry of entries) {
@@ -216,38 +187,30 @@ export function SkillsStorePane({
     : null;
 
   const addSkill = (entry: DirectorySkillDto) => {
+    if (!workspaceId) {
+      toast.error("Choose a workspace before installing a skill.");
+      return;
+    }
     setPendingId(entry.id);
     publishSkillTitles({ [entry.id]: entry.name });
-    void fetchDirectorySkillBody(entry.id)
-      .then((resolved) =>
-        installMutation.mutateAsync({
-          skillId: entry.id,
-          content: withSkillDisplayTitle(resolved.body, entry.name),
-        }),
-      )
+    void (async () => {
+      const imported = await importWorkspaceSkillFromGithub({
+        url: anthropicSkillGithubUrl(entry.id),
+      });
+      await installMutation.mutateAsync({
+        skillId: entry.id,
+        content: withSkillDisplayTitle(imported.content, entry.name),
+      });
+    })()
       .then(() => {
         refreshInstalled();
         toast.success(`${entry.name} added`);
       })
-      .catch(() => toast.error(`Couldn't add ${entry.name}`))
-      .finally(() => setPendingId(null));
-  };
-
-  // Install an org-library skill = materialize its body locally so the desktop agent can
-  // run it (the backend record already carries the SKILL.md content — no extra fetch).
-  const addOrgSkill = (skill: OrgSkill) => {
-    setPendingId(skill.id);
-    publishSkillTitles({ [skill.id]: skill.name });
-    void installMutation
-      .mutateAsync({
-        skillId: skill.id,
-        content: withSkillDisplayTitle(skill.content, skill.name),
-      })
-      .then(() => {
-        refreshInstalled();
-        toast.success(`${skill.name} added`);
-      })
-      .catch(() => toast.error(`Couldn't add ${skill.name}`))
+      .catch((error) =>
+        toast.error(`Couldn't add ${entry.name}`, {
+          description: error instanceof Error ? error.message : String(error),
+        }),
+      )
       .finally(() => setPendingId(null));
   };
 
@@ -271,7 +234,7 @@ export function SkillsStorePane({
     });
   };
 
-  // HolaHub "Install" hand-off: auto-install the target skill once the directory
+  // MiraHub "Install" hand-off: auto-install the target skill once the directory
   // loads (skills are keyless — no second click). Skips an already-installed one.
   useEffect(() => {
     if (!installRef) {
@@ -324,6 +287,7 @@ export function SkillsStorePane({
           <NewSkillMenu
             className="ml-auto h-7"
             onCreateSkill={onCreateSkill}
+            onImportGithub={() => setGithubImportOpen(true)}
             onUpload={() => setUploadOpen(true)}
           />
         </div>
@@ -357,15 +321,20 @@ export function SkillsStorePane({
           <NewSkillMenu
             className="ml-auto h-8 shrink-0"
             onCreateSkill={onCreateSkill}
+            onImportGithub={() => setGithubImportOpen(true)}
             onUpload={() => setUploadOpen(true)}
           />
         </div>
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 [scrollbar-gutter:stable_both-edges]">
-        {marketQuery.isLoading ? (
+        {marketQuery.isLoading &&
+        entries.length === 0 &&
+        installedEntries.length === 0 ? (
           <RowGridSkeleton />
-        ) : marketQuery.isError ? (
+        ) : marketQuery.isError &&
+          entries.length === 0 &&
+          installedEntries.length === 0 ? (
           <MarketLoadError
             label="skills"
             onRetry={() => void marketQuery.refetch()}
@@ -374,6 +343,25 @@ export function SkillsStorePane({
           <ViewTransition
             transitionKey={detailEntry ? `detail:${detailEntry.id}` : "list"}
           >
+            {marketQuery.isError ? (
+              <div
+                className="mx-auto mb-4 flex w-full max-w-5xl items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm"
+                role="alert"
+              >
+                <span className="text-muted-foreground">
+                  Couldn't refresh Anthropic's skill catalog. Installed skills
+                  remain available.
+                </span>
+                <Button
+                  onClick={() => void marketQuery.refetch()}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  Try again
+                </Button>
+              </div>
+            ) : null}
             {detailEntry ? (
               <div className="mx-auto w-full max-w-5xl px-6">
                 <SkillDetail
@@ -386,7 +374,7 @@ export function SkillsStorePane({
                   removing={removingId === detailEntry.id}
                 />
               </div>
-            ) : entries.length === 0 ? (
+            ) : entries.length === 0 && installedEntries.length === 0 ? (
               <div className="flex min-h-[280px] items-center justify-center p-6">
                 <EmptyState
                   action={
@@ -420,6 +408,7 @@ export function SkillsStorePane({
                     <NewSkillMenu
                       className="h-8 shrink-0"
                       onCreateSkill={onCreateSkill}
+                      onImportGithub={() => setGithubImportOpen(true)}
                       onUpload={() => setUploadOpen(true)}
                     />
                   ) : null}
@@ -469,14 +458,6 @@ export function SkillsStorePane({
               </section>
             ) : null}
 
-                <YourSkillsSection
-                  installedIds={installedIds}
-                  loading={orgQuery.isLoading}
-                  onAdd={addOrgSkill}
-                  pendingId={pendingId}
-                  skills={filteredOrg}
-                />
-
             {manageOnly ? null : (
               <>
                 {categories.length > 0 ? (
@@ -497,7 +478,7 @@ export function SkillsStorePane({
                   </div>
                 ) : null}
 
-                {filtered.length === 0 ? (
+                {entries.length === 0 ? null : filtered.length === 0 ? (
                   <p className="py-8 text-center text-sm text-muted-foreground">
                     No skills match your search.
                   </p>
@@ -531,6 +512,17 @@ export function SkillsStorePane({
         onUpload={uploadSkill}
         open={uploadOpen}
       />
+      <GithubSkillImportDialog
+        open={githubImportOpen}
+        onOpenChange={setGithubImportOpen}
+        onImported={async () => {
+          if (workspaceId) {
+            await queryClient.invalidateQueries({
+              queryKey: workspaceSkillsKey(workspaceId),
+            });
+          }
+        }}
+      />
       <ConfirmDialog
         open={pendingRemove !== null}
         onOpenChange={(open) => {
@@ -548,78 +540,6 @@ export function SkillsStorePane({
           if (pendingRemove) removeSkill(pendingRemove);
         }}
       />
-    </div>
-  );
-}
-
-// The user's org skill library (backend, shared with the web platform). Skills land
-// there from the web platform; rows install by materializing the backend SKILL.md body
-// locally so the desktop agent can run them. Renders nothing until it has something —
-// there is no way to add to it from here, so an empty library is not worth a heading.
-function YourSkillsSection({
-  skills,
-  installedIds,
-  pendingId,
-  loading,
-  onAdd,
-}: {
-  skills: OrgSkill[];
-  installedIds: Set<string>;
-  pendingId: string | null;
-  loading: boolean;
-  onAdd: (skill: OrgSkill) => void;
-}) {
-  if (loading || skills.length === 0) {
-    return null;
-  }
-  return (
-    <section className="flex flex-col gap-2.5">
-      <h3 className="font-medium text-foreground text-sm">Your skills</h3>
-      <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
-        {skills.map((skill) => (
-          <OrgSkillRow
-            installed={installedIds.has(skill.id)}
-            key={skill.id}
-            onAdd={() => onAdd(skill)}
-            pending={pendingId === skill.id}
-            skill={skill}
-          />
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function OrgSkillRow({
-  skill,
-  installed,
-  pending,
-  onAdd,
-}: {
-  skill: OrgSkill;
-  installed: boolean;
-  pending: boolean;
-  onAdd: () => void;
-}) {
-  return (
-    <div className="flex h-full items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5">
-      <SkillIcon id={skill.id} />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <p className="truncate font-semibold text-[15px] text-foreground leading-tight">
-            {skill.name}
-          </p>
-          <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground uppercase tracking-wide">
-            Yours
-          </span>
-        </div>
-        {skill.description ? (
-          <p className="mt-0.5 truncate text-[13px] text-muted-foreground leading-5">
-            {skill.description}
-          </p>
-        ) : null}
-      </div>
-      <SkillInstallControl installed={installed} onAdd={onAdd} pending={pending} />
     </div>
   );
 }
@@ -882,10 +802,12 @@ function RowGridSkeleton() {
 function NewSkillMenu({
   className,
   onCreateSkill,
+  onImportGithub,
   onUpload,
 }: {
   className?: string;
   onCreateSkill: () => void;
+  onImportGithub: () => void;
   onUpload: () => void;
 }) {
   return (
@@ -908,6 +830,10 @@ function NewSkillMenu({
         <DropdownMenuItem onClick={onUpload}>
           <Upload className="size-3.5" />
           Upload skill
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={onImportGithub}>
+          <GitBranch className="size-3.5" />
+          Import from GitHub
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

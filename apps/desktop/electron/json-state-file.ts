@@ -2,6 +2,38 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 
+const jsonStateFileOperationQueues = new Map<string, Promise<void>>();
+
+function jsonStateFileQueueKey(filePath: string): string {
+  const resolvedPath = path.resolve(filePath);
+  return process.platform === "win32" ? resolvedPath.toLowerCase() : resolvedPath;
+}
+
+async function withJsonStateFileLock<T>(
+  filePath: string,
+  operation: () => Promise<T>,
+): Promise<T> {
+  const lockKey = jsonStateFileQueueKey(filePath);
+  const previousOperation =
+    jsonStateFileOperationQueues.get(lockKey) ?? Promise.resolve();
+  let releaseCurrentOperation!: () => void;
+  const currentOperation = new Promise<void>((resolve) => {
+    releaseCurrentOperation = resolve;
+  });
+  const queuedOperation = previousOperation.then(() => currentOperation);
+  jsonStateFileOperationQueues.set(lockKey, queuedOperation);
+
+  await previousOperation;
+  try {
+    return await operation();
+  } finally {
+    releaseCurrentOperation();
+    if (jsonStateFileOperationQueues.get(lockKey) === queuedOperation) {
+      jsonStateFileOperationQueues.delete(lockKey);
+    }
+  }
+}
+
 /**
  * Durable read/write for the small JSON state files in userData — browser
  * profiles, fingerprint templates, file bookmarks, the model-catalogue cache.
@@ -26,24 +58,26 @@ export async function readJsonStateFile<T>(
   fallback: T,
   options: { log?: (message: string) => void } = {},
 ): Promise<T> {
-  let raw: string;
-  try {
-    raw = await fs.readFile(filePath, "utf-8");
-  } catch {
-    return fallback; // absent (or unreadable) — nothing to preserve
-  }
-  try {
-    return JSON.parse(raw) as T;
-  } catch (error) {
-    const quarantinePath = `${filePath}.corrupt-${Date.now()}`;
-    await fs.rename(filePath, quarantinePath).catch(() => undefined);
-    options.log?.(
-      `[state] ${path.basename(filePath)} did not parse (${
-        error instanceof Error ? error.message : String(error)
-      }); preserved at ${path.basename(quarantinePath)}`,
-    );
-    return fallback;
-  }
+  return withJsonStateFileLock(filePath, async () => {
+    let raw: string;
+    try {
+      raw = await fs.readFile(filePath, "utf-8");
+    } catch {
+      return fallback; // absent (or unreadable) — nothing to preserve
+    }
+    try {
+      return JSON.parse(raw) as T;
+    } catch (error) {
+      const quarantinePath = `${filePath}.corrupt-${Date.now()}`;
+      await fs.rename(filePath, quarantinePath).catch(() => undefined);
+      options.log?.(
+        `[state] ${path.basename(filePath)} did not parse (${
+          error instanceof Error ? error.message : String(error)
+        }); preserved at ${path.basename(quarantinePath)}`,
+      );
+      return fallback;
+    }
+  });
 }
 
 /**
@@ -56,6 +90,15 @@ export async function readJsonStateFile<T>(
  * looks.
  */
 export async function writeJsonStateFileAtomically(
+  filePath: string,
+  payload: unknown,
+): Promise<void> {
+  return withJsonStateFileLock(filePath, () =>
+    writeJsonStateFileAtomicallyUnlocked(filePath, payload),
+  );
+}
+
+async function writeJsonStateFileAtomicallyUnlocked(
   filePath: string,
   payload: unknown,
 ): Promise<void> {

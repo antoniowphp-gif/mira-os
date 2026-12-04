@@ -7,13 +7,14 @@ import { SettingsScreenRoot } from "@/components/layout/SettingsScreenRoot";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { KEYBOARD_SHORTCUT_GROUPS, shortcutKeyLabel } from "./keyboardShortcuts";
+import { useI18n } from "@/i18n";
 import {
   settingsOpenAtom,
   settingsSectionAtom,
   shortcutsHelpOpenAtom,
 } from "./state/ui";
 import { useSettingsState } from "./useSettingsState";
-import { useOpenHolaApp } from "./useOpenHolaApp";
+import { useOpenMiraApp } from "./useOpenMiraApp";
 import { consumePendingAppOpen } from "@/lib/app-sdk-client";
 import { useDesktopAuthSession } from "@/lib/auth/authClient";
 
@@ -27,17 +28,17 @@ export function Overlays() {
   );
 }
 
-// Web deep link (ai.holaboss.app://open-app?appId=…) → main forwards it here;
-// open the app surface via the normal useOpenHolaApp() flow. Title falls back to
+// Web deep link (ai.miraos.app://open-app?appId=…) → main forwards it here;
+// open the app surface via the normal useOpenMiraApp() flow. Title falls back to
 // the appId — the web surface renders its own branding once loaded.
 function DeepLinkAppOpener() {
-  const openHolaApp = useOpenHolaApp();
+  const openMiraApp = useOpenMiraApp();
   const { data: authSession } = useDesktopAuthSession();
   const userId = authSession?.user?.id ?? null;
 
   useEffect(() => {
     const open = (target: { appId: string; path?: string }) =>
-      openHolaApp({
+      openMiraApp({
         holaAppId: target.appId,
         title: target.appId,
         ...(target.path ? { path: target.path } : {}),
@@ -54,7 +55,7 @@ function DeepLinkAppOpener() {
         }
       });
     return () => off?.();
-  }, [openHolaApp]);
+  }, [openMiraApp]);
 
   // Deferred deep link: the user hit "Open in desktop" on the web *before*
   // installing, so there was no running desktop to receive the URL scheme — the
@@ -71,7 +72,7 @@ function DeepLinkAppOpener() {
         if (cancelled || !target) {
           return;
         }
-        openHolaApp({
+        openMiraApp({
           holaAppId: target.appId,
           title: target.appId,
           ...(target.path ? { path: target.path } : {}),
@@ -83,7 +84,7 @@ function DeepLinkAppOpener() {
     return () => {
       cancelled = true;
     };
-  }, [userId, openHolaApp]);
+  }, [userId, openMiraApp]);
   return null;
 }
 
@@ -213,28 +214,31 @@ function SettingsOverlay() {
 
 
 function KeyboardShortcutsOverlay() {
+  const { t } = useI18n();
   return (
     <PaneOverlay
       openAtom={shortcutsHelpOpenAtom}
-      title="Keyboard shortcuts"
+      title={t("settings.shortcuts.title")}
       size="md"
     >
       <div className="flex flex-col gap-5 overflow-y-auto p-5">
         {KEYBOARD_SHORTCUT_GROUPS.map((group) => (
-          <div key={group.heading} className="flex flex-col gap-1.5">
+          <div key={group.headingKey} className="flex flex-col gap-1.5">
             <div className="text-[10px] font-medium uppercase tracking-wider text-foreground/45">
-              {group.heading}
+              {t(group.headingKey)}
             </div>
             <div className="flex flex-col">
               {group.items.map((item) => (
                 <div
-                  key={item.label}
+                  key={item.labelKey}
                   className="flex items-center gap-3 rounded-md py-1.5 pl-2 pr-1 text-sm text-foreground/80"
                 >
-                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {t(item.labelKey)}
+                  </span>
                   <span className="flex shrink-0 items-center gap-1">
                     {item.keys.map((k, i) => (
-                      <Kbd key={`${item.label}:${i}:${k}`}>
+                      <Kbd key={`${item.labelKey}:${i}:${k}`}>
                         {shortcutKeyLabel(k)}
                       </Kbd>
                     ))}

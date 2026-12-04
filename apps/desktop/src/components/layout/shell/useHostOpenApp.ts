@@ -5,23 +5,23 @@ import {
   appKind,
   catalogEntryToOpenParams,
   marketplace,
-} from "@/lib/holaAppMarketplace";
+} from "@/lib/miraAppMarketplace";
 import { pendingHubAppDetailAtom, workspaceOverlayAtom } from "./state/ui";
-import { useHolaAppCatalog } from "./useHolaAppCatalog";
-import { useOpenHolaApp } from "./useOpenHolaApp";
+import { useMiraAppCatalog } from "./useMiraAppCatalog";
+import { useOpenMiraApp } from "./useOpenMiraApp";
 
 /**
- * Bridges the host op `window.__holabossHost.item.open` (for a holaapp) into the
+ * Bridges the host op `window.__miraosHost.item.open` (for a holaapp) into the
  * shell. Main emits `host:openApp` with the item's catalog ref; here we resolve
  * the full app definition from the catalog by `holaAppId` and open it. A normal
  * app opens its web surface; a connection-tier App has no surface, so it opens
  * its native manage detail (the store's ConnectionAppDetail) instead — that's the
- * "Manage" jump from HolaHub. (skill/mcp/capability opens are handled in main via
+ * "Manage" jump from MiraHub. (skill/mcp/capability opens are handled in main via
  * the chat flow and never reach here.) Mount once at the shell root.
  */
 export function useHostOpenApp(): void {
-  const openHolaApp = useOpenHolaApp();
-  const { catalog } = useHolaAppCatalog();
+  const openMiraApp = useOpenMiraApp();
+  const { catalog } = useMiraAppCatalog();
   const setPendingHubAppDetail = useSetAtom(pendingHubAppDetailAtom);
   const setWorkspaceOverlay = useSetAtom(workspaceOverlayAtom);
 
@@ -34,9 +34,9 @@ export function useHostOpenApp(): void {
         setWorkspaceOverlay("apps");
         return;
       }
-      openHolaApp(catalogEntryToOpenParams(entry));
+      openMiraApp(catalogEntryToOpenParams(entry));
     },
-    [openHolaApp, setPendingHubAppDetail, setWorkspaceOverlay]
+    [openMiraApp, setPendingHubAppDetail, setWorkspaceOverlay]
   );
 
   useEffect(() => {

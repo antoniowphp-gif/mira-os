@@ -38,7 +38,7 @@ export type ListMarketplaceSkills200 = {
         tags?: string[];
         long_description?: (string | null | null);
         /**
-         * @default "Holaboss"
+         * @default "MiraOS"
          * @type string | undefined
         */
         author?: string;

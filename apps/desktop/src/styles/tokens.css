@@ -249,7 +249,7 @@
   }
 }
 
-@keyframes holaboss-splash-halo {
+@keyframes miraos-splash-halo {
 
   0%,
   100% {
@@ -263,7 +263,7 @@
   }
 }
 
-@keyframes holaboss-splash-dot {
+@keyframes miraos-splash-dot {
 
   0%,
   100% {
@@ -317,7 +317,7 @@
 
 /* Surface palette — registered so theme switches interpolate the
    whole canvas instead of hard-cutting on most surfaces. Initial
-   values mirror the holaos-light defaults. */
+   values mirror the miraos-light defaults. */
 @property --card {
   syntax: "<color>";
   inherits: true;
@@ -378,43 +378,43 @@
 :root {
   --radius: 0.625rem;
 
-  /* Surface + content. Warm stone grays (hue ~50-70); mirrors holaos-light.
-     Soft gray canvas, white cards lift off it. */
-  --background: oklch(0.97 0.0015 70);
-  --foreground: oklch(0.26 0.004 50);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.26 0.004 50);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.26 0.004 50);
-  --primary: oklch(0.624 0.229 32);
-  --primary-foreground: oklch(0.98 0.01 32);
-  --secondary: oklch(0.928 0.0028 65);
-  --secondary-foreground: oklch(0.3 0.004 55);
-  --muted: oklch(0.952 0.0025 72);
-  --muted-foreground: oklch(0.553 0.009 65);
+  /* Surface + content. Mirrors the chatbot's warm parchment palette while
+     retaining the MiraOS token contract. */
+  --background: #F0ECE0;
+  --foreground: #1A1A18;
+  --card: #F7F3E8;
+  --card-foreground: #1A1A18;
+  --popover: #EAE4D3;
+  --popover-foreground: #1A1A18;
+  --primary: #C96442;
+  --primary-foreground: #FFFFFF;
+  --secondary: #E5DECD;
+  --secondary-foreground: #3D3A35;
+  --muted: #E5E0D6;
+  --muted-foreground: #8A8780;
   /* Tertiary text: chevrons, separators, counts. Derived from
      muted-foreground so every active theme inherits the right
      direction (lighter in light mode, darker in dark mode) without
      having to redefine it. */
   --foreground-tertiary: color-mix(in oklab, var(--muted-foreground) 65%, var(--background));
-  --accent: oklch(0.94 0.0028 68);
-  --accent-foreground: oklch(0.26 0.004 50);
-  --border: oklch(0.918 0.0028 62);
-  --input: oklch(0.866 0.0035 60);
-  --ring: oklch(0.624 0.229 32);
-  --sidebar: oklch(0.952 0.0025 72);
-  --sidebar-foreground: oklch(0.26 0.004 50);
-  --sidebar-primary: oklch(0.624 0.229 32);
-  --sidebar-primary-foreground: oklch(0.98 0.01 32);
-  --sidebar-accent: oklch(0.923 0.0028 62);
-  --sidebar-accent-foreground: oklch(0.3 0.004 55);
-  --sidebar-border: oklch(0.912 0.0028 62);
-  --sidebar-ring: oklch(0.624 0.229 32);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
+  --accent: #EAE4D3;
+  --accent-foreground: #1A1A18;
+  --border: #DCD4C2;
+  --input: #DCD4C2;
+  --ring: #C96442;
+  --sidebar: #EAE4D3;
+  --sidebar-foreground: #1A1A18;
+  --sidebar-primary: #C96442;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #E5DECD;
+  --sidebar-accent-foreground: #3D3A35;
+  --sidebar-border: #DCD4C2;
+  --sidebar-ring: #C96442;
+  --chart-1: #C96442;
+  --chart-2: #3F7D4E;
+  --chart-3: #5B5950;
+  --chart-4: #9A9893;
+  --chart-5: #B4563A;
 
   --success: oklch(0.58 0.16 148);
   --warning: oklch(0.82 0.17 83);

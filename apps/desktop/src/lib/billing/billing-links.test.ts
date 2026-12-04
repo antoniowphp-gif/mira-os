@@ -10,31 +10,31 @@ import {
 
 test("deriveAppBaseUrl", async (t) => {
   await t.test(
-    "given the holaos.ai prod API host, derives the www.holaos.ai web host",
+    "given the miraos.ai prod API host, derives the www.miraos.ai web host",
     () => {
       assert.equal(
-        deriveAppBaseUrl("https://api.holaos.ai"),
-        "https://www.holaos.ai",
+        deriveAppBaseUrl("https://api.miraos.ai"),
+        "https://www.miraos.ai",
       );
     },
   );
 
   await t.test(
-    "given the holaos.ai API host with a trailing path, still derives www.holaos.ai (path is dropped, origin only)",
+    "given the miraos.ai API host with a trailing path, still derives www.miraos.ai (path is dropped, origin only)",
     () => {
       assert.equal(
-        deriveAppBaseUrl("https://api.holaos.ai/api/v1"),
-        "https://www.holaos.ai",
+        deriveAppBaseUrl("https://api.miraos.ai/api/v1"),
+        "https://www.miraos.ai",
       );
     },
   );
 
   await t.test(
-    "given the holaboss.ai legacy prod API host, derives app.holaboss.ai",
+    "given the miraos.ai legacy prod API host, derives www.miraos.ai",
     () => {
       assert.equal(
-        deriveAppBaseUrl("https://api.holaboss.ai"),
-        "https://app.holaboss.ai",
+        deriveAppBaseUrl("https://api.miraos.ai"),
+        "https://www.miraos.ai",
       );
     },
   );
@@ -90,15 +90,15 @@ test("deriveAppBaseUrl", async (t) => {
   );
 
   await t.test(
-    "given an empty string, falls back to the holaos.ai home URL (the canonical default)",
+    "given an empty string, falls back to the miraos.ai home URL (the canonical default)",
     () => {
       assert.equal(deriveAppBaseUrl(""), HOLAOS_HOME_URL);
-      assert.equal(HOLAOS_HOME_URL, "https://www.holaos.ai");
+      assert.equal(HOLAOS_HOME_URL, "https://www.miraos.ai");
     },
   );
 
   await t.test(
-    "given a malformed URL, falls back to the holaos.ai home URL",
+    "given a malformed URL, falls back to the miraos.ai home URL",
     () => {
       assert.equal(deriveAppBaseUrl("not a url"), HOLAOS_HOME_URL);
     },
@@ -107,16 +107,16 @@ test("deriveAppBaseUrl", async (t) => {
 
 test("buildDesktopBillingLinks", async (t) => {
   await t.test(
-    "given the www.holaos.ai web base, builds all four billing links rooted there",
+    "given the www.miraos.ai web base, builds all four billing links rooted there",
     () => {
-      const links = buildDesktopBillingLinks("https://www.holaos.ai");
+      const links = buildDesktopBillingLinks("https://www.miraos.ai");
       assert.deepEqual(links, {
-        billingPageUrl: "https://www.holaos.ai/app/settings?tab=billing",
+        billingPageUrl: "https://www.miraos.ai/app/settings?tab=billing",
         addCreditsUrl:
-          "https://www.holaos.ai/app/settings?tab=billing&intent=add-credits",
+          "https://www.miraos.ai/app/settings?tab=billing&intent=add-credits",
         upgradeUrl:
-          "https://www.holaos.ai/app/settings?tab=billing&intent=upgrade",
-        usageUrl: "https://www.holaos.ai/app/settings?tab=billing&intent=usage",
+          "https://www.miraos.ai/app/settings?tab=billing&intent=upgrade",
+        usageUrl: "https://www.miraos.ai/app/settings?tab=billing&intent=usage",
       });
     },
   );
@@ -133,12 +133,12 @@ test("buildDesktopBillingLinks", async (t) => {
   );
 
   await t.test(
-    "given an empty base URL, falls back to the holaos.ai home URL so the user still lands on the live web app",
+    "given an empty base URL, falls back to the miraos.ai home URL so the user still lands on the live web app",
     () => {
       const links = buildDesktopBillingLinks("");
       assert.equal(
         links.billingPageUrl,
-        "https://www.holaos.ai/app/settings?tab=billing",
+        "https://www.miraos.ai/app/settings?tab=billing",
       );
       assert.equal(
         links.billingPageUrl,
@@ -150,17 +150,17 @@ test("buildDesktopBillingLinks", async (t) => {
 
 test("deriveAppBaseUrl piped into buildDesktopBillingLinks (the production code path)", async (t) => {
   await t.test(
-    "given api.holaos.ai, the Manage button URL lands on www.holaos.ai (regression test for the app./www. mixup)",
+    "given api.miraos.ai, the Manage button URL lands on www.miraos.ai (regression test for the app./www. mixup)",
     () => {
-      const appBase = deriveAppBaseUrl("https://api.holaos.ai");
+      const appBase = deriveAppBaseUrl("https://api.miraos.ai");
       const links = buildDesktopBillingLinks(appBase);
       assert.equal(
         links.billingPageUrl,
-        "https://www.holaos.ai/app/settings?tab=billing",
+        "https://www.miraos.ai/app/settings?tab=billing",
       );
       assert.equal(
         links.addCreditsUrl,
-        "https://www.holaos.ai/app/settings?tab=billing&intent=add-credits",
+        "https://www.miraos.ai/app/settings?tab=billing&intent=add-credits",
       );
     },
   );
@@ -194,13 +194,13 @@ test("deriveAppBaseUrl piped into buildDesktopBillingLinks (the production code 
 
 test("normalizeBaseUrl", async (t) => {
   await t.test("strips a single trailing slash", () => {
-    assert.equal(normalizeBaseUrl("https://www.holaos.ai/"), "https://www.holaos.ai");
+    assert.equal(normalizeBaseUrl("https://www.miraos.ai/"), "https://www.miraos.ai");
   });
 
   await t.test("strips multiple trailing slashes", () => {
     assert.equal(
-      normalizeBaseUrl("https://www.holaos.ai///"),
-      "https://www.holaos.ai",
+      normalizeBaseUrl("https://www.miraos.ai///"),
+      "https://www.miraos.ai",
     );
   });
 

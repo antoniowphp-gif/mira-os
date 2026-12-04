@@ -1,4 +1,4 @@
-import { StatusDot } from "@holaboss/ui"
+import { StatusDot } from "@miraos/ui"
 import type { MessageStatus } from "../lib/sample-data"
 
 const MAP: Record<

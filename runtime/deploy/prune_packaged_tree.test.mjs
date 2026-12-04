@@ -152,7 +152,7 @@ test("prunePackagedTree removes dangling symlinks left behind by file pruning", 
     "runtime",
     "api-server",
     "node_modules",
-    "@holaboss",
+    "@miraos",
     "runtime-state-store",
     "dist",
   );

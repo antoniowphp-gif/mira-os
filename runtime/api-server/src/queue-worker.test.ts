@@ -5,10 +5,11 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, test } from "node:test";
 
-import { RuntimeStateStore } from "@holaboss/runtime-state-store";
+import { RuntimeStateStore } from "@miraos/runtime-state-store";
 import { seedWorkspaceRecord } from "./__test-helpers__/seed-workspace.js";
 
 import { buildRuntimeApiServer } from "./app.js";
+import { processClaimedInput } from "./claimed-input-executor.js";
 import { RuntimeQueueWorker } from "./queue-worker.js";
 
 const tempDirs: string[] = [];
@@ -407,6 +408,151 @@ test("runtime queue worker can pause a queued session input before it is claimed
   assert.equal(turnResult.stopReason, "paused");
 
   store.close();
+});
+
+test("runtime queue worker finalizes persisted pauses only for the matching active input", async () => {
+  const root = makeTempDir("hb-runtime-queue-worker-persisted-pause-");
+  const storeOptions = {
+    dbPath: path.join(root, "runtime.db"),
+    workspaceRoot: path.join(root, "workspace"),
+  };
+  const workerStore = new RuntimeStateStore(storeOptions);
+  const apiStore = new RuntimeStateStore(storeOptions);
+  const releaseRuns = deferred<void>();
+  const started = deferred<void>();
+  const signals = new Map<string, AbortSignal>();
+  seedWorkspaceRecord(workerStore, {
+    workspaceId: "root",
+    name: "Root",
+    harness: "pi",
+    status: "active",
+  });
+
+  const pausedInput = workerStore.enqueueInput({
+    workspaceId: "root",
+    sessionId: "session-paused",
+    payload: { text: "pause this run" },
+  });
+  const unrelatedInput = workerStore.enqueueInput({
+    workspaceId: "root",
+    sessionId: "session-unrelated",
+    payload: { text: "keep running" },
+  });
+  const worker = new RuntimeQueueWorker({
+    store: workerStore,
+    claimedBy: "worker-pause-test",
+    leaseSeconds: 1,
+    maxConcurrency: 2,
+    executeClaimedInput: async (record, options = {}) => {
+      const signal = options.signal;
+      assert.ok(signal);
+      signals.set(record.inputId, signal);
+      if (signals.size === 2) {
+        started.resolve();
+      }
+      if (record.inputId === pausedInput.inputId) {
+        await processClaimedInput({
+          store: workerStore,
+          record,
+          claimedBy: "worker-pause-test",
+          abortSignal: signal,
+          executeRunnerRequestFn: async (payload, runnerOptions = {}) => {
+            await runnerOptions.onEvent?.({
+              session_id: String(payload.session_id),
+              input_id: String(payload.input_id),
+              sequence: 1,
+              event_type: "run_started",
+              payload: { instruction_preview: "pause this run" },
+            });
+            await Promise.race([
+              new Promise<void>((resolve) => {
+                if (runnerOptions.signal?.aborted) {
+                  resolve();
+                  return;
+                }
+                runnerOptions.signal?.addEventListener("abort", () => resolve(), {
+                  once: true,
+                });
+              }),
+              releaseRuns.promise,
+            ]);
+            const aborted = runnerOptions.signal?.aborted === true;
+            return {
+              events: [],
+              skippedLines: [],
+              stderr: aborted ? "runner command aborted by caller" : "",
+              returnCode: aborted ? 130 : 0,
+              sawTerminal: false,
+              aborted,
+              abortReason:
+                typeof runnerOptions.signal?.reason === "string"
+                  ? runnerOptions.signal.reason
+                  : null,
+            };
+          },
+        });
+        return;
+      }
+
+      await Promise.race([
+        new Promise<void>((resolve) => {
+          signal.addEventListener("abort", () => resolve(), { once: true });
+        }),
+        releaseRuns.promise,
+      ]);
+    },
+  });
+
+  try {
+    assert.equal(await worker.processAvailableInputsOnce(), 2);
+    await started.promise;
+    assert.ok(apiStore.requestInputPause({
+      workspaceId: pausedInput.workspaceId,
+      inputId: pausedInput.inputId,
+    }));
+    assert.equal(
+      workerStore.listPendingInputPauses({
+        workspaceId: pausedInput.workspaceId,
+        inputId: pausedInput.inputId,
+      }).length,
+      1,
+      "the worker store can read the API's pause request",
+    );
+
+    await waitFor(
+      () =>
+        workerStore.getInput({
+          workspaceId: pausedInput.workspaceId,
+          inputId: pausedInput.inputId,
+        })?.status === "PAUSED",
+      5_000,
+    );
+
+    const pausedEvents = outputEventsForInput(workerStore, pausedInput);
+    assert.deepEqual(
+      pausedEvents.map((event) => event.eventType),
+      ["run_started", "run_completed"],
+    );
+    assert.equal(pausedEvents[1]?.payload.status, "paused");
+    assert.equal(pausedEvents[1]?.payload.stop_reason, "paused");
+    assert.equal(
+      workerStore.getTurnResult({
+        workspaceId: pausedInput.workspaceId,
+        inputId: pausedInput.inputId,
+      })?.status,
+      "paused",
+    );
+    assert.equal(signals.get(unrelatedInput.inputId)?.aborted, false);
+    assert.deepEqual(
+      workerStore.listPendingInputPauses({ workspaceId: pausedInput.workspaceId }),
+      [],
+    );
+  } finally {
+    releaseRuns.resolve();
+    await worker.close();
+    apiStore.close();
+    workerStore.close();
+  }
 });
 
 test("runtime queue worker recovers expired claimed input before processing fresh queue work", async () => {

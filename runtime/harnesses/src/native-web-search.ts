@@ -9,7 +9,7 @@ import {
 
 export type ExaWebSearchLivecrawlMode = "fallback" | "preferred";
 export type ExaWebSearchType = "auto" | "fast" | "deep";
-export type NativeWebSearchProviderKind = "exa_hosted_mcp" | "holaboss_search";
+export type NativeWebSearchProviderKind = "exa_hosted_mcp" | "miraos_search";
 
 export interface NativeWebSearchProviderOptions {
   providerId?: string | null;
@@ -87,16 +87,16 @@ interface ResolvedWebSearchProvider {
 export const EXA_WEB_SEARCH_BASE_URL = "https://mcp.exa.ai";
 export const EXA_WEB_SEARCH_ENDPOINT = "/mcp";
 export const EXA_WEB_SEARCH_ENDPOINT_URL = `${EXA_WEB_SEARCH_BASE_URL}${EXA_WEB_SEARCH_ENDPOINT}`;
-export const HOLABOSS_WEB_SEARCH_ENDPOINT_URL =
-  "https://api.holaboss.ai/api/v1/search/web";
+export const MIRAOS_WEB_SEARCH_ENDPOINT_URL =
+  "https://api.miraos.ai/api/v1/search/web";
 export const DEFAULT_WEB_SEARCH_NUM_RESULTS = 8;
 export const MAX_WEB_SEARCH_NUM_RESULTS = 10;
 export const DEFAULT_WEB_SEARCH_TIMEOUT_MS = 25_000;
 export const EXA_WEB_SEARCH_PROVIDER_ID = "exa_hosted_mcp";
-export const HOLABOSS_WEB_SEARCH_PROVIDER_ID = "holaboss_search";
+export const MIRAOS_WEB_SEARCH_PROVIDER_ID = "miraos_search";
 
 const WEB_SEARCH_CONFIG_KEYS = ["web_search", "webSearch", "search"];
-const RUNTIME_CONFIG_PATH_ENV = "HOLABOSS_RUNTIME_CONFIG_PATH";
+const RUNTIME_CONFIG_PATH_ENV = "MIRAOS_RUNTIME_CONFIG_PATH";
 const SANDBOX_ROOT_ENV = "HB_SANDBOX_ROOT";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -128,7 +128,7 @@ function runtimeConfigPath(): string {
   if (explicit) {
     return path.resolve(explicit);
   }
-  const sandboxRoot = (process.env[SANDBOX_ROOT_ENV] ?? "").trim() || "/holaboss";
+  const sandboxRoot = (process.env[SANDBOX_ROOT_ENV] ?? "").trim() || "/miraos";
   return path.join(sandboxRoot, "state", "runtime-config.json");
 }
 
@@ -169,11 +169,11 @@ function providerAliases(providerId: string): string[] {
   if (normalized === EXA_WEB_SEARCH_PROVIDER_ID) {
     aliases.push("exa");
   }
-  if (normalized === "holaboss") {
-    aliases.push(HOLABOSS_WEB_SEARCH_PROVIDER_ID);
+  if (normalized === "miraos") {
+    aliases.push(MIRAOS_WEB_SEARCH_PROVIDER_ID);
   }
-  if (normalized === HOLABOSS_WEB_SEARCH_PROVIDER_ID) {
-    aliases.push("holaboss");
+  if (normalized === MIRAOS_WEB_SEARCH_PROVIDER_ID) {
+    aliases.push("miraos");
   }
   return aliases;
 }
@@ -185,45 +185,45 @@ function normalizeProviderKind(
   const normalized = firstNonEmptyString(kind, providerId)
     .toLowerCase()
     .replace(/[-\s]+/g, "_");
-  if (normalized.includes("holaboss")) {
-    return "holaboss_search";
+  if (normalized.includes("miraos")) {
+    return "miraos_search";
   }
   return "exa_hosted_mcp";
 }
 
 function providerIdForKind(kind: NativeWebSearchProviderKind): string {
-  return kind === "holaboss_search"
-    ? HOLABOSS_WEB_SEARCH_PROVIDER_ID
+  return kind === "miraos_search"
+    ? MIRAOS_WEB_SEARCH_PROVIDER_ID
     : EXA_WEB_SEARCH_PROVIDER_ID;
 }
 
-function hasManagedHolabossSearchBinding(document: Record<string, unknown>): boolean {
+function hasManagedMiraOSSearchBinding(document: Record<string, unknown>): boolean {
   const integrations = asRecord(document.integrations);
-  const holabossIntegration = asRecord(integrations.holaboss);
+  const miraosIntegration = asRecord(integrations.miraos);
   const providers = asRecord(document.providers);
-  const holabossProvider = asRecord(
-    providers.holaboss_model_proxy ?? providers.holaboss,
+  const miraosProvider = asRecord(
+    providers.miraos_model_proxy ?? providers.miraos,
   );
   const runtimePayload = asRecord(document.runtime);
-  const holabossAuthToken = firstNonEmptyString(
-    holabossIntegration.auth_token as string | undefined,
-    holabossProvider.api_key as string | undefined,
+  const miraosAuthToken = firstNonEmptyString(
+    miraosIntegration.auth_token as string | undefined,
+    miraosProvider.api_key as string | undefined,
     document.auth_token as string | undefined,
     document.model_proxy_api_key as string | undefined,
   );
-  const holabossUserId = firstNonEmptyString(
-    holabossIntegration.user_id as string | undefined,
+  const miraosUserId = firstNonEmptyString(
+    miraosIntegration.user_id as string | undefined,
     document.user_id as string | undefined,
   );
-  const holabossSandboxId = firstNonEmptyString(
-    holabossIntegration.sandbox_id as string | undefined,
+  const miraosSandboxId = firstNonEmptyString(
+    miraosIntegration.sandbox_id as string | undefined,
     runtimePayload.sandbox_id as string | undefined,
     document.sandbox_id as string | undefined,
   );
-  return Boolean(holabossAuthToken && holabossUserId && holabossSandboxId);
+  return Boolean(miraosAuthToken && miraosUserId && miraosSandboxId);
 }
 
-function holabossSearchEndpointFromDocument(
+function miraosSearchEndpointFromDocument(
   document: Record<string, unknown>,
 ): string {
   const explicitSearchBaseUrl = firstNonEmptyString(
@@ -233,7 +233,7 @@ function holabossSearchEndpointFromDocument(
     document.searchServiceUrl,
   );
   if (explicitSearchBaseUrl) {
-    return holabossSearchEndpointFromBaseUrl(explicitSearchBaseUrl);
+    return miraosSearchEndpointFromBaseUrl(explicitSearchBaseUrl);
   }
 
   const controlPlaneBaseUrl = firstNonEmptyString(
@@ -241,35 +241,35 @@ function holabossSearchEndpointFromDocument(
     document.controlPlaneBaseUrl,
   );
   if (controlPlaneBaseUrl) {
-    return holabossSearchEndpointFromBaseUrl(controlPlaneBaseUrl, {
+    return miraosSearchEndpointFromBaseUrl(controlPlaneBaseUrl, {
       useSearchServicePort: true,
     });
   }
 
   const providers = asRecord(document.providers);
-  const holabossProvider = asRecord(
-    providers.holaboss_model_proxy ?? providers.holaboss,
+  const miraosProvider = asRecord(
+    providers.miraos_model_proxy ?? providers.miraos,
   );
   const modelProxyBaseUrl = firstNonEmptyString(
-    holabossProvider.base_url,
-    holabossProvider.baseURL,
+    miraosProvider.base_url,
+    miraosProvider.baseURL,
     document.model_proxy_base_url,
     document.modelProxyBaseUrl,
   );
   if (modelProxyBaseUrl) {
-    return holabossSearchEndpointFromModelProxyUrl(modelProxyBaseUrl);
+    return miraosSearchEndpointFromModelProxyUrl(modelProxyBaseUrl);
   }
 
-  return HOLABOSS_WEB_SEARCH_ENDPOINT_URL;
+  return MIRAOS_WEB_SEARCH_ENDPOINT_URL;
 }
 
-function holabossSearchEndpointFromBaseUrl(
+function miraosSearchEndpointFromBaseUrl(
   baseUrl: string,
   _options: { useSearchServicePort?: boolean } = {},
 ): string {
   const normalized = baseUrl.trim().replace(/\/+$/, "");
   if (!normalized) {
-    return HOLABOSS_WEB_SEARCH_ENDPOINT_URL;
+    return MIRAOS_WEB_SEARCH_ENDPOINT_URL;
   }
   if (normalized.endsWith("/api/v1/search/web")) {
     return normalized;
@@ -292,10 +292,10 @@ function holabossSearchEndpointFromBaseUrl(
   }
 }
 
-function holabossSearchEndpointFromModelProxyUrl(modelProxyBaseUrl: string): string {
+function miraosSearchEndpointFromModelProxyUrl(modelProxyBaseUrl: string): string {
   const normalized = modelProxyBaseUrl.trim().replace(/\/+$/, "");
   if (!normalized) {
-    return HOLABOSS_WEB_SEARCH_ENDPOINT_URL;
+    return MIRAOS_WEB_SEARCH_ENDPOINT_URL;
   }
   try {
     const url = new URL(normalized);
@@ -333,28 +333,28 @@ function resolveProviderFromRuntimeConfig(): Partial<ResolvedWebSearchProvider> 
   const document = readRuntimeConfigDocument();
   const config = runtimeWebSearchConfig(document);
   const integrations = asRecord(document.integrations);
-  const holabossIntegration = asRecord(integrations.holaboss);
+  const miraosIntegration = asRecord(integrations.miraos);
   const providers = asRecord(document.providers);
-  const holabossProvider = asRecord(
-    providers.holaboss_model_proxy ?? providers.holaboss,
+  const miraosProvider = asRecord(
+    providers.miraos_model_proxy ?? providers.miraos,
   );
   const runtimePayload = asRecord(document.runtime);
-  const holabossAuthToken = firstNonEmptyString(
-    holabossIntegration.auth_token as string | undefined,
-    holabossProvider.api_key as string | undefined,
+  const miraosAuthToken = firstNonEmptyString(
+    miraosIntegration.auth_token as string | undefined,
+    miraosProvider.api_key as string | undefined,
     document.auth_token as string | undefined,
     document.model_proxy_api_key as string | undefined,
   );
-  const holabossUserId = firstNonEmptyString(
-    holabossIntegration.user_id as string | undefined,
+  const miraosUserId = firstNonEmptyString(
+    miraosIntegration.user_id as string | undefined,
     document.user_id as string | undefined,
   );
-  const holabossOrgId = firstNonEmptyString(
-    holabossIntegration.org_id as string | undefined,
+  const miraosOrgId = firstNonEmptyString(
+    miraosIntegration.org_id as string | undefined,
     document.org_id as string | undefined,
   );
-  const holabossSandboxId = firstNonEmptyString(
-    holabossIntegration.sandbox_id as string | undefined,
+  const miraosSandboxId = firstNonEmptyString(
+    miraosIntegration.sandbox_id as string | undefined,
     runtimePayload.sandbox_id as string | undefined,
     document.sandbox_id as string | undefined,
   );
@@ -364,15 +364,15 @@ function resolveProviderFromRuntimeConfig(): Partial<ResolvedWebSearchProvider> 
     config.providerId as string | undefined,
     config.default_provider as string | undefined,
   );
-  const managedHolabossSearchBinding = hasManagedHolabossSearchBinding(document);
+  const managedMiraOSSearchBinding = hasManagedMiraOSSearchBinding(document);
   const selectedProviderId =
-    configuredProviderId === HOLABOSS_WEB_SEARCH_PROVIDER_ID
-      ? managedHolabossSearchBinding
-        ? HOLABOSS_WEB_SEARCH_PROVIDER_ID
+    configuredProviderId === MIRAOS_WEB_SEARCH_PROVIDER_ID
+      ? managedMiraOSSearchBinding
+        ? MIRAOS_WEB_SEARCH_PROVIDER_ID
         : EXA_WEB_SEARCH_PROVIDER_ID
       : configuredProviderId ||
-        (managedHolabossSearchBinding
-          ? HOLABOSS_WEB_SEARCH_PROVIDER_ID
+        (managedMiraOSSearchBinding
+          ? MIRAOS_WEB_SEARCH_PROVIDER_ID
           : EXA_WEB_SEARCH_PROVIDER_ID);
   const providerPayload = configuredProviderPayload(config, selectedProviderId);
   const providerKind = normalizeProviderKind(
@@ -393,8 +393,8 @@ function resolveProviderFromRuntimeConfig(): Partial<ResolvedWebSearchProvider> 
       config.base_url as string | undefined,
       config.baseURL as string | undefined,
       config.url as string | undefined,
-      providerKind === "holaboss_search"
-        ? holabossSearchEndpointFromDocument(document)
+      providerKind === "miraos_search"
+        ? miraosSearchEndpointFromDocument(document)
         : "",
     ),
     apiKey: firstNonEmptyString(
@@ -404,16 +404,16 @@ function resolveProviderFromRuntimeConfig(): Partial<ResolvedWebSearchProvider> 
       providerPayload.authToken as string | undefined,
       config.api_key as string | undefined,
       config.apiKey as string | undefined,
-      providerKind === "holaboss_search"
-        ? (holabossIntegration.auth_token as string | undefined)
+      providerKind === "miraos_search"
+        ? (miraosIntegration.auth_token as string | undefined)
         : "",
-      providerKind === "holaboss_search"
-        ? (holabossProvider.api_key as string | undefined)
+      providerKind === "miraos_search"
+        ? (miraosProvider.api_key as string | undefined)
         : "",
     ),
-    userId: providerKind === "holaboss_search" ? holabossUserId : "",
-    orgId: providerKind === "holaboss_search" ? holabossOrgId : "",
-    sandboxId: providerKind === "holaboss_search" ? holabossSandboxId : "",
+    userId: providerKind === "miraos_search" ? miraosUserId : "",
+    orgId: providerKind === "miraos_search" ? miraosOrgId : "",
+    sandboxId: providerKind === "miraos_search" ? miraosSandboxId : "",
   };
 }
 
@@ -442,8 +442,8 @@ function resolveWebSearchProvider(
         options.baseUrl,
         shouldUseRuntimeProvider ? runtimeProvider.baseUrl : "",
       ) ||
-      (kind === "holaboss_search"
-        ? HOLABOSS_WEB_SEARCH_ENDPOINT_URL
+      (kind === "miraos_search"
+        ? MIRAOS_WEB_SEARCH_ENDPOINT_URL
         : EXA_WEB_SEARCH_ENDPOINT_URL),
     apiKey: firstNonEmptyString(
       options.apiKey,
@@ -517,8 +517,8 @@ export function webSearchDescription(
   const currentYear = new Date().getFullYear();
   const provider = resolveWebSearchProvider(options);
   const providerLabel =
-    provider.kind === "holaboss_search"
-      ? "configured Holaboss Search"
+    provider.kind === "miraos_search"
+      ? "configured MiraOS Search"
       : provider.apiKey
         ? "configured Exa web search"
         : "hosted Exa web search without authentication";
@@ -722,7 +722,7 @@ async function searchExaHostedMcp(params: {
   };
 }
 
-async function searchHolaboss(params: {
+async function searchMiraOS(params: {
   provider: ResolvedWebSearchProvider;
   query: string;
   numResults: number;
@@ -734,14 +734,14 @@ async function searchHolaboss(params: {
   requestTimeoutMs: number;
   toolCallId?: string | null;
 }): Promise<{ text: string; providerId: string }> {
-  // Fail closed: the Holaboss search service meters per user, and its downstream
-  // model-proxy call now REQUIRES X-Holaboss-User-Id (the backend rejects
+  // Fail closed: the MiraOS search service meters per user, and its downstream
+  // model-proxy call now REQUIRES X-MiraOS-User-Id (the backend rejects
   // unattributed OpenRouter-bound calls). Surface a clear tool error instead of
   // firing a request that would be rejected downstream / go unmetered. (Exa/BYO
   // web search uses searchExa and is unaffected.)
   if (!params.provider.userId) {
     throw new Error(
-      "web_search via Holaboss Search requires a signed-in Holaboss account (no user id resolved)",
+      "web_search via MiraOS Search requires a signed-in MiraOS account (no user id resolved)",
     );
   }
   const headers: Record<string, string> = {
@@ -752,15 +752,15 @@ async function searchHolaboss(params: {
     headers.authorization = `Bearer ${params.provider.apiKey}`;
     headers["x-api-key"] = params.provider.apiKey;
   }
-  headers["X-Holaboss-User-Id"] = params.provider.userId;
+  headers["X-MiraOS-User-Id"] = params.provider.userId;
   if (params.provider.orgId) {
-    headers["X-Holaboss-Org-Id"] = params.provider.orgId;
+    headers["X-MiraOS-Org-Id"] = params.provider.orgId;
   }
   if (params.provider.sandboxId) {
-    headers["X-Holaboss-Sandbox-Id"] = params.provider.sandboxId;
+    headers["X-MiraOS-Sandbox-Id"] = params.provider.sandboxId;
   }
   if (params.toolCallId?.trim()) {
-    headers["X-Holaboss-Tool-Call-Id"] = params.toolCallId.trim();
+    headers["X-MiraOS-Tool-Call-Id"] = params.toolCallId.trim();
   }
   const response = await params.fetchImpl(params.provider.baseUrl, {
     method: "POST",
@@ -790,7 +790,7 @@ async function searchHolaboss(params: {
       ? parseJsonSearchText(await response.json())
       : (await response.text()).trim();
   return {
-    providerId: HOLABOSS_WEB_SEARCH_PROVIDER_ID,
+    providerId: MIRAOS_WEB_SEARCH_PROVIDER_ID,
     text: text || "No search results found. Please try a different query.",
   };
 }
@@ -824,8 +824,8 @@ export async function searchPublicWeb(
     requestTimeoutMs,
     toolCallId: params.toolCallId,
   };
-  if (provider.kind === "holaboss_search") {
-    return searchHolaboss(commonParams);
+  if (provider.kind === "miraos_search") {
+    return searchMiraOS(commonParams);
   }
   return searchExaHostedMcp(commonParams);
 }

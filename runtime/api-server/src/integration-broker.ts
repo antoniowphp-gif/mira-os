@@ -1,4 +1,4 @@
-import { type RuntimeStateStore } from "@holaboss/runtime-state-store";
+import { type RuntimeStateStore } from "@miraos/runtime-state-store";
 
 import { resolveConnectionMerged } from "./integration-connections-merged.js";
 import { validateSignedGrant } from "./grant-signing.js";

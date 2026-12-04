@@ -184,7 +184,7 @@ export function ChatPanel({ layout = "split" }: { layout?: ChatLayout }) {
       const normalized = sessionId.trim();
       if (!normalized) return;
       sessionRequestKeyRef.current += 1;
-      // Leaving any HolaApp surface context — clear it so its API-key gate doesn't
+      // Leaving any MiraApp surface context — clear it so its API-key gate doesn't
       // leak onto this session (same fix as the sidebar's session open).
       setActiveWebAppSurface(null);
       setSessionOpenRequest({
@@ -529,7 +529,7 @@ export function ChatPanel({ layout = "split" }: { layout?: ChatLayout }) {
       }
     >
       {!isCanvas && !effectiveHidden ? <ChatPanelResizeHandle /> : null}
-      {/* When a HolaApp owns this rail, its header must be CONTINUOUS with the
+      {/* When a MiraApp owns this rail, its header must be CONTINUOUS with the
           app surface's own chrome bar (WebAppSurfacePane: h-9 + border-b) so the
           two form one unbroken titlebar across the window — the chat then reads
           as sitting *under* that shared bar rather than as a detached peer. Match
@@ -554,8 +554,8 @@ export function ChatPanel({ layout = "split" }: { layout?: ChatLayout }) {
           />
         </div>
       ) : null}
-      {/* A HolaApp-opened chat is scoped to its app — hide the Outputs + tabs-panel
-          toolbar so the session reads as belonging only to that HolaApp. */}
+      {/* A MiraApp-opened chat is scoped to its app — hide the Outputs + tabs-panel
+          toolbar so the session reads as belonging only to that MiraApp. */}
       {view === "chat" && !effectiveHidden && !activeWebAppSurface ? (
         <ChatHeaderToolbar
           // top-1.5 (6px) centers the size-7 controls on the shared h-10 top-bar

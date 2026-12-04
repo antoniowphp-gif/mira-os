@@ -1,5 +1,5 @@
 {
-  "name": "@holaboss/runtime-channel-gateway",
+  "name": "@miraos/runtime-channel-gateway",
   "private": true,
   "version": "0.1.0",
   "type": "module",

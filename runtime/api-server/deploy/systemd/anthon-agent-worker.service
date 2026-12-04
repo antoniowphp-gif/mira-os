@@ -1,0 +1,19 @@
+[Unit]
+Description=Anthon Agent queue worker
+Wants=network-online.target
+After=network-online.target anthon-agent.service
+
+[Service]
+Type=simple
+# Match these paths and the service user to anthon-agent.service.
+WorkingDirectory=/opt/anthon-agent
+EnvironmentFile=/etc/default/anthon-agent
+Environment=MIRAOS_QUEUE_WORKER_MODE=external
+ExecStart=/usr/bin/node /opt/anthon-agent/runtime/api-server/dist/worker.mjs
+Restart=on-failure
+RestartSec=5s
+KillSignal=SIGTERM
+TimeoutStopSec=5min
+
+[Install]
+WantedBy=multi-user.target

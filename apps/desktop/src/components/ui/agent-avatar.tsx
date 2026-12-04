@@ -1,14 +1,16 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 
+import { miraosLogoUrl } from "@/lib/assetPaths";
 import { cn } from "@/lib/utils";
 
 /**
- * AgentAvatar — circular avatar for the agent. Uses the canonical
- * Hola image. The optional `seed` prop is reserved for future
- * per-agent avatar variants and is currently a no-op.
+ * AgentAvatar — circular avatar for the agent. Uses the bundled Mira mark, so
+ * it renders offline; a remote asset URL would show an empty box on a machine
+ * that cannot reach the marketing host. The optional `seed` prop is reserved
+ * for future per-agent avatar variants and is currently a no-op.
  */
-export const HOLA_AVATAR_URL = "https://assets.holaboss.ai/images/hola.webp";
+export const MIRA_AVATAR_URL = miraosLogoUrl;
 
 const agentAvatarVariants = cva(
   "inline-flex shrink-0 select-none items-center justify-center overflow-hidden bg-fg-6",
@@ -34,14 +36,14 @@ export interface AgentAvatarProps
 export function AgentAvatar({
   seed: _seed,
   size,
-  alt = "Hola",
+  alt = "Mira",
   className,
   ...props
 }: AgentAvatarProps) {
   return (
     <img
       data-slot="agent-avatar"
-      src={HOLA_AVATAR_URL}
+      src={MIRA_AVATAR_URL}
       alt={alt}
       loading="lazy"
       decoding="async"

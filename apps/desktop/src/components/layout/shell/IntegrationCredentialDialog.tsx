@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { getIntegrationLogo } from "@/lib/integrationLogo";
 import type { IntegrationCredentialRequest } from "@/lib/workspaceDesktop";
 import { useWorkspaceDesktop } from "@/lib/workspaceDesktop";
-import { HolaAppIcon } from "./HolaAppIcon";
+import { MiraAppIcon } from "./MiraAppIcon";
 
 /**
  * The credential form for toolkits Composio holds no managed credentials for
@@ -62,7 +62,7 @@ function CredentialForm({ request }: { request: IntegrationCredentialRequest }) 
               <X className="size-3.5" />
             </DialogPrimitive.Close>
 
-            <HolaAppIcon
+            <MiraAppIcon
               hero
               holaAppId={provider}
               iconUrl={getIntegrationLogo(provider).url}
@@ -72,7 +72,7 @@ function CredentialForm({ request }: { request: IntegrationCredentialRequest }) 
               Connect {displayName}
             </DialogPrimitive.Title>
             <DialogPrimitive.Description className="mt-1 max-w-[300px] text-[13px] text-muted-foreground leading-relaxed">
-              {displayName} signs in with your own key rather than a holaOS
+              {displayName} signs in with your own key rather than a MiraOS
               sign-in window. Paste it here and your agent can work in{" "}
               {displayName} on your behalf.
             </DialogPrimitive.Description>

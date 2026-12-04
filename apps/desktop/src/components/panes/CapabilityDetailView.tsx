@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useStartChatDraft } from "@/components/layout/shell/useStartChatDraft";
 import { useConnectedToolkitSlugs } from "@/components/panes/ChatPane/useWorkspaceIntegrationItems";
-import { AppIcon } from "@/components/marketplace/AppIcon";
+import { ConnectionAccounts } from "@/components/layout/shell/ConnectionAccounts";
 import { SimpleMarkdown } from "@/components/marketplace/SimpleMarkdown";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,7 +26,6 @@ import {
 import { readInstalledMcpIds } from "@/lib/localMcpKeys";
 import { installMcp, type McpCatalogEntry } from "@/lib/mcpMarketplace";
 import { remoteApiQuery } from "@/lib/remoteApiQuery";
-import { useIntegrationConnect } from "@/lib/useIntegrationConnect";
 import { composioToolkitSlugForProvider } from "@/lib/workspaceDesktop";
 
 /** A workspace-installed capability record (from capabilities.listInstalled). */
@@ -158,7 +157,7 @@ export function CapabilityDetailView({
       id: mcp.id,
       name: mcp.name,
       mcpUrl: mcp.url,
-      holabossHosted: false,
+      miraosHosted: false,
       requiredKeys: mcp.requiredKeys,
       comingSoon: false,
       verified: true,
@@ -482,14 +481,28 @@ export function CapabilityDetailView({
                 .map((provider) => {
                   const slug = composioToolkitSlugForProvider(provider);
                   return (
-                    <ConnectorRow
-                      connected={isConnected(slug)}
+                    <div
+                      className="rounded-lg border border-border px-3 py-2.5"
                       key={provider}
-                      onConnected={markConnected}
-                      provider={provider}
-                      required={requiredSlugSet.has(slug)}
-                      slug={slug}
-                    />
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+                          {provider}
+                        </span>
+                        {requiredSlugSet.has(slug) ? (
+                          <span className="text-[11px] text-muted-foreground">
+                            Required
+                          </span>
+                        ) : null}
+                      </div>
+                      <ConnectionAccounts
+                        appTitle={provider}
+                        className="mt-2"
+                        onChanged={() => markConnected(slug)}
+                        provider={slug}
+                        workspaceId={workspaceId}
+                      />
+                    </div>
                   );
                 })}
             </div>
@@ -576,67 +589,6 @@ export function CapabilityDetailView({
           </section>
         ) : null}
       </div>
-    </div>
-  );
-}
-
-function ConnectorRow({
-  provider,
-  slug,
-  connected,
-  required,
-  onConnected,
-}: {
-  provider: string;
-  slug: string;
-  connected: boolean;
-  required: boolean;
-  onConnected: (slug: string) => void;
-}) {
-  const { connect, status } = useIntegrationConnect({
-    onDone: () => onConnected(slug),
-  });
-  const connecting = status.kind === "connecting";
-  const errored = status.kind === "error";
-  return (
-    <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
-      <span className="flex min-w-0 items-center gap-2.5">
-        <span className="grid size-6 shrink-0 place-items-center rounded-md bg-background ring-1 ring-border">
-          <AppIcon appId={slug} label={provider} providerId={slug} size="row" />
-        </span>
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate text-sm capitalize text-foreground">
-            {provider}
-          </span>
-          {required ? (
-            <span className="text-[11px] text-muted-foreground">Required</span>
-          ) : null}
-        </span>
-      </span>
-      {connected ? (
-        <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Check className="size-3.5" />
-          Connected
-        </span>
-      ) : (
-        <Button
-          disabled={connecting}
-          onClick={() => void connect({ provider, accountLabel: provider })}
-          size="sm"
-          variant="outline"
-        >
-          {connecting ? (
-            <>
-              <Loader2 className="size-3.5 animate-spin" />
-              Connecting
-            </>
-          ) : errored ? (
-            "Retry"
-          ) : (
-            "Connect"
-          )}
-        </Button>
-      )}
     </div>
   );
 }

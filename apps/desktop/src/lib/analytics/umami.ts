@@ -5,7 +5,17 @@ const UMAMI_WEBSITE_ID = "fcd99465-5997-4653-a519-bc9911c9609b";
 // Umami uses `hostname` to bucket events; pin to a stable virtual host so
 // desktop traffic shows up under one origin in the dashboard regardless of
 // whether the renderer is on file:// (packaged) or localhost (dev).
-const HOSTNAME = "desktop.holaos.ai";
+const HOSTNAME = "desktop.miraos.ai";
+
+/**
+ * Analytics is OFF by default in this fork. The website id above belongs to the
+ * upstream MiraOS property, so shipping it enabled means every fork user's
+ * events (with a device id and user id) land in someone else's dashboard.
+ * Set `VITE_MIRAOS_ANALYTICS=1` at build time to opt back in with your own id.
+ */
+const ANALYTICS_ENABLED =
+  (import.meta.env as unknown as Record<string, string | undefined>)
+    .VITE_MIRAOS_ANALYTICS === "1";
 
 type EventData = Record<
   string,
@@ -60,6 +70,9 @@ async function send(body: SendBody): Promise<void> {
 }
 
 export function trackUmamiEvent(name: string, data?: EventData): void {
+  if (!ANALYTICS_ENABLED) {
+    return;
+  }
   const enriched: EventData = {
     surface: "desktop",
     device_id: getDeviceId(),

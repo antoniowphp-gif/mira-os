@@ -35,7 +35,7 @@ export function NotificationStack() {
       if (target.sessionId) {
         sessionRequestKeyRef.current += 1;
         setChatPanelView("chat");
-        // Navigating to a notification's session leaves any HolaApp surface —
+        // Navigating to a notification's session leaves any MiraApp surface —
         // clear it so its API-key gate doesn't leak onto this session.
         setActiveWebAppSurface(null);
         setChatSessionOpenRequest({

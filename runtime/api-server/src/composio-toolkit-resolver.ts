@@ -1,7 +1,7 @@
 import type {
   IntegrationConnectionRecord,
   RuntimeStateStore,
-} from "@holaboss/runtime-state-store";
+} from "@miraos/runtime-state-store";
 
 import {
   WORKSPACE_DEFAULT_TARGET_TYPE,

@@ -1,0 +1,749 @@
+{
+  "schema_version": "mimosa-task-review/v2",
+  "run_id": "20261204T211314301Z-25296-1e3b6d82a9f4",
+  "run_status": "inconclusive",
+  "errors": [
+    {
+      "stage": "baseline-read",
+      "target": "src/i18n/index.tsx",
+      "reason": "baseline_snapshot_unreadable: file is missing from task baseline"
+    },
+    {
+      "stage": "baseline-read",
+      "target": "src/i18n/types.ts",
+      "reason": "baseline_snapshot_unreadable: file is missing from task baseline"
+    },
+    {
+      "stage": "baseline-read",
+      "target": "src/i18n/locales/en-US.ts",
+      "reason": "baseline_snapshot_unreadable: file is missing from task baseline"
+    },
+    {
+      "stage": "baseline-read",
+      "target": "src/i18n/locales/pt-BR.ts",
+      "reason": "baseline_snapshot_unreadable: file is missing from task baseline"
+    },
+    {
+      "stage": "scan",
+      "target": "src/App.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/components/layout/SettingsScreenRoot.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/i18n/index.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/i18n/types.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/i18n/locales/en-US.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/i18n/locales/pt-BR.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/components/layout/shell/keyboardShortcuts.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/components/layout/shell/Overlays.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "src/components/layout/shell/Sidebar.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "supply-chain-check",
+      "target": ".",
+      "reason": "stop_budget_exhausted: focused supply-chain check was not run before the gate budget"
+    }
+  ],
+  "coverage": {
+    "schema_version": "mimosa-hook-coverage/v1",
+    "status": "partial",
+    "scope": "hook_observed_diff",
+    "baseline": {
+      "complete": true,
+      "captured_files": 529,
+      "candidate_limit": 5000,
+      "truncated": false,
+      "enumeration_error_count": 0,
+      "snapshot_error_count": 0,
+      "compensated_target_count": 6
+    },
+    "change_tracking": {
+      "touched_observed": 2,
+      "touched_retained": 2,
+      "truncated": false,
+      "bash_mutation": true,
+      "bash_discovered": 10,
+      "bash_discovery_limit": 80,
+      "bash_discovery_truncated": false
+    },
+    "candidates": {
+      "eligible_files": 10,
+      "selected_files": 10,
+      "limit": 20,
+      "truncated": false
+    },
+    "scanning": {
+      "required_files": 9,
+      "scanned_files": 0,
+      "skipped_files": 0,
+      "failed_files": 9,
+      "project_checks_required": 1,
+      "project_checks_completed": 0
+    },
+    "notification": {
+      "eligible_findings": 0,
+      "detailed_findings": 0,
+      "detail_limit": 3,
+      "truncated": false
+    },
+    "reason_counts": {
+      "baseline_snapshot_unreadable": 4,
+      "scanner_failed": 9,
+      "stop_budget_exhausted": 1,
+      "project_check_failed": 14
+    },
+    "reasons": [
+      {
+        "code": "baseline_snapshot_unreadable",
+        "stage": "baseline-read",
+        "target": "src/i18n/index.tsx",
+        "detail": "file is missing from task baseline",
+        "affects_completion": true
+      },
+      {
+        "code": "baseline_snapshot_unreadable",
+        "stage": "baseline-read",
+        "target": "src/i18n/types.ts",
+        "detail": "file is missing from task baseline",
+        "affects_completion": true
+      },
+      {
+        "code": "baseline_snapshot_unreadable",
+        "stage": "baseline-read",
+        "target": "src/i18n/locales/en-US.ts",
+        "detail": "file is missing from task baseline",
+        "affects_completion": true
+      },
+      {
+        "code": "baseline_snapshot_unreadable",
+        "stage": "baseline-read",
+        "target": "src/i18n/locales/pt-BR.ts",
+        "detail": "file is missing from task baseline",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/App.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/components/layout/SettingsScreenRoot.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/i18n/index.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/i18n/types.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/i18n/locales/en-US.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/i18n/locales/pt-BR.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/components/layout/shell/keyboardShortcuts.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/components/layout/shell/Overlays.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "src/components/layout/shell/Sidebar.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "stop_budget_exhausted",
+        "stage": "supply-chain-check",
+        "target": ".",
+        "detail": "focused supply-chain check was not run before the gate budget",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "baseline-read",
+        "target": "src/i18n/index.tsx",
+        "detail": "baseline_snapshot_unreadable: file is missing from task baseline",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "baseline-read",
+        "target": "src/i18n/types.ts",
+        "detail": "baseline_snapshot_unreadable: file is missing from task baseline",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "baseline-read",
+        "target": "src/i18n/locales/en-US.ts",
+        "detail": "baseline_snapshot_unreadable: file is missing from task baseline",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "baseline-read",
+        "target": "src/i18n/locales/pt-BR.ts",
+        "detail": "baseline_snapshot_unreadable: file is missing from task baseline",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/App.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/components/layout/SettingsScreenRoot.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/i18n/index.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/i18n/types.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/i18n/locales/en-US.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/i18n/locales/pt-BR.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/components/layout/shell/keyboardShortcuts.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/components/layout/shell/Overlays.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "src/components/layout/shell/Sidebar.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "supply-chain-check",
+        "target": ".",
+        "detail": "stop_budget_exhausted: focused supply-chain check was not run before the gate budget",
+        "affects_completion": true
+      }
+    ],
+    "reasons_truncated": false
+  },
+  "generated_at": "2026-12-04T21:13:14.301Z",
+  "session_id": "sess_0573e207-6c0d-4f5d-8bcb-073807ca2228",
+  "target": ".",
+  "revision": "4684714ee133794cdbb86630e42b7d93447fb2e2",
+  "rules_version": "unavailable",
+  "diff_hash": "2a8169673d3d89ec35012bda2a11cc015923b10b3c39974f0112d0c11678dc91",
+  "diff": {
+    "algorithm": "sha256",
+    "changed_file_count": 10,
+    "changed_files": [
+      {
+        "file": "package.json",
+        "ranges": [
+          {
+            "start": 5,
+            "end": 5
+          }
+        ],
+        "before_hash": "379352f418f1172595f115015af56eaf0c3be89b782f903374e30e5853e18c87",
+        "after_hash": "9855c54ac010368efedb22146d56d105d6f466c8272cd386ea394f47f72bb91d"
+      },
+      {
+        "file": "src/App.tsx",
+        "ranges": [
+          {
+            "start": 17,
+            "end": 17
+          },
+          {
+            "start": 98,
+            "end": 113
+          },
+          {
+            "start": 142,
+            "end": 143
+          }
+        ],
+        "before_hash": "f53125fccc41e91f58bdfd112684c6b42eda6656ccc76c13f113e319b8b4acca",
+        "after_hash": "764afe6571c3c6a3548608e4295bdf76f350bf6fe4e3139fb0c9a3a8186b1da7"
+      },
+      {
+        "file": "src/components/layout/SettingsScreenRoot.tsx",
+        "ranges": [
+          {
+            "start": 52,
+            "end": 53
+          },
+          {
+            "start": 86,
+            "end": 94
+          },
+          {
+            "start": 118,
+            "end": 125
+          },
+          {
+            "start": 128,
+            "end": 128
+          },
+          {
+            "start": 130,
+            "end": 130
+          },
+          {
+            "start": 136,
+            "end": 136
+          },
+          {
+            "start": 138,
+            "end": 138
+          },
+          {
+            "start": 140,
+            "end": 140
+          },
+          {
+            "start": 142,
+            "end": 142
+          },
+          {
+            "start": 144,
+            "end": 144
+          },
+          {
+            "start": 293,
+            "end": 295
+          },
+          {
+            "start": 440,
+            "end": 445
+          },
+          {
+            "start": 479,
+            "end": 479
+          },
+          {
+            "start": 508,
+            "end": 508
+          },
+          {
+            "start": 510,
+            "end": 529
+          },
+          {
+            "start": 531,
+            "end": 532
+          },
+          {
+            "start": 543,
+            "end": 544
+          },
+          {
+            "start": 557,
+            "end": 557
+          },
+          {
+            "start": 560,
+            "end": 561
+          },
+          {
+            "start": 568,
+            "end": 568
+          },
+          {
+            "start": 571,
+            "end": 572
+          },
+          {
+            "start": 579,
+            "end": 579
+          },
+          {
+            "start": 581,
+            "end": 584
+          },
+          {
+            "start": 703,
+            "end": 703
+          },
+          {
+            "start": 708,
+            "end": 710
+          },
+          {
+            "start": 716,
+            "end": 716
+          },
+          {
+            "start": 729,
+            "end": 729
+          },
+          {
+            "start": 732,
+            "end": 732
+          },
+          {
+            "start": 735,
+            "end": 735
+          },
+          {
+            "start": 741,
+            "end": 741
+          },
+          {
+            "start": 748,
+            "end": 748
+          },
+          {
+            "start": 753,
+            "end": 753
+          },
+          {
+            "start": 757,
+            "end": 757
+          },
+          {
+            "start": 761,
+            "end": 761
+          },
+          {
+            "start": 774,
+            "end": 774
+          },
+          {
+            "start": 777,
+            "end": 778
+          },
+          {
+            "start": 853,
+            "end": 856
+          }
+        ],
+        "before_hash": "eefe4dbc2e427b6679f8c7ce6e2f6a71ef50f3056ca2993c2aaf927f65900604",
+        "after_hash": "718c89185925c100e025e1cee91c171f8f28260e70175fe7283074aa494df051"
+      },
+      {
+        "file": "src/components/layout/shell/keyboardShortcuts.ts",
+        "ranges": [
+          {
+            "start": 2,
+            "end": 2
+          },
+          {
+            "start": 38,
+            "end": 39
+          },
+          {
+            "start": 44,
+            "end": 45
+          },
+          {
+            "start": 49,
+            "end": 53
+          },
+          {
+            "start": 56,
+            "end": 56
+          },
+          {
+            "start": 58,
+            "end": 62
+          },
+          {
+            "start": 66,
+            "end": 66
+          },
+          {
+            "start": 68,
+            "end": 70
+          },
+          {
+            "start": 74,
+            "end": 77
+          }
+        ],
+        "before_hash": "7a7e70f194f584409bfc1ee792f4312420761dda712c058a47ccd0adcaf0e6c2",
+        "after_hash": "be35e4bd64c5dd5e960f35dd4793d92e8a9d4356d9d0ded1007da7445cbd64c0"
+      },
+      {
+        "file": "src/components/layout/shell/Overlays.tsx",
+        "ranges": [
+          {
+            "start": 10,
+            "end": 10
+          },
+          {
+            "start": 217,
+            "end": 217
+          },
+          {
+            "start": 221,
+            "end": 221
+          },
+          {
+            "start": 226,
+            "end": 226
+          },
+          {
+            "start": 228,
+            "end": 228
+          },
+          {
+            "start": 233,
+            "end": 233
+          },
+          {
+            "start": 236,
+            "end": 238
+          },
+          {
+            "start": 241,
+            "end": 241
+          }
+        ],
+        "before_hash": "2627d28d070d84f9737cebbe1eab59022e022bde748141295323b22f86853a40",
+        "after_hash": "19c1e29dc044517f9ec7ce3c27f6975b1295051299291ac1dac71b90ca87d2fe"
+      },
+      {
+        "file": "src/components/layout/shell/Sidebar.tsx",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 1
+          },
+          {
+            "start": 1097,
+            "end": 1097
+          },
+          {
+            "start": 1130,
+            "end": 1130
+          },
+          {
+            "start": 1136,
+            "end": 1136
+          },
+          {
+            "start": 1145,
+            "end": 1145
+          },
+          {
+            "start": 1151,
+            "end": 1151
+          },
+          {
+            "start": 1157,
+            "end": 1157
+          },
+          {
+            "start": 1163,
+            "end": 1163
+          },
+          {
+            "start": 1385,
+            "end": 1385
+          },
+          {
+            "start": 1568,
+            "end": 1568
+          },
+          {
+            "start": 1581,
+            "end": 1581
+          }
+        ],
+        "before_hash": "b6485cd607257dae797f0808f1adf73fa716efb7623d8f4b415caac55b4b74b4",
+        "after_hash": "edf5408d5e1bf204328aa39d33099114f3037233c5529e2c0ccf31dcec7581fe"
+      },
+      {
+        "file": "src/i18n/index.tsx",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 203
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "04851e65e60753df85217a0ff11491a18ce152fc0a70d6e0edea2639d48ca102"
+      },
+      {
+        "file": "src/i18n/locales/en-US.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 125
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "857837a8d1fbbdb80db5efdc46366f6a8bd0937640e79d99e36501a29a5f1b24"
+      },
+      {
+        "file": "src/i18n/locales/pt-BR.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 121
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "43a2ce8977610d256c53742e8704267ea8d57f3b6d09a14ed9bec1c90018b6ba"
+      },
+      {
+        "file": "src/i18n/types.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 26
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "49c5c6aaeda12c57573d4f04e78a3cf07b01cc3730b8ae80f4f15a9b0e408673"
+      }
+    ]
+  },
+  "timing": {
+    "started_at": "2026-12-04T21:13:11.312Z",
+    "completed_at": "2026-12-04T21:13:14.301Z",
+    "duration_ms": 2989,
+    "measurement": "hook_wall_clock"
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "model_calls": 0,
+    "measurement": "known-zero"
+  },
+  "telemetry": {
+    "schemaVersion": "mimosa-gate-telemetry/v1",
+    "profile": "gate",
+    "operation": "Stop",
+    "outcome": "partial/INCONCLUSIVE",
+    "latencyMs": 2989,
+    "peakMemoryBytes": 97112064,
+    "memoryMeasurement": "max-observed-process-rss",
+    "scannedFiles": 0,
+    "cache": {
+      "hits": 0,
+      "misses": 0,
+      "measurement": "not-applicable"
+    },
+    "denyCount": 0,
+    "tokens": {
+      "input": 0,
+      "output": 0,
+      "total": 0,
+      "modelCalls": 0,
+      "measurement": "known-zero"
+    }
+  },
+  "finding_count": 0,
+  "rewake_finding_count": 0,
+  "evidence_boundary": {
+    "scan": "candidate",
+    "static_fix_verification": "observed_static_only",
+    "runtime_verification": "not_performed"
+  },
+  "finding_events": [],
+  "findings": [],
+  "artifacts": {
+    "immutable_report": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228-20261204T211314301Z-25296-1e3b6d82a9f4.json",
+    "latest_report": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228.json",
+    "history_summary": ".mimosa/history/run-20261204T211314301Z-25296-1e3b6d82a9f4.json"
+  }
+}

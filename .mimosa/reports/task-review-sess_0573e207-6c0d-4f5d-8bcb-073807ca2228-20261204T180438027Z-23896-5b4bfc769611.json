@@ -1,0 +1,338 @@
+{
+  "schema_version": "mimosa-task-review/v2",
+  "run_id": "20261204T180438027Z-23896-5b4bfc769611",
+  "run_status": "inconclusive",
+  "errors": [
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/panes/ChatPane/ConversationTurns.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/panes/ChatPane/liveTurnReconciliation.test.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "runtime/harness-host/src/pi-document-read-tool.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "runtime/harness-host/src/pi.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "runtime/harness-host/src/remote-tool-operations.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "runtime/harness-host/src/remote-tool-operations.test.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "supply-chain-check",
+      "target": ".",
+      "reason": "stop_budget_exhausted: focused supply-chain check was not run before the gate budget"
+    }
+  ],
+  "coverage": {
+    "schema_version": "mimosa-hook-coverage/v1",
+    "status": "partial",
+    "scope": "hook_observed_diff",
+    "baseline": {
+      "complete": true,
+      "captured_files": 1460,
+      "candidate_limit": 5000,
+      "truncated": false,
+      "enumeration_error_count": 0,
+      "snapshot_error_count": 0,
+      "compensated_target_count": 7
+    },
+    "change_tracking": {
+      "touched_observed": 6,
+      "touched_retained": 6,
+      "truncated": false,
+      "bash_mutation": true,
+      "bash_discovered": 7,
+      "bash_discovery_limit": 80,
+      "bash_discovery_truncated": false
+    },
+    "candidates": {
+      "eligible_files": 7,
+      "selected_files": 7,
+      "limit": 20,
+      "truncated": false
+    },
+    "scanning": {
+      "required_files": 6,
+      "scanned_files": 0,
+      "skipped_files": 0,
+      "failed_files": 6,
+      "project_checks_required": 1,
+      "project_checks_completed": 0
+    },
+    "notification": {
+      "eligible_findings": 0,
+      "detailed_findings": 0,
+      "detail_limit": 3,
+      "truncated": false
+    },
+    "reason_counts": {
+      "scanner_failed": 6,
+      "stop_budget_exhausted": 1,
+      "project_check_failed": 7
+    },
+    "reasons": [
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/panes/ChatPane/ConversationTurns.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/panes/ChatPane/liveTurnReconciliation.test.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "runtime/harness-host/src/pi-document-read-tool.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "runtime/harness-host/src/pi.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "runtime/harness-host/src/remote-tool-operations.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "runtime/harness-host/src/remote-tool-operations.test.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "stop_budget_exhausted",
+        "stage": "supply-chain-check",
+        "target": ".",
+        "detail": "focused supply-chain check was not run before the gate budget",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/panes/ChatPane/ConversationTurns.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/panes/ChatPane/liveTurnReconciliation.test.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "runtime/harness-host/src/pi-document-read-tool.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "runtime/harness-host/src/pi.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "runtime/harness-host/src/remote-tool-operations.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "runtime/harness-host/src/remote-tool-operations.test.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "supply-chain-check",
+        "target": ".",
+        "detail": "stop_budget_exhausted: focused supply-chain check was not run before the gate budget",
+        "affects_completion": true
+      }
+    ],
+    "reasons_truncated": false
+  },
+  "generated_at": "2026-12-04T18:04:38.027Z",
+  "session_id": "sess_0573e207-6c0d-4f5d-8bcb-073807ca2228",
+  "target": ".",
+  "revision": "4684714ee133794cdbb86630e42b7d93447fb2e2",
+  "rules_version": "unavailable",
+  "diff_hash": "39c78dc92010702dd4407c5dace3aee81ab1074bd56f4963d15f0fa233a3e06c",
+  "diff": {
+    "algorithm": "sha256",
+    "changed_file_count": 7,
+    "changed_files": [
+      {
+        "file": "apps/desktop/package.json",
+        "ranges": [
+          {
+            "start": 5,
+            "end": 5
+          }
+        ],
+        "before_hash": "bde2ada043336a1fe2174bb97f0d572abc3cca3a70104cef2f10d29f15814ba8",
+        "after_hash": "2f235ca64cde55389ba7d19d6486526349cad102ecf4e74ecf2ca3fa5498fcaa"
+      },
+      {
+        "file": "apps/desktop/src/components/panes/ChatPane/ConversationTurns.tsx",
+        "ranges": [
+          {
+            "start": 296,
+            "end": 299
+          }
+        ],
+        "before_hash": "75029971378c2dbd36cb36b2d21a95e19bae11fe2e2f4dc3b5d033269f12e234",
+        "after_hash": "3f4f75ca4f5f618234c51693f4f009ecc4d65fbdd42df2df7628e8997d47a6f9"
+      },
+      {
+        "file": "apps/desktop/src/components/panes/ChatPane/liveTurnReconciliation.test.ts",
+        "ranges": [
+          {
+            "start": 83,
+            "end": 93
+          }
+        ],
+        "before_hash": "bb04ac9ea6971420f430504d52f4f79a0fc1c14e0ecbf0ffbc5325c8d88dbf20",
+        "after_hash": "ca43bea3becf9250aa60566c9527fe745b769f87150d7128563fca7d24b8264b"
+      },
+      {
+        "file": "runtime/harness-host/src/pi-document-read-tool.ts",
+        "ranges": [
+          {
+            "start": 10,
+            "end": 10
+          },
+          {
+            "start": 305,
+            "end": 323
+          }
+        ],
+        "before_hash": "dd8645656d8c9a008bdd1e05e4dbfadce4c4bdee27b57afaf6450d89aa401090",
+        "after_hash": "bfbc1114e88ce0fa24dfa88271c774e6e36e3aff2a8790ab4eb640ce941a1a6d"
+      },
+      {
+        "file": "runtime/harness-host/src/pi.ts",
+        "ranges": [
+          {
+            "start": 3325,
+            "end": 3336
+          }
+        ],
+        "before_hash": "8add8241bf3ec4c21571e36c99f009948177bf5619c4eb2bfe507dc875eed7a5",
+        "after_hash": "0975f0e01beb81b4022e262ea18f9256ad13b19371a26c1f38c40d648c24e53b"
+      },
+      {
+        "file": "runtime/harness-host/src/remote-tool-operations.test.ts",
+        "ranges": [
+          {
+            "start": 234,
+            "end": 254
+          }
+        ],
+        "before_hash": "d21464a2b192fea716524f74c3a3a992963641c4e2475a82df8bc7ebb14781f0",
+        "after_hash": "471f63ca4a50bcef6b7e7368d8baa10c06b63480a8fd6f96aaf3ad1ed129e01b"
+      },
+      {
+        "file": "runtime/harness-host/src/remote-tool-operations.ts",
+        "ranges": [
+          {
+            "start": 78,
+            "end": 93
+          },
+          {
+            "start": 136,
+            "end": 142
+          }
+        ],
+        "before_hash": "24760191d518b0723ac6b874a037a1ff7a0498478fe98e2b1c2935f14de52a74",
+        "after_hash": "2897d8b57b01ee48ceed58e988437056c02904610c5bfac5259dc07a35657852"
+      }
+    ]
+  },
+  "timing": {
+    "started_at": "2026-12-04T18:04:34.998Z",
+    "completed_at": "2026-12-04T18:04:38.027Z",
+    "duration_ms": 3029,
+    "measurement": "hook_wall_clock"
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "model_calls": 0,
+    "measurement": "known-zero"
+  },
+  "telemetry": {
+    "schemaVersion": "mimosa-gate-telemetry/v1",
+    "profile": "gate",
+    "operation": "Stop",
+    "outcome": "partial/INCONCLUSIVE",
+    "latencyMs": 3029,
+    "peakMemoryBytes": 97173504,
+    "memoryMeasurement": "max-observed-process-rss",
+    "scannedFiles": 0,
+    "cache": {
+      "hits": 0,
+      "misses": 0,
+      "measurement": "not-applicable"
+    },
+    "denyCount": 0,
+    "tokens": {
+      "input": 0,
+      "output": 0,
+      "total": 0,
+      "modelCalls": 0,
+      "measurement": "known-zero"
+    }
+  },
+  "finding_count": 0,
+  "rewake_finding_count": 0,
+  "evidence_boundary": {
+    "scan": "candidate",
+    "static_fix_verification": "observed_static_only",
+    "runtime_verification": "not_performed"
+  },
+  "finding_events": [],
+  "findings": [],
+  "artifacts": {
+    "immutable_report": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228-20261204T180438027Z-23896-5b4bfc769611.json",
+    "latest_report": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228.json",
+    "history_summary": ".mimosa/history/run-20261204T180438027Z-23896-5b4bfc769611.json"
+  }
+}

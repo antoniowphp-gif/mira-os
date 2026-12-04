@@ -3,14 +3,14 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 
 const root = process.cwd();
-const explicitBin = (process.env.HOLABOSS_PACKAGED_APP_BIN || "").trim();
+const explicitBin = (process.env.MIRAOS_PACKAGED_APP_BIN || "").trim();
 const outRoot = path.join(root, "out");
 
 const candidates = [
   explicitBin,
-  path.join(root, "out", "release", "mac-arm64", "holaOS.app", "Contents", "MacOS", "holaOS"),
-  path.join(root, "out", "release", "mac", "holaOS.app", "Contents", "MacOS", "holaOS"),
-  path.join(root, "out", "release", "win-unpacked", "holaOS.exe")
+  path.join(root, "out", "release", "mac-arm64", "MiraOS.app", "Contents", "MacOS", "MiraOS"),
+  path.join(root, "out", "release", "mac", "MiraOS.app", "Contents", "MacOS", "MiraOS"),
+  path.join(root, "out", "release", "win-unpacked", "MiraOS.exe")
 ].filter(Boolean);
 
 async function localReleaseCandidates() {
@@ -32,9 +32,9 @@ async function localReleaseCandidates() {
     ).sort((left, right) => right.mtimeMs - left.mtimeMs);
 
     return releaseDirs.flatMap(({ directoryPath }) => [
-      path.join(directoryPath, "mac-arm64", "holaOS.app", "Contents", "MacOS", "holaOS"),
-      path.join(directoryPath, "mac", "holaOS.app", "Contents", "MacOS", "holaOS"),
-      path.join(directoryPath, "win-unpacked", "holaOS.exe"),
+      path.join(directoryPath, "mac-arm64", "MiraOS.app", "Contents", "MacOS", "MiraOS"),
+      path.join(directoryPath, "mac", "MiraOS.app", "Contents", "MacOS", "MiraOS"),
+      path.join(directoryPath, "win-unpacked", "MiraOS.exe"),
     ]);
   } catch {
     return [];
@@ -60,17 +60,17 @@ const binaryPath = await firstExisting([
 
 if (!binaryPath) {
   console.error("No packaged app binary found.");
-  console.error("Run `npm run dist:mac` or `npm run dist:win` first, or set HOLABOSS_PACKAGED_APP_BIN to an executable path.");
+  console.error("Run `npm run dist:mac` or `npm run dist:win` first, or set MIRAOS_PACKAGED_APP_BIN to an executable path.");
   process.exit(1);
 }
 
 console.log(`[packaged:run] launching: ${binaryPath}`);
 console.log(
-  `[packaged:run] HOLABOSS_BACKEND_BASE_URL=${
-    process.env.HOLABOSS_BACKEND_BASE_URL || process.env.HOLABOSS_DESKTOP_CONTROL_PLANE_BASE_URL || "(default)"
+  `[packaged:run] MIRAOS_BACKEND_BASE_URL=${
+    process.env.MIRAOS_BACKEND_BASE_URL || process.env.MIRAOS_DESKTOP_CONTROL_PLANE_BASE_URL || "(default)"
   }`
 );
-console.log(`[packaged:run] HOLABOSS_AUTH_BASE_URL=${process.env.HOLABOSS_AUTH_BASE_URL || "(default)"}`);
+console.log(`[packaged:run] MIRAOS_AUTH_BASE_URL=${process.env.MIRAOS_AUTH_BASE_URL || "(default)"}`);
 
 const child = spawn(binaryPath, [], {
   env: process.env,

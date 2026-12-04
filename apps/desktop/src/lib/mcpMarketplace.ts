@@ -1,26 +1,19 @@
-// Typed client for the MCP-server marketplace.
-//
-// The backend serves a catalog of installable MCP servers at
-// `GET /api/v1/apps/mcp-catalog`, reached through the gateway at
-// `/gateway/wapp/mcp-catalog` (same convention as the HolaApp catalog at
-// `/gateway/wapp/catalog`, see webHolaApps.ts). Each entry describes an MCP server the
-// user can attach to their agent — the first is 坚果云 (Nutstore).
+// Typed client for the public MCP Registry.
 //
 // Installing an MCP server is a LOCAL operation: the user pastes the server's required
 // keys (credentials), which are stored ONLY on this machine (localMcpKeys.ts) and handed
-// to the Electron main process over IPC to be written into the local workspace.yaml. No
-// `/gateway/*` call ever carries the keys. This mirrors the existing HolaApp API-key
-// install path (attachCustomMcpServer in electron/main.ts) but is kept separate because
-// the MCP catalog's shape (holabossHosted, requiredKeys[], tools[]) differs from a HolaApp.
+// to the Electron main process over IPC to be written into the local workspace.yaml.
 
-import { bffFetch } from "./bff-fetch-bridge";
 import {
 	clearMcpKeys,
+	clearMcpSpec,
 	markMcpInstalled,
 	markMcpUninstalled,
 	readInstalledMcpIds,
 	readMcpKeys,
+	readMcpSpec,
 	writeMcpKeys,
+	writeMcpSpec,
 } from "./localMcpKeys";
 
 // ── catalog types (mirror the backend McpCatalogEntry contract) ──────────────
@@ -40,6 +33,8 @@ export interface McpRequiredKey {
 	help?: string;
 	/** Masked (password) input + never rendered back once stored. */
 	secret?: boolean;
+	/** Optional registry template, e.g. `Bearer {value}`. */
+	valueTemplate?: string;
 }
 
 export interface McpTool {
@@ -47,7 +42,7 @@ export interface McpTool {
 	description: string;
 }
 
-/** A marketplace card for an installable MCP server, plus the local `installed` flag. */
+/** A registry card for an installable MCP server, plus the local `installed` flag. */
 export interface McpCatalogEntry {
 	id: string;
 	name: string;
@@ -57,19 +52,19 @@ export interface McpCatalogEntry {
 	category?: string;
 	badge?: string;
 	tags?: string[];
-	/** Holaboss-hosted → a PATH like "/mcp/<id>/mcp" (prepend the API base in main);
+	/** MiraOS-hosted → a PATH like "/mcp/<id>/mcp" (prepend the API base in main);
 	 * external → an absolute URL. */
 	mcpUrl: string;
-	/** true → main ALSO attaches the Holaboss session bearer (Authorization header). */
-	holabossHosted: boolean;
+	/** true → main ALSO attaches the MiraOS session bearer (Authorization header). */
+	miraosHosted: boolean;
 	requiredKeys: McpRequiredKey[];
 	/** Optional web surface to open (e.g. the provider's site) for the user to get a key. */
 	surfaceUrl?: string;
 	/** Tool names/descriptions from the server — enumerated into the agent's allowlist. */
 	tools?: McpTool[];
-	/** Shown in the marketplace but greyed / not-installable (backend availability=coming_soon). */
+	/** Shown in the registry but greyed / not-installable. */
 	comingSoon: boolean;
-	/** false = a community (user-uploaded) server, not Holaboss-vetted — install is
+	/** false = a community (user-uploaded) server, not MiraOS-vetted — install is
 	 * gated behind an "unverified — its tools run in your agent" consent prompt. */
 	verified: boolean;
 	/** Local install state (from localMcpKeys), merged in by listMcpCatalog. */
@@ -82,14 +77,14 @@ export interface McpCatalogEntry {
 export interface McpAttachInput {
 	id: string;
 	mcpUrl: string;
-	holabossHosted: boolean;
+	miraosHosted: boolean;
 	headerKeys: Record<string, string>;
 	queryKeys: Record<string, string>;
 	envKeys: Record<string, string>;
 	tools: string[];
 	/** When set, this MCP is OWNED by the app container with this id — main writes
 	 * it to workspace.yaml's `app_servers` (grouped under the app), not the
-	 * standalone `servers` pool. Set for a HolaApp's `hostedMcpInstall`. */
+	 * standalone `servers` pool. Set for a MiraApp's `hostedMcpInstall`. */
 	ownerAppId?: string;
 }
 
@@ -122,6 +117,10 @@ function normalizeRequiredKey(value: unknown): McpRequiredKey | null {
 			? { help: value.help }
 			: {}),
 		...(value.secret === true ? { secret: true } : {}),
+		...(typeof value.valueTemplate === "string" &&
+			value.valueTemplate.split("{value}").length === 2
+			? { valueTemplate: value.valueTemplate }
+			: {}),
 	};
 }
 
@@ -174,11 +173,11 @@ function normalizeMcpEntry(value: unknown): McpCatalogEntry | null {
 		id,
 		name,
 		mcpUrl,
-		holabossHosted: value.holabossHosted === true,
+		miraosHosted: value.miraosHosted === true,
 		requiredKeys,
 		comingSoon: value.comingSoon === true,
-		// Default true unless the backend explicitly marks it unverified (community).
-		verified: value.verified !== false,
+		// Registry entries are unverified unless a trusted local source says otherwise.
+		verified: value.verified === true,
 		installed: false,
 		...(typeof value.description === "string" && value.description.trim()
 			? { description: value.description }
@@ -202,46 +201,174 @@ function normalizeMcpEntry(value: unknown): McpCatalogEntry | null {
 
 // ── catalog fetch ─────────────────────────────────────────────────────────────
 
-async function backendBaseUrl(): Promise<string | null> {
-	const base = (await window.electronAPI.auth.getBackendBaseUrl())?.replace(
-		/\/+$/,
-		"",
-	);
-	return base || null;
+const MCP_REGISTRY_URL = "https://registry.modelcontextprotocol.io/v0/servers";
+const HTTP_HEADER_NAME = /^[!#$%&'*+-.^_`|~0-9A-Za-z]+$/u;
+
+export function readInstalledMcpCatalog(): McpCatalogEntry[] {
+	return readInstalledMcpIds().flatMap((id) => {
+		const entry = normalizeMcpEntry(readMcpSpec(id));
+		return entry && entry.id === id ? [{ ...entry, installed: true }] : [];
+	});
 }
 
-/** Fetch the MCP catalog and merge in this machine's local install state. Returns an
- * empty catalog (and logs why) when it can't be fetched — same posture as the HolaApp
- * catalog. */
-export async function listMcpCatalog(): Promise<McpCatalogEntry[]> {
-	const installed = new Set(readInstalledMcpIds());
-	try {
-		const base = await backendBaseUrl();
-		if (!base) {
-			console.warn("[mcp-marketplace] no backend base URL — empty catalog");
-			return [];
-		}
-		const resp = await bffFetch(`${base}/gateway/wapp/mcp-catalog`);
-		if (!resp.ok) {
-			console.warn(
-				`[mcp-marketplace] GET /gateway/wapp/mcp-catalog → ${resp.status}; empty catalog`,
-			);
-			return [];
-		}
-		const data = (await resp.json()) as { mcps?: unknown };
-		const mcps = Array.isArray(data.mcps)
-			? data.mcps
-					.map(normalizeMcpEntry)
-					.filter((entry): entry is McpCatalogEntry => entry !== null)
-			: [];
-		return mcps.map((entry) => ({
-			...entry,
-			installed: installed.has(entry.id),
-		}));
-	} catch (err) {
-		console.warn("[mcp-marketplace] catalog fetch failed; empty catalog", err);
+function registryRequiredKeys(value: unknown): McpRequiredKey[] | null {
+	if (!Array.isArray(value)) {
 		return [];
 	}
+	const keys: McpRequiredKey[] = [];
+	for (const header of value) {
+		if (!isRecord(header) || header.isRequired !== true) {
+			continue;
+		}
+		const name = typeof header.name === "string" ? header.name.trim() : "";
+		if (!HTTP_HEADER_NAME.test(name)) {
+			return null;
+		}
+		const template = typeof header.value === "string" ? header.value : "";
+		const placeholders = [...template.matchAll(/\{[^{}]+\}/gu)];
+		if (placeholders.length > 1) {
+			return null;
+		}
+		const variable = placeholders[0]?.[0];
+		const valueTemplate = variable
+			? template.replace(variable, "{value}")
+			: undefined;
+		const label =
+			variable?.slice(1, -1) ||
+			(typeof header.description === "string" && header.description.trim()) ||
+			name;
+		keys.push({
+			target: "header",
+			name,
+			label,
+			...(typeof header.description === "string" && header.description.trim()
+				? { help: header.description.trim() }
+				: {}),
+			...(header.isSecret === true ? { secret: true } : {}),
+			...(valueTemplate ? { valueTemplate } : {}),
+		});
+	}
+	return keys;
+}
+
+function normalizeRegistryServer(value: unknown): McpCatalogEntry | null {
+	if (!isRecord(value) || !isRecord(value.server)) {
+		return null;
+	}
+	const server = value.server;
+	const name = typeof server.name === "string" ? server.name.trim() : "";
+	if (!name) {
+		return null;
+	}
+	const officialMetadata =
+		isRecord(value._meta) &&
+		isRecord(value._meta["io.modelcontextprotocol.registry/official"])
+			? value._meta["io.modelcontextprotocol.registry/official"]
+			: null;
+	if (
+		officialMetadata &&
+		(officialMetadata.status !== "active" ||
+			officialMetadata.isLatest === false)
+	) {
+		return null;
+	}
+	const remotes = Array.isArray(server.remotes) ? server.remotes : [];
+	const remote = remotes.find(
+		(candidate) =>
+			isRecord(candidate) && candidate.type === "streamable-http",
+	);
+	if (!isRecord(remote) || typeof remote.url !== "string") {
+		return null;
+	}
+	let parsedUrl: URL;
+	try {
+		parsedUrl = new URL(remote.url);
+	} catch {
+		return null;
+	}
+	if (parsedUrl.protocol !== "https:") {
+		return null;
+	}
+	const requiredKeys = registryRequiredKeys(remote.headers);
+	if (!requiredKeys) {
+		return null;
+	}
+	if (/\{[^{}]+\}/u.test(parsedUrl.toString())) {
+		return null;
+	}
+	const id = `mcp-registry-${encodeURIComponent(name).replace(/%/gu, "_").toLowerCase()}`;
+	const icon = Array.isArray(server.icons)
+		? server.icons.find(
+				(candidate) =>
+					isRecord(candidate) &&
+					typeof candidate.src === "string" &&
+					/^https:\/\//u.test(candidate.src),
+			)
+		: undefined;
+	const repository =
+		isRecord(server.repository) && typeof server.repository.url === "string"
+			? server.repository.url
+			: undefined;
+	const surfaceUrl =
+		typeof server.websiteUrl === "string" &&
+		/^https?:\/\//u.test(server.websiteUrl)
+			? server.websiteUrl
+			: repository;
+	return {
+		id,
+		name:
+			typeof server.title === "string" && server.title.trim()
+				? server.title.trim()
+				: name.split("/").pop() ?? name,
+		mcpUrl: parsedUrl.toString(),
+		miraosHosted: false,
+		requiredKeys,
+		comingSoon: false,
+		verified: false,
+		installed: false,
+		category: "MCP Registry",
+		tags: ["Official Registry"],
+		...(typeof server.description === "string" && server.description.trim()
+			? { description: server.description.trim() }
+			: {}),
+		...(icon && isRecord(icon) && typeof icon.src === "string"
+			? { iconUrl: icon.src }
+			: {}),
+		...(surfaceUrl ? { surfaceUrl } : {}),
+	};
+}
+
+/** Fetch the public MCP Registry and merge in locally cached installed servers. */
+export async function listMcpCatalog(search?: string): Promise<McpCatalogEntry[]> {
+	const installed = new Set(readInstalledMcpIds());
+	const params = new URLSearchParams({ limit: "100", version: "latest" });
+	const normalizedSearch = search?.trim() ?? "";
+	if (normalizedSearch.length >= 3) {
+		params.set("search", normalizedSearch);
+	}
+	const response = await fetch(`${MCP_REGISTRY_URL}?${params.toString()}`, {
+		credentials: "omit",
+		headers: { Accept: "application/json" },
+	});
+	if (!response.ok) {
+		throw new Error(`MCP Registry request failed: ${response.status}`);
+	}
+	const payload: unknown = await response.json();
+	if (!isRecord(payload) || !Array.isArray(payload.servers)) {
+		throw new Error("MCP Registry returned an invalid catalog response.");
+	}
+	const entries = new Map(
+		readInstalledMcpCatalog().map((entry) => [entry.id, entry]),
+	);
+	for (const entry of payload.servers
+		.map(normalizeRegistryServer)
+		.filter((item): item is McpCatalogEntry => item !== null)) {
+		entries.set(entry.id, entry);
+	}
+	return [...entries.values()].map((entry) => ({
+		...entry,
+		installed: installed.has(entry.id),
+	}));
 }
 
 // ── install / uninstall / sync (LOCAL — never hits the gateway) ───────────────
@@ -262,7 +389,9 @@ export function buildAttachInput(
 			continue;
 		}
 		if (key.target === "header") {
-			headerKeys[key.name] = value;
+			headerKeys[key.name] = key.valueTemplate
+				? key.valueTemplate.replace("{value}", value)
+				: value;
 		} else if (key.target === "query") {
 			queryKeys[key.name] = value;
 		} else {
@@ -272,7 +401,7 @@ export function buildAttachInput(
 	return {
 		id: entry.id,
 		mcpUrl: entry.mcpUrl,
-		holabossHosted: entry.holabossHosted,
+		miraosHosted: entry.miraosHosted,
 		headerKeys,
 		queryKeys,
 		envKeys,
@@ -281,9 +410,9 @@ export function buildAttachInput(
 	};
 }
 
-/** Build a synthetic `McpCatalogEntry` from a HolaApp's `hostedMcpInstall` block
+/** Build a synthetic `McpCatalogEntry` from a MiraApp's `hostedMcpInstall` block
  * so the shared MCP install gate (McpInstallDialog) + attach machinery can
- * install an APP's Holaboss-hosted, BYO-credential MCP. The app id is the server
+ * install an APP's MiraOS-hosted, BYO-credential MCP. The app id is the server
  * id; `installMcp(entry, values, app.holaAppId)` then tags it app-owned so it
  * lands in `app_servers` (grouped under its app), not the standalone pool. */
 export function hostedMcpInstallToEntry(app: {
@@ -292,7 +421,7 @@ export function hostedMcpInstallToEntry(app: {
 	iconUrl?: string;
 	hostedMcpInstall: {
 		mcpUrl: string;
-		holabossHosted?: boolean;
+		miraosHosted?: boolean;
 		requiredKeys: McpRequiredKey[];
 		tools?: McpTool[];
 	};
@@ -301,10 +430,10 @@ export function hostedMcpInstallToEntry(app: {
 		id: app.holaAppId,
 		name: app.title,
 		mcpUrl: app.hostedMcpInstall.mcpUrl,
-		holabossHosted: app.hostedMcpInstall.holabossHosted !== false,
+		miraosHosted: app.hostedMcpInstall.miraosHosted !== false,
 		requiredKeys: app.hostedMcpInstall.requiredKeys,
 		comingSoon: false,
-		// A HolaApp's own hosted MCP is Holaboss-official — no consent prompt.
+		// A MiraApp's own hosted MCP is MiraOS-official — no consent prompt.
 		verified: true,
 		installed: false,
 		...(app.iconUrl ? { iconUrl: app.iconUrl } : {}),
@@ -321,14 +450,24 @@ export async function installMcp(
 	values: Record<string, string>,
 	ownerAppId?: string,
 ): Promise<void> {
+	const marketplaceApi = window.electronAPI.mcpMarketplace;
+	if (!marketplaceApi?.install) {
+		throw new Error("The local MCP installer is unavailable.");
+	}
 	writeMcpKeys(entry.id, values);
 	markMcpInstalled(entry.id);
-	await window.electronAPI.mcpMarketplace?.install(
-		buildAttachInput(entry, values, ownerAppId),
-	);
+	writeMcpSpec(entry.id, { ...entry, installed: false });
+	try {
+		await marketplaceApi.install(buildAttachInput(entry, values, ownerAppId));
+	} catch (error) {
+		markMcpUninstalled(entry.id);
+		clearMcpKeys(entry.id);
+		clearMcpSpec(entry.id);
+		throw error;
+	}
 }
 
-/** Attach a HolaApp's hosted MCP (`hostedMcpInstall`) as APP-OWNED: persist its
+/** Attach a MiraApp's hosted MCP (`hostedMcpInstall`) as APP-OWNED: persist its
  * creds locally (for a future re-attach) and attach it to workspace.yaml's
  * `app_servers` (owner_app_id) via a DEDICATED IPC. This bypasses the marketplace
  * install/sync set on purpose — that set is reconciled against the MCP catalog,
@@ -348,13 +487,18 @@ export async function attachAppOwnedMcp(
 
 /** Uninstall an MCP server: detach it from workspace.yaml and forget its local keys. */
 export async function uninstallMcp(id: string): Promise<void> {
+	const marketplaceApi = window.electronAPI.mcpMarketplace;
+	if (!marketplaceApi?.uninstall) {
+		throw new Error("The local MCP uninstaller is unavailable.");
+	}
+	await marketplaceApi.uninstall(id);
 	markMcpUninstalled(id);
 	clearMcpKeys(id);
-	await window.electronAPI.mcpMarketplace?.uninstall(id);
+	clearMcpSpec(id);
 }
 
 /** Re-apply every installed MCP server to main from local state (on catalog load / app
- * restart), so main can hold the resolved configs and refresh the Holaboss session bearer
+ * restart), so main can hold the resolved configs and refresh the MiraOS session bearer
  * per turn — mirroring holaApps:sync. */
 export async function syncInstalledMcps(
 	catalog: McpCatalogEntry[],
@@ -365,9 +509,9 @@ export async function syncInstalledMcps(
 	await window.electronAPI.mcpMarketplace?.sync(configs);
 }
 
-/** Re-apply every installed APP-OWNED hosted MCP (a HolaApp's `hostedMcpInstall`,
+/** Re-apply every installed APP-OWNED hosted MCP (a MiraApp's `hostedMcpInstall`,
  * e.g. jianguoyun) to main from local state, so main holds the resolved configs and
- * refreshes the Holaboss session bearer per turn — the app-owned twin of
+ * refreshes the MiraOS session bearer per turn — the app-owned twin of
  * `syncInstalledMcps`, kept on its OWN track (never catalog-reconciled, so it can't
  * be detached by the standalone marketplace sync). Torn down with the app on uninstall. */
 export async function syncInstalledAppHostedMcps(
@@ -378,12 +522,12 @@ export async function syncInstalledAppHostedMcps(
 		installed: boolean;
 		hostedMcpInstall?: {
 			mcpUrl: string;
-			holabossHosted?: boolean;
+			miraosHosted?: boolean;
 			requiredKeys: McpRequiredKey[];
 			tools?: McpTool[];
 		};
 	}[],
-	// App-owned MCPs from LOCAL custom HolaApps (localCustomHolaApps) — already
+	// App-owned MCPs from LOCAL custom MiraApps (localCustomMiraApps) — already
 	// resolved. Folded into the SAME syncAppOwned set because that set is reconciled
 	// (entries not in it are detached), so hosted + custom must sync together.
 	extraAppOwned: McpAttachInput[] = [],

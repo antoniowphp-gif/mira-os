@@ -1,4 +1,4 @@
-import { Button } from "@holaboss/ui"
+import { Button } from "@miraos/ui"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 
 type Props = {

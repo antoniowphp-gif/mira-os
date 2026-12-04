@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "mimosa-finding-ledger-batch/v1",
+  "batchId": "posttooluse-f2201f4098ff59757dd105d9a09c99b0",
+  "runId": null,
+  "runStatus": "completed",
+  "coverage": {
+    "status": "complete",
+    "reasons": []
+  },
+  "source": {
+    "component": "zcode-hook",
+    "operationId": "PostToolUse"
+  },
+  "revision": null,
+  "diffHash": null,
+  "rulesVersion": null,
+  "sessionHash": "f204802124db5e939ec97c801bfd453004748902f13178b19548c07d283cc688",
+  "reportRef": null,
+  "events": [
+    {
+      "eventId": "hook-64984506089f050957c3a2e43b18fee4",
+      "findingId": "mimosa-45a69426360c9ba68f7ed447",
+      "type": "finding_observed",
+      "at": "2026-12-03T14:49:09.675Z",
+      "identity": {
+        "projectRelativeFile": "apps/desktop/electron/main.ts",
+        "ruleId": "security",
+        "codeEvidenceHash": "c290367821a67f6f490c8dee014a194954a93d7b8cb86fa5e5b93bf884a585ef",
+        "confidence": "stable"
+      },
+      "scope": "direct",
+      "line": 25498,
+      "endLine": 25498,
+      "reasonCode": "advisory",
+      "reportedToAgent": true,
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "evidenceHash": "c290367821a67f6f490c8dee014a194954a93d7b8cb86fa5e5b93bf884a585ef"
+      },
+      "sequence": 0
+    }
+  ],
+  "observedFindingIds": [],
+  "verifiedFiles": [],
+  "recordedAt": "2026-12-03T14:49:11.003Z"
+}

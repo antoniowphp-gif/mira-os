@@ -1,11 +1,11 @@
 ---
 title: Model Configuration
-description: How holaOS Desktop configures model providers and routing.
+description: How MiraOS Desktop configures model providers and routing.
 ---
 
 ![Model Settings](/images/model-settings.png)
 
-holaOS ships with a default model setup. In most cases, you do not need to edit `runtime-config.json` by hand, because the desktop app already exposes the main configuration surfaces for provider connection, managed model catalogs, background tasks, recall embeddings, image generation, and web search.
+MiraOS ships with a default model setup. In most cases, you do not need to edit `runtime-config.json` by hand, because the desktop app already exposes the main configuration surfaces for provider connection, managed model catalogs, background tasks, recall embeddings, image generation, and web search.
 
 This page is the configuration reference for operators and builders. For the Electron IPC path, runtime model-catalog refresh flow, queued `thinking_value` handoff, and other execution internals, continue into [Desktop Internals](/docs/contribute/desktop/internals) and [Runtime APIs](/docs/contribute/runtime/apis).
 
@@ -20,35 +20,35 @@ The OSS runtime supports the following provider kinds:
 
 | Provider kind | Best fit | Notes |
 | --- | --- | --- |
-| `holaboss_proxy` | holaOS-managed setups | Uses the holaOS runtime binding and managed model catalog instead of a local seed list. |
+| `miraos_proxy` | MiraOS-managed setups | Uses the MiraOS runtime binding and managed model catalog instead of a local seed list. |
 | `openai_compatible` | OpenAI-style APIs | Best when you already have an OpenAI-style endpoint. Covers OpenAI, Ollama, MiniMax, and many self-hosted compatible APIs. |
 | `google_compatible` | Gemini via the Google OpenAI-compat path | Uses the Google compatibility surface instead of the generic OpenAI-compatible routing path. |
 | `anthropic_native` | Anthropic accounts and native workflows | Good when you want the provider's own integration path. |
 | `openrouter` | Model experimentation and broad access | Useful when you want to swap models without changing the rest of the setup. |
 
-Desktop currently exposes only holaOS Proxy in `Settings -> Model Providers`. The broader provider kinds below still describe lower-level runtime capabilities and legacy config shapes, but they are no longer first-class desktop provider choices.
+Desktop exposes two provider surfaces in `Settings -> Model Providers`: the MiraOS Proxy, and a local provider form for OpenAI-compatible endpoints that runs on your own account instead of the managed plan. The broader provider kinds below still describe lower-level runtime capabilities and legacy config shapes; the local form only writes `openai_compatible` entries.
 
 ## In-app setup
 
-holaOS already provides model configuration in the desktop app:
+MiraOS already provides model configuration in the desktop app:
 
 - open `Settings -> Model Providers`
-- connect holaOS Proxy
+- connect MiraOS Proxy, or fill in the local provider form (provider id, API host, model, and API key) and save it
 - use the `Background tasks` panel to choose one connected provider and model for recall selection, finalization, and other background LLM tasks
 - use the `Recall embeddings` panel to leave vector-assisted recall on `Automatic` or choose an explicit embedding-capable provider and model
 - use the `Image generation` panel to choose an image-capable provider and model for runtime image generation
 - use the `Defaults` panel to leave `Subagent model` on `Follow composer` or choose a fixed override for hidden delegated and scheduled subagent runs
-- use the `Web search` panel to choose Holaboss Search or Exa and provide a search API key when needed
+- use the `Web search` panel to choose MiraOS Search or Exa and provide a search API key when needed
 - saved changes update `runtime-config.json`, and the chat model picker uses the configured provider models
 
-holaOS-managed sessions can inject managed background, embedding, and image defaults through the runtime binding. The desktop UI now assumes holaOS Proxy is the only provider surface and derives its model suggestions from the managed catalog plus the shipped Holaboss fallback metadata.
+MiraOS-managed sessions can inject managed background, embedding, and image defaults through the runtime binding. The desktop UI now assumes MiraOS Proxy is the only provider surface and derives its model suggestions from the managed catalog plus the shipped MiraOS fallback metadata.
 
 ## Catalog-driven chat models
 
 The current desktop no longer treats chat models as only freeform strings.
 
-- The shipped fallback catalog in `apps/desktop/shared/model-catalog.ts` now describes holaOS Proxy models only.
-- Signed-in holaOS-managed sessions can also fetch a managed runtime model catalog from the control plane.
+- The shipped fallback catalog in `apps/desktop/shared/model-catalog.ts` now describes MiraOS Proxy models only.
+- Signed-in MiraOS-managed sessions can also fetch a managed runtime model catalog from the control plane.
 - The desktop merges that managed catalog with the locally persisted `runtime-config.json` and exposes the result as `providerModelGroups` in the runtime-config snapshot.
 - Managed defaults for background tasks, embeddings, and image generation are also carried with that snapshot as `defaultBackgroundModel`, `defaultEmbeddingModel`, and `defaultImageModel`.
 
@@ -57,6 +57,18 @@ In practice, that means the model picker and settings UI are both catalog-aware:
 - `Settings -> Model Providers` uses the catalog to seed provider defaults and suggestions.
 - The chat composer uses the resolved provider groups to show only the models that are actually available for the current runtime.
 - Deprecated or unsupported model ids are filtered before they reach the renderer.
+
+### Local provider model discovery
+
+A local `openai_compatible` provider is not shipped with a seed list, so Settings asks the provider itself instead of making you type model ids:
+
+- fill in the API host (and the API key when the provider requires one), then choose `Load models`
+- the desktop requests `GET {base_url}/models`, adding the `/v1` segment when the host omits it — `https://api.openai.com` and `https://api.openai.com/v1` both resolve to the same catalogue route
+- the response is read in the shapes providers actually return: `{ "data": [{ "id": … }] }` for OpenAI-style endpoints, `{ "models": [{ "name": … }] }` for Ollama's OpenAI-compat route, or a bare array
+- the `Model` field becomes a picker over the discovered ids; it stays a free-text field until a catalogue loads, so a provider with a private or unreachable list still works
+- saving writes every discovered model into `models`, not just the selected one, so the chat composer lists the provider's whole catalogue
+
+Editing the API host clears the loaded catalogue, because a list fetched from another endpoint must not be saved against the new one. A failed request reports the provider's own status (unreachable host, `HTTP 401`, non-JSON body) and leaves the previous configuration untouched.
 
 ## Reasoning effort in chat
 
@@ -77,11 +89,11 @@ The shipped fallback catalog currently exposes these reasoning controls:
 
 | Provider / model | Reasoning values |
 | --- | --- |
-| `holaboss_model_proxy/gpt-5.4` | `none`, `low`, `medium`, `high`, `xhigh` |
-| `holaboss_model_proxy/gpt-5.5` | `none`, `low`, `medium`, `high`, `xhigh` |
-| `holaboss_model_proxy/gpt-5.3-codex` | `low`, `medium`, `high`, `xhigh` |
+| `miraos_model_proxy/gpt-5.4` | `none`, `low`, `medium`, `high`, `xhigh` |
+| `miraos_model_proxy/gpt-5.5` | `none`, `low`, `medium`, `high`, `xhigh` |
+| `miraos_model_proxy/gpt-5.3-codex` | `low`, `medium`, `high`, `xhigh` |
 
-The managed holaOS catalog can provide explicit reasoning metadata. If it does not, the desktop falls back to the shipped Holaboss proxy metadata for known GPT-5 family models.
+The managed MiraOS catalog can provide explicit reasoning metadata. If it does not, the desktop falls back to the shipped MiraOS proxy metadata for known GPT-5 family models.
 
 ## Customization mode
 
@@ -115,7 +127,7 @@ By default, `runtime-config.json` lives at:
 
 You can override that path with:
 
-- `HOLABOSS_RUNTIME_CONFIG_PATH`
+- `MIRAOS_RUNTIME_CONFIG_PATH`
 
 ## Important settings
 
@@ -151,7 +163,7 @@ You can override that path with:
   - configured default provider for unprefixed model ids
 - `runtime.default_model`
   - default model selection
-- `HOLABOSS_DEFAULT_MODEL`
+- `MIRAOS_DEFAULT_MODEL`
   - environment override for the default model
 
 There is no `runtime.thinking_value` field. Reasoning effort is chosen per run in the chat composer and queued with the session input.
@@ -160,19 +172,19 @@ There is no `runtime.thinking_value` field. Reasoning effort is chosen per run i
 
 The current built-in background task defaults are:
 
-- `holaboss_model_proxy`: `gpt-5.4`
+- `miraos_model_proxy`: `gpt-5.4`
 
 ## Recall embedding defaults
 
 When `Recall embeddings` is left on `Automatic`, runtime chooses the first configured provider that has a built-in embedding default. If you configure it explicitly, the current built-in embedding defaults are:
 
-- `holaboss_model_proxy`: `text-embedding-3-small`
+- `miraos_model_proxy`: `text-embedding-3-small`
 
 ## Image generation provider defaults
 
 The desktop currently exposes image generation only for the providers that can resolve an image-capable model in the shipped UI:
 
-- `holaboss_model_proxy`: managed catalog / runtime-binding defaults when available
+- `miraos_model_proxy`: managed catalog / runtime-binding defaults when available
 
 There are no additional desktop-configurable provider surfaces for image generation.
 
@@ -182,10 +194,10 @@ The native `web_search` tool reads a top-level `web_search` block from `runtime-
 
 The desktop currently exposes:
 
-- `holaboss_search`
+- `miraos_search`
   - default endpoint: the runtime binding's control-plane base URL plus `/api/v1/search/web`
-  - production fallback endpoint: `https://api.holaboss.ai/api/v1/search/web`
-  - API key is optional when the runtime has a signed-in Holaboss binding
+  - production fallback endpoint: `https://api.miraos.ai/api/v1/search/web`
+  - API key is optional when the runtime has a signed-in MiraOS binding
 - `exa`
   - default endpoint: `https://mcp.exa.ai/mcp`
   - API key is optional for the hosted MCP path, but can be provided for your own Exa quota
@@ -223,11 +235,11 @@ The runtime also treats unprefixed `claude...` model ids as Anthropic models. If
     }
   },
   "web_search": {
-    "provider": "holaboss_search",
+    "provider": "miraos_search",
     "providers": {
-      "holaboss_search": {
-        "kind": "holaboss_search",
-        "base_url": "https://api.holaboss.ai/api/v1/search/web"
+      "miraos_search": {
+        "kind": "miraos_search",
+        "base_url": "https://api.miraos.ai/api/v1/search/web"
       },
       "exa": {
         "kind": "exa_hosted_mcp",
@@ -294,7 +306,7 @@ The runtime also treats unprefixed `claude...` model ids as Anthropic models. If
 
 Provider `kind` values supported by the runtime resolver:
 
-- `holaboss_proxy`
+- `miraos_proxy`
 - `openai_compatible`
 - `google_compatible`
 - `anthropic_native`
@@ -313,12 +325,13 @@ ollama pull llama3.1:8b
 
 3. Launch the desktop app.
 4. Open `Settings -> Model Providers`.
-5. Connect `Ollama` with:
+5. Fill in the local provider form and connect `Ollama`:
+   - provider id: `ollama_direct`
    - base URL: `http://localhost:11434/v1`
    - API key: `ollama`
-   - models: `llama3.1:8b`
-6. Open a workspace chat and select `ollama_direct/llama3.1:8b`.
-7. Send this prompt:
+6. Choose `Load models` and select `llama3.1:8b` from the picker, then save the provider.
+7. Open a workspace chat and select `ollama_direct/llama3.1:8b`.
+8. Send this prompt:
 
 ```text
 Reply with exactly: OK
@@ -342,9 +355,9 @@ curl http://localhost:11434/v1/chat/completions \
 ## Environment overrides
 
 ```bash
-export HOLABOSS_MODEL_PROXY_BASE_URL="https://your-proxy.example/api/v1/model-proxy"
-export HOLABOSS_SANDBOX_AUTH_TOKEN="your-proxy-token"
-export HOLABOSS_DEFAULT_MODEL="anthropic/claude-sonnet-4-6"
+export MIRAOS_MODEL_PROXY_BASE_URL="https://your-proxy.example/api/v1/model-proxy"
+export MIRAOS_SANDBOX_AUTH_TOKEN="your-proxy-token"
+export MIRAOS_DEFAULT_MODEL="anthropic/claude-sonnet-4-6"
 ```
 
 These environment variables override the file-based values above. `sandbox_id` is still the current field name in `runtime-config.json`.

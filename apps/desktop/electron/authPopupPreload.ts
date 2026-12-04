@@ -106,7 +106,7 @@ type UiSettingsPaneSection =
   | "submissions";
 
 const INTERNAL_DEV_BACKEND_OVERRIDES_ENABLED =
-  Boolean(process.env.VITE_DEV_SERVER_URL) || process.env.HOLABOSS_INTERNAL_DEV?.trim() === "1";
+  Boolean(process.env.VITE_DEV_SERVER_URL) || process.env.MIRAOS_INTERNAL_DEV?.trim() === "1";
 const normalizeBaseUrl = (value: string): string => value.trim().replace(/\/+$/, "");
 const configuredRemoteBaseUrl = (...envNames: string[]): string => {
   for (const envName of envNames) {
@@ -132,9 +132,9 @@ const serviceBaseUrlFromHost = (baseUrl: string, port: number): string => {
     return "";
   }
 };
-const BACKEND_BASE_URL = configuredRemoteBaseUrl("HOLABOSS_BACKEND_BASE_URL");
+const BACKEND_BASE_URL = configuredRemoteBaseUrl("MIRAOS_BACKEND_BASE_URL");
 const CONTROL_PLANE_BASE_URL =
-  configuredRemoteBaseUrl("HOLABOSS_DESKTOP_CONTROL_PLANE_BASE_URL") ||
+  configuredRemoteBaseUrl("MIRAOS_DESKTOP_CONTROL_PLANE_BASE_URL") ||
   serviceBaseUrlFromHost(BACKEND_BASE_URL, 3060);
 const DEFAULT_MODEL_PROXY_BASE_URL = CONTROL_PLANE_BASE_URL ? `${CONTROL_PLANE_BASE_URL}/api/v1/model-proxy` : "";
 const DEFAULT_RUNTIME_MODEL = "openai/gpt-5.4";

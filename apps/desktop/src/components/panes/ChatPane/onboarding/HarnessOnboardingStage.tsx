@@ -1,11 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { HarnessAvatar } from "@/components/harness/HarnessAvatar";
-import {
-	CODE_PLAN_HINT,
-	isBetaHarness,
-	usesExternalCodePlan,
-} from "@/components/harness/harnessMeta";
+import { isBetaHarness } from "@/components/harness/harnessMeta";
 import {
 	type HarnessReadinessRecord,
 	useHarnessReadiness,
@@ -22,7 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 import { OnboardingStageLayout } from "./OnboardingStageLayout";
 
-// The runtime marks its always-on built-in brain (Hola / pi) with this
+// The runtime marks its always-on built-in brain (Mira / pi) with this
 // detection sentinel — it has no binary to find on PATH.
 const BUILT_IN_DETECTION = "in-process";
 
@@ -73,11 +69,11 @@ interface HarnessOnboardingStageProps {
 /**
  * Stage 3: optional "bring your own agent". Splits the catalogue into three
  * clearly-labelled buckets so the states don't blur together:
- *   • Built-in — Hola, always ready
+ *   • Built-in — Mira, always ready
  *   • On this Mac — installed CLIs; each needs a live **Verify** to confirm it
  *     actually launches + authenticates (green = verified, not merely detected)
  *   • Not installed — agents we support that aren't on this machine yet
- * Optional throughout: Hola is built in, so Finish is always enabled.
+ * Optional throughout: Mira is built in, so Finish is always enabled.
  */
 export function HarnessOnboardingStage({
 	stageIndex,
@@ -106,7 +102,7 @@ export function HarnessOnboardingStage({
 		return { builtIn: b, detected: d, notInstalled: n };
 	}, [harnesses]);
 
-	// "Verified" = usable with confidence: the built-in Hola, plus any detected
+	// "Verified" = usable with confidence: the built-in Mira, plus any detected
 	// agent a connection test has confirmed.
 	const verifiedCount = useMemo(
 		() =>
@@ -144,7 +140,7 @@ export function HarnessOnboardingStage({
 							Bring your own agent
 						</h2>
 						<p className="max-w-[440px] text-[13.5px] text-muted-foreground leading-[1.55]">
-							Hola is built in and always ready. The agent CLIs on this Mac just
+							Mira is built in and always ready. The agent CLIs on this Mac just
 							need a quick <span className="text-foreground/80">Verify</span>.
 							Anything not installed can be added later.
 						</p>
@@ -203,7 +199,7 @@ export function HarnessOnboardingStage({
 			onBack={onBack}
 			onPrimaryAction={onFinish}
 			onSkip={onSkip}
-			// Optional — Hola is always available, so never block finishing.
+			// Optional — Mira is always available, so never block finishing.
 			primaryActionDisabled={false}
 			primaryActionLabel="Finish"
 			right={<AgentsLegend verifiedCount={verifiedCount} />}
@@ -378,11 +374,6 @@ function AgentCard({
 							Beta
 						</span>
 					) : null}
-					{usesExternalCodePlan(entry.id) ? (
-						<span className="shrink-0 whitespace-nowrap text-[11px] text-muted-foreground">
-							{CODE_PLAN_HINT}
-						</span>
-					) : null}
 				</div>
 				<div
 					className={cn(
@@ -491,7 +482,7 @@ function AgentsLegend({ verifiedCount }: { verifiedCount: number }) {
 						</LegendSwatch>
 					}
 					label="Built-in"
-					desc="Hola — always ready, no setup"
+					desc="Mira — always ready, no setup"
 				/>
 				<LegendRow
 					swatch={

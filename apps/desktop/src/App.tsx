@@ -6,7 +6,6 @@ import { Toaster } from "sonner";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { WindowsTitlebarControls } from "@/components/layout/WindowsTitlebarControls";
 import { AppShell } from "@/components/layout/shell";
-import { RewardCompletionNotifier } from "@/components/layout/shell/RewardCompletionNotifier";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import {
   identifyUmamiUser,
@@ -15,18 +14,19 @@ import {
 import { installRendererAuthCacheListeners } from "@/lib/app-sdk-client";
 import { useDesktopAuthSession } from "@/lib/auth/authClient";
 import { TooltipProvider } from "./components/ui/tooltip";
+import { I18nProvider } from "./i18n";
 
 // localStorage keys we used to write but no longer do. Cleaned up on
 // boot so they don't sit forever as dead bytes.
-//   - "holaboss-new-layout-shell-v1": the experimental shell toggle that's
+//   - "miraos-new-layout-shell-v1": the experimental shell toggle that's
 //     gone now that the new shell is the only shell.
-//   - "holaboss-theme-v1": the legacy combined "<variant>-<scheme>" theme
+//   - "miraos-theme-v1": the legacy combined "<variant>-<scheme>" theme
 //     string. The shell now reads color-scheme + theme-variant separately;
 //     useSettingsState backfills the split form from this key on first run
 //     before we drop it here.
 const RETIRED_STORAGE_KEYS = [
-  "holaboss-new-layout-shell-v1",
-  "holaboss-theme-v1",
+  "miraos-new-layout-shell-v1",
+  "miraos-theme-v1",
 ] as const;
 
 function UmamiIdentity() {
@@ -95,20 +95,22 @@ function App() {
 
   return (
     <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <MotionConfig reducedMotion="user">
-          <TooltipProvider>
-            {/* Mounted outside RequireAuth so the frameless Windows window
-                always has minimize/restore/close — including on the boot
-                splash and sign-in gate. No-op on macOS/Linux. */}
-            <WindowsTitlebarControls />
-            <RequireAuth>
-              <UmamiIdentity />
-              <AppShell />
-              <RewardCompletionNotifier />
-            </RequireAuth>
-          </TooltipProvider>
-        </MotionConfig>
+      {/* Outermost: the sign-in gate and the boot splash are translated too, so
+          the provider must wrap everything the user can see. */}
+      <I18nProvider>
+        <QueryClientProvider client={queryClient}>
+          <MotionConfig reducedMotion="user">
+            <TooltipProvider>
+              {/* Mounted outside RequireAuth so the frameless Windows window
+                  always has minimize/restore/close — including on the boot
+                  splash and sign-in gate. No-op on macOS/Linux. */}
+              <WindowsTitlebarControls />
+              <RequireAuth>
+                <UmamiIdentity />
+                <AppShell />
+              </RequireAuth>
+            </TooltipProvider>
+          </MotionConfig>
         {/*
           Sonner mounts its toast container inline (no React portal), so
           a `position: fixed` ancestor with `transform`, `filter`, or
@@ -137,7 +139,8 @@ function App() {
           />,
           document.body,
         )}
-      </QueryClientProvider>
+        </QueryClientProvider>
+      </I18nProvider>
     </ErrorBoundary>
   );
 }

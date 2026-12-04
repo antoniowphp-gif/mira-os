@@ -68,9 +68,9 @@ test("empty state keeps the decorated icon and offers both creation paths as pee
 
   assert.match(source, /function AutomationsEmptyState\(/);
   assert.match(source, /icon=\{CalendarClock\}[\s\S]*?decorated[\s\S]*?title="No automations yet"/);
-  assert.match(source, /description="Tasks Hola runs for you automatically, on a schedule\."/);
+  assert.match(source, /description="Tasks Mira runs for you automatically, on a schedule\."/);
   assert.match(source, /onClick=\{onCreateWithHola\}/);
-  assert.match(source, /Create with Hola/);
+  assert.match(source, /Create with Mira/);
   assert.match(source, /<span className="text-muted-foreground"> or <\/span>/);
   assert.match(source, /onClick=\{onSetUpManually\}/);
   assert.match(source, /set up manually/);
@@ -87,7 +87,7 @@ test("examples preview first and only spend a chat turn on explicit request", as
   );
   // "Set up" prefills the manual dialog — no conversation is consumed.
   assert.match(source, /setManualPrefill\(\{\s*name: example\.name,\s*instruction: example\.instruction,\s*cron: example\.cron,\s*\}\);/);
-  // The Hola-interview path survives as the explicit opt-in.
+  // The Mira-interview path survives as the explicit opt-in.
   assert.match(source, /startAutomationCreation\(example\.draftPrompt\);/);
 });
 
@@ -96,7 +96,7 @@ test("curated examples are outcome-named and include a zero-integration option",
 
   assert.match(examples, /id: "news-watch"/);
   assert.match(examples, /draftPrompt:/);
-  // Prompts hand intent to Hola rather than auto-creating.
+  // Prompts hand intent to Mira rather than auto-creating.
   assert.match(examples, /Ask me/);
 });
 

@@ -11,7 +11,6 @@ import {
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { Badge } from "@/components/ui/badge";
 import * as modelCatalog from "../../../shared/model-catalog.js";
-import { BillingSummaryCard } from "@/components/billing/BillingSummaryCard";
 import { Button } from "@/components/ui/button";
 import { StatusDot } from "@/components/ui/status-dot";
 import {
@@ -20,7 +19,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useDesktopAuthSession, type AuthSession } from "@/lib/auth/authClient";
-import { useDesktopBilling } from "@/lib/billing/useDesktopBilling";
 import { useWorkspaceDesktop } from "@/lib/workspaceDesktop";
 import {
   SettingsCard,
@@ -31,7 +29,7 @@ import {
 } from "@/components/settings";
 
 const AUTH_BROWSER_SIGN_IN_MESSAGE =
-  "Sign-in opened in the browser. Complete the flow on the holaOS sign-in page.";
+  "Sign-in opened in the browser. Complete the flow on the MiraOS sign-in page.";
 
 // How long to wait for the runtime binding to land before we stop showing an
 // open-ended spinner and surface an explicit, recoverable "connection failed"
@@ -261,7 +259,6 @@ function sessionInitials(session: AuthSession | null): string {
 
 export function AuthPanel() {
   const sessionState = useDesktopAuthSession();
-  const billingState = useDesktopBilling();
   const { runtimeConfig: sharedRuntimeConfig } = useWorkspaceDesktop();
   const session = sessionState.data;
   const [runtimeConfig, setRuntimeConfig] =
@@ -350,28 +347,30 @@ export function AuthPanel() {
   const isSignedIn = Boolean(sessionUserId(session));
 
   // Auto-pick a sensible default chat model the first time a signed-in
-  // user lands on this panel. Holaboss-managed gpt-5.4 is the house
+  // user lands on this panel. MiraOS-managed gpt-5.4 is the house
   // recommendation — it's available the moment the runtime binding
-  // resolves, no API key setup required. If the catalog doesn't have
-  // gpt-5.4 (renamed, deprecated, region-gated), fall back to the first
-  // chat-capable model the holaboss proxy exposes. We never overwrite an
-  // existing defaultModel — that's the user's choice.
+  // resolves, no API key setup required. With no managed proxy (a local,
+  // bring-your-own provider) fall back to the first chat-capable model of
+  // any configured provider. We never overwrite an existing defaultModel —
+  // that's the user's choice.
   useEffect(() => {
     if (!window.electronAPI) return;
     if (!isSignedIn) return;
     if (!runtimeConfig) return;
     if ((runtimeConfig.defaultModel ?? "").trim()) return;
 
-    const holabossGroup = runtimeConfig.providerModelGroups.find(
-      (group) => group.providerId === "holaboss_model_proxy",
+    const miraosGroup = runtimeConfig.providerModelGroups.find(
+      (group) => group.providerId === "miraos_model_proxy",
     );
-    if (!holabossGroup) return;
-
-    const chatModels = holabossGroup.models.filter((model) =>
+    const chatModels = (miraosGroup?.models ?? []).filter((model) =>
       runtimeCatalogModelSupportsCapability(model, "chat"),
     );
     const preferred =
-      chatModels.find((model) => model.modelId === "gpt-5.4") ?? chatModels[0];
+      chatModels.find((model) => model.modelId === "gpt-5.4") ??
+      chatModels[0] ??
+      runtimeConfig.providerModelGroups
+        .flatMap((group) => group.models)
+        .find((model) => runtimeCatalogModelSupportsCapability(model, "chat"));
     if (!preferred?.token) return;
 
     void window.electronAPI.runtime
@@ -385,7 +384,18 @@ export function AuthPanel() {
     Boolean(effectiveRuntimeConfig?.authTokenPresent) &&
     Boolean((effectiveRuntimeConfig?.sandboxId || "").trim()) &&
     Boolean((effectiveRuntimeConfig?.modelProxyBaseUrl || "").trim());
-  const runtimeSetupPending = isSignedIn && !runtimeBindingReady;
+  // A local, bring-your-own provider never gets a managed runtime binding: no
+  // auth token, no sandbox, no proxy URL. Treating that as "still connecting"
+  // pins the whole app behind this panel, so a configured provider with at
+  // least one model is its own readiness signal.
+  const hasLocalProviderCatalog = Boolean(
+    effectiveRuntimeConfig?.providerModelGroups?.some(
+      (group) =>
+        group.providerId !== "miraos_model_proxy" && group.models.length > 0,
+    ),
+  );
+  const runtimeConfigured = runtimeBindingReady || hasLocalProviderCatalog;
+  const runtimeSetupPending = isSignedIn && !runtimeConfigured;
   // A binding-provisioning failure surfaces as an auth error whose message the
   // main process tags ("Signed in, but runtime binding provisioning failed").
   // The user is signed in — this is a runtime connection failure, not a
@@ -415,7 +425,7 @@ export function AuthPanel() {
 
   const statusTone = authError
     ? "error"
-    : runtimeBindingReady
+    : runtimeConfigured
       ? "ready"
       : isRuntimeSetupPending
         ? "syncing"
@@ -425,7 +435,7 @@ export function AuthPanel() {
     ? "Checking session"
     : authError
       ? "Needs attention"
-      : runtimeBindingReady
+      : runtimeConfigured
         ? "Connected"
         : isSignedIn
           ? "Connecting"
@@ -739,14 +749,6 @@ export function AuthPanel() {
               </div>
             )}
           </SettingsCard>
-
-        <BillingSummaryCard
-          overview={billingState.overview}
-          usage={billingState.usage}
-          links={billingState.links}
-          isLoading={billingState.isLoading}
-          error={billingState.error}
-        />
       </section>
     );
 }

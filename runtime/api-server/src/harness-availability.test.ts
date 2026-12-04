@@ -10,24 +10,21 @@ import {
 test("listHarnessAvailability covers every registered harness", () => {
   invalidateHarnessAvailabilityCache();
   const ids = listHarnessAvailability().map((entry) => entry.id);
-  for (const expected of ["pi", "claude-code", "codex"]) {
-    assert.ok(ids.includes(expected), `missing harness ${expected}`);
-  }
-  // pi is always available (in-process); the CLI harnesses are PATH-gated.
+  // pi is the only harness this fork ships: the external CLI harnesses
+  // (claude-code, codex) are unregistered, so they never reach the pickers.
+  assert.deepEqual(ids, ["pi"]);
   const pi = listHarnessAvailability().find((entry) => entry.id === "pi");
   assert.equal(pi?.available, true);
   assert.equal(pi?.detection, "in-process");
 });
 
-test("CLI harnesses expose a non-empty model catalogue (never the empty=pi-combobox case)", () => {
+test("pi lists the runtime model catalogue rather than a static fallback", () => {
   invalidateHarnessAvailabilityCache();
-  const byId = new Map(listHarnessAvailability().map((entry) => [entry.id, entry]));
-  for (const id of ["claude-code", "codex"]) {
-    const entry = byId.get(id);
-    assert.ok(entry, `missing ${id}`);
-    assert.ok(entry!.supportedModels.length > 0, `${id} must have a static fallback catalogue`);
-    assert.equal(entry!.supportedModels.filter((m) => m.default).length, 1, `${id} needs one default`);
-  }
+  const pi = listHarnessAvailability().find((entry) => entry.id === "pi");
+  assert.ok(pi, "missing pi");
+  // An empty catalogue is the pi/Mira case: the desktop fills the combobox
+  // from the runtime catalogue instead.
+  assert.deepEqual(pi!.supportedModels, []);
 });
 
 test("resolveHarnessAvailabilityWithModels falls back to the static catalogue for unavailable harnesses", async () => {

@@ -28,7 +28,7 @@ function reapDevTree(checkoutRoot, excludePid) {
     "( ($_.CommandLine -and $_.CommandLine.Replace('\\','/').ToLower().Contains($env:HB_DEV_CHECKOUT_ROOT))",
     "-or ($_.ExecutablePath -and $_.ExecutablePath.Replace('\\','/').ToLower().Contains($env:HB_DEV_CHECKOUT_ROOT)) ) -and",
     "-not ($_.CommandLine -and ($_.CommandLine.Contains('dev-tree-reaper')",
-    "-or $_.CommandLine.Contains('run-dev.mjs') -or $_.CommandLine.Contains('hola.mts')))",
+    "-or $_.CommandLine.Contains('run-dev.mjs') -or $_.CommandLine.Contains('mira.mts')))",
     "} |",
     "ForEach-Object { & taskkill /PID $_.ProcessId /T /F *> $null };",
     "exit 0",

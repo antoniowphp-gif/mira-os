@@ -1,5 +1,5 @@
 export { AgentsSettingsPanel } from "./AgentsSettingsPanel";
-export { BYOKSettingsPanel } from "./BYOKSettingsPanel";
+export { LocalProviderSettingsPanel } from "./LocalProviderSettingsPanel";
 export { SettingsCard } from "./SettingsCard";
 export {
   SettingsMenuSelectRow,

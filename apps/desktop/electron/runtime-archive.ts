@@ -105,6 +105,22 @@ export interface EnsureExtractedOptions {
 }
 
 /**
+ * Per-archive failure latch.
+ *
+ * `resolveRuntimeRoot` runs on every boot attempt (including the status poll the
+ * renderer drives), so an extraction that always fails used to retry forever: a
+ * 26 MB log of "extracting… failed" while the agent never started. One failure
+ * per archive is remembered and returned immediately; a different archive (a new
+ * build, or a repaired install) clears the latch and gets a fresh try.
+ */
+const failedArchivePaths = new Set<string>();
+
+/** Test seam: forget any latched failure. */
+export function resetExtractionFailureLatch(): void {
+  failedArchivePaths.clear();
+}
+
+/**
  * Ensure the Windows runtime archive is extracted and return the extracted
  * root, or null when the archive approach doesn't apply (non-Windows, dev, or a
  * build that still ships the loose tree). Callers fall back to their existing
@@ -143,20 +159,64 @@ export async function ensureExtractedWindowsRuntime(
     return target;
   }
 
+  // A previous attempt against THIS archive already failed. Returning null again
+  // is what stops the boot loop; callers fall back to their own resolution and
+  // surface a real "runtime missing" instead of retrying forever.
+  if (failedArchivePaths.has(archivePath)) {
+    return null;
+  }
+
   log(`extracting runtime bundle → ${target}`);
   mkdirSync(opts.userDataDir, { recursive: true });
   const tmpDir = mkdtempSync(join(opts.userDataDir, ".runtime-extract-"));
   try {
     await extractTarGz(archivePath, tmpDir);
-    // Atomic swap: replace any prior extraction, then move the fresh tree into
-    // place, then write the marker last so a crash mid-swap re-extracts.
+
+    // Atomic-ish swap with a stale-tree fallback.
+    //
+    // `rmSync(target)` used to run unconditionally, and on Windows it throws
+    // EPERM whenever anything still holds a handle inside the tree — most often
+    // a runtime process from a previous launch that has not exited yet. That
+    // aborted the whole extraction, returned null, and the boot path retried on
+    // its next poll: an infinite "extracting… failed" loop in which the agent
+    // never started and no conversation could load.
+    //
+    // If the old tree cannot be removed, it is MOVED ASIDE instead. Renaming a
+    // directory needs no handle on its contents, so this succeeds where the
+    // delete cannot; the fresh tree then takes the canonical path. The stale
+    // copy is swept on a later run once whoever held it has exited.
+    let staleTreePath: string | null = null;
     if (existsSync(target)) {
-      rmSync(target, { recursive: true, force: true });
+      try {
+        rmSync(target, { recursive: true, force: true });
+      } catch {
+        const aside = `${target}.stale-${Date.now()}`;
+        try {
+          renameSync(target, aside);
+          staleTreePath = aside;
+          log(`previous runtime tree still in use; moved aside → ${aside}`);
+        } catch (moveError) {
+          // Neither delete nor move: this extraction cannot land. Surface it
+          // rather than looping.
+          throw new Error(
+            `cannot replace ${target} (${moveError instanceof Error ? moveError.message : String(moveError)})`,
+          );
+        }
+      }
     }
     mkdirSync(dirname(target), { recursive: true });
     renameSync(tmpDir, target);
     writeFileSync(markerPath, wantMarker, "utf8");
     log("runtime bundle extracted");
+    if (staleTreePath) {
+      // Best effort: a tree that was still in use a moment ago may be free now.
+      try {
+        rmSync(staleTreePath, { recursive: true, force: true });
+        log("swept the stale runtime tree");
+      } catch {
+        // Leave it; the next successful extraction sweeps it.
+      }
+    }
     return target;
   } catch (error) {
     try {
@@ -167,6 +227,9 @@ export async function ensureExtractedWindowsRuntime(
     log(
       `extraction failed: ${error instanceof Error ? error.message : String(error)}`,
     );
+    // Latch it: the caller polls, and an unlatched failure meant an infinite
+    // retry loop (a 26 MB log and a runtime that never came up).
+    failedArchivePaths.add(archivePath);
     // Return null so the caller falls back to any loose tree / surfaces its
     // own "runtime missing" error rather than us throwing on the launch path.
     return null;

@@ -184,7 +184,7 @@ function jobThinkingValue(job: CronjobRecordPayload): string | null {
 }
 
 // The agent (harness) an automation's runs execute under (metadata.harness),
-// defaulting to pi/Hola.
+// defaulting to pi/Mira.
 function jobHarness(job: CronjobRecordPayload): string {
   const value = job.metadata?.harness;
   return typeof value === "string" && value.trim() ? value.trim() : "pi";
@@ -571,8 +571,8 @@ export function AutomationsPane({
     }
   };
 
-  // "Create with Hola" — hands off to the conversational builder: opens a fresh
-  // pre-filled chat draft (same pattern as skill creation), where Hola explains
+  // "Create with Mira" — hands off to the conversational builder: opens a fresh
+  // pre-filled chat draft (same pattern as skill creation), where Mira explains
   // automations and interviews the user to set one up.
   const startAutomationCreation = useStartAutomationCreation();
   const handleCreateWithHola = () => {
@@ -1418,7 +1418,7 @@ function EditAutomationForm({
   const { runtimeConfig } = useWorkspaceDesktop();
   const { availableChatModelOptions, runtimeDefaultModelLabel } =
     useChatComposerModelSelection();
-  // Models are scoped to the selected agent: pi/Hola uses the runtime catalogue
+  // Models are scoped to the selected agent: pi/Mira uses the runtime catalogue
   // (same as the composer), CLI harnesses (claude-code, codex) only their own
   // namespace. Recomputes whenever the agent changes.
   const modelChoice = automationModelChoiceForHarness({
@@ -1741,7 +1741,7 @@ function AutomationsEmptyState({
         size="md"
         decorated
         title="No automations yet"
-        description="Tasks Hola runs for you automatically, on a schedule."
+        description="Tasks Mira runs for you automatically, on a schedule."
         action={
           <div className="text-sm">
             <button
@@ -1749,7 +1749,7 @@ function AutomationsEmptyState({
               onClick={onCreateWithHola}
               className="font-medium text-primary hover:underline"
             >
-              Create with Hola
+              Create with Mira
             </button>
             <span className="text-muted-foreground"> or </span>
             <button

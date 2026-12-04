@@ -13,12 +13,12 @@ import {
   RUNTIME_DB_MIGRATIONS,
 } from "./migrations/index.js";
 
-const HOST_STATE_DB_PATH_ENV = "HOLABOSS_HOST_STATE_DB_PATH";
-const LEGACY_RUNTIME_DB_PATH_ENV = "HOLABOSS_RUNTIME_DB_PATH";
-const CONTROL_PLANE_DB_PATH_ENV = "HOLABOSS_CONTROL_PLANE_DB_PATH";
+const HOST_STATE_DB_PATH_ENV = "MIRAOS_HOST_STATE_DB_PATH";
+const LEGACY_RUNTIME_DB_PATH_ENV = "MIRAOS_RUNTIME_DB_PATH";
+const CONTROL_PLANE_DB_PATH_ENV = "MIRAOS_CONTROL_PLANE_DB_PATH";
 const HOST_STATE_DB_FILENAME = "host-state.db";
 const LEGACY_RUNTIME_DB_FILENAME = "runtime.db";
-const WORKSPACE_RUNTIME_DIRNAME = ".holaboss";
+const WORKSPACE_RUNTIME_DIRNAME = ".miraos";
 const WORKSPACE_STATE_DIRNAME = "state";
 const WORKSPACE_RUNTIME_DB_FILENAME = "runtime.db";
 const WORKSPACE_IDENTITY_FILENAME = "workspace_id";
@@ -206,14 +206,14 @@ export interface AgentSessionRecord {
    */
   projectId: string | null;
   /**
-   * The harness bound to this session (e.g. "pi" for Hola, "claude-code",
+   * The harness bound to this session (e.g. "pi" for Mira, "claude-code",
    * "codex"). Picked at creation by the user and immutable thereafter —
    * switching harnesses mid-session is not supported. Null only on legacy
    * rows from before migration 018; treat null as "pi".
    */
   harnessId: string | null;
   /**
-   * The HolaApp that owns this session, or null for an ordinary workspace/
+   * The MiraApp that owns this session, or null for an ordinary workspace/
    * project session. App sessions are listed via the app's own dropdown (not the
    * workspace sidebar) and their agent run is restricted to strictly that app's
    * MCP tools. Immutable — set at creation. See migration 032.
@@ -353,6 +353,13 @@ export interface SessionInputRecord {
   claimedUntil: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface SessionInputPauseRequestRecord {
+  workspaceId: string;
+  inputId: string;
+  requestedAt: string;
+  acknowledgedAt: string | null;
 }
 
 export interface PostRunJobRecord {
@@ -2260,7 +2267,7 @@ export class RuntimeStateStore {
        */
       harnessId?: string | null;
       /**
-       * The HolaApp that owns this session. Bound only on initial insert (like
+       * The MiraApp that owns this session. Bound only on initial insert (like
        * harnessId) — immutable thereafter. Null = ordinary workspace session.
        */
       owningAppId?: string | null;
@@ -2508,10 +2515,10 @@ export class RuntimeStateStore {
     includeArchived?: boolean;
     limit?: number;
     offset?: number;
-    /** Return only sessions owned by this HolaApp (the app's dropdown list). */
+    /** Return only sessions owned by this MiraApp (the app's dropdown list). */
     owningAppId?: string | null;
     /** Return only ordinary workspace sessions (owning_app_id IS NULL) — used to
-     *  keep HolaApp sessions out of the workspace sidebar. Ignored when
+     *  keep MiraApp sessions out of the workspace sidebar. Ignored when
      *  `owningAppId` is set. */
     excludeAppOwned?: boolean;
     /** Org-scoped sidebar: return only sessions owned by this TEAM org (strict
@@ -5010,6 +5017,117 @@ export class RuntimeStateStore {
     return configured ?? filtered[0] ?? null;
   }
 
+  requestInputPause(params: {
+    workspaceId: string;
+    inputId: string;
+  }): SessionInputPauseRequestRecord | null {
+    const input = this.getInput(params);
+    if (!input || input.status !== "CLAIMED") {
+      return null;
+    }
+
+    const db = this.rootRuntimeDb();
+    db.prepare(`
+      INSERT OR IGNORE INTO session_input_pause_requests (
+        workspace_id, input_id, requested_at, acknowledged_at
+      ) VALUES (?, ?, ?, NULL)
+    `).run(params.workspaceId, params.inputId, utcNowIso());
+
+    const row = db
+      .prepare(`
+        SELECT workspace_id, input_id, requested_at, acknowledged_at
+        FROM session_input_pause_requests
+        WHERE workspace_id = ? AND input_id = ?
+      `)
+      .get(params.workspaceId, params.inputId) as
+      | {
+          workspace_id: string;
+          input_id: string;
+          requested_at: string;
+          acknowledged_at: string | null;
+        }
+      | undefined;
+    return row
+      ? {
+          workspaceId: row.workspace_id,
+          inputId: row.input_id,
+          requestedAt: row.requested_at,
+          acknowledgedAt: row.acknowledged_at,
+        }
+      : null;
+  }
+
+  listPendingInputPauses(params?: {
+    workspaceId?: string;
+    inputId?: string;
+  }): SessionInputPauseRequestRecord[] {
+    const conditions = ["acknowledged_at IS NULL"];
+    const values: string[] = [];
+    if (params?.workspaceId) {
+      conditions.push("workspace_id = ?");
+      values.push(params.workspaceId);
+    }
+    if (params?.inputId) {
+      conditions.push("input_id = ?");
+      values.push(params.inputId);
+    }
+
+    const rows = this.rootRuntimeDb()
+      .prepare(`
+        SELECT workspace_id, input_id, requested_at, acknowledged_at
+        FROM session_input_pause_requests
+        WHERE ${conditions.join(" AND ")}
+        ORDER BY requested_at ASC, workspace_id ASC, input_id ASC
+      `)
+      .all(...values) as Array<{
+      workspace_id: string;
+      input_id: string;
+      requested_at: string;
+      acknowledged_at: string | null;
+    }>;
+    return rows.map((row) => ({
+      workspaceId: row.workspace_id,
+      inputId: row.input_id,
+      requestedAt: row.requested_at,
+      acknowledgedAt: row.acknowledged_at,
+    }));
+  }
+
+  acknowledgeInputPause(params: {
+    workspaceId: string;
+    inputId: string;
+  }): SessionInputPauseRequestRecord | null {
+    const db = this.rootRuntimeDb();
+    db.prepare(`
+      UPDATE session_input_pause_requests
+      SET acknowledged_at = COALESCE(acknowledged_at, ?)
+      WHERE workspace_id = ? AND input_id = ?
+    `).run(utcNowIso(), params.workspaceId, params.inputId);
+
+    const row = db
+      .prepare(`
+        SELECT workspace_id, input_id, requested_at, acknowledged_at
+        FROM session_input_pause_requests
+        WHERE workspace_id = ? AND input_id = ?
+      `)
+      .get(params.workspaceId, params.inputId) as
+      | {
+          workspace_id: string;
+          input_id: string;
+          requested_at: string;
+          acknowledged_at: string | null;
+        }
+      | undefined;
+    return row
+      ? {
+          workspaceId: row.workspace_id,
+          inputId: row.input_id,
+          requestedAt: row.requested_at,
+          acknowledgedAt: row.acknowledged_at,
+        }
+      : null;
+  }
+
   listSessionInputs(params: {
     workspaceId: string;
     sessionId: string;
@@ -5033,6 +5151,84 @@ export class RuntimeStateStore {
     return rows
       .map((row) => this.rowToInput(row, params.workspaceId))
       .filter((record): record is SessionInputRecord => record !== null);
+  }
+
+  finalizeQueuedInputPause(params: {
+    workspaceId: string;
+    sessionId: string;
+    inputId: string;
+    startedAt: string;
+    completedAt: string;
+    eventSequence: number;
+    eventType: string;
+    eventPayload: Record<string, unknown>;
+  }): boolean {
+    const workspaceDb = this.workspaceRuntimeDb(params.workspaceId);
+    return workspaceDb.transaction(() => {
+      const transition = workspaceDb
+        .prepare(`
+          UPDATE agent_session_inputs
+          SET status = 'PAUSED',
+              claimed_by = NULL,
+              claimed_until = NULL,
+              updated_at = ?
+          WHERE input_id = ?
+            AND session_id = ?
+            AND status = 'QUEUED'
+        `)
+        .run(
+          params.completedAt,
+          params.inputId,
+          params.sessionId,
+        );
+      if (transition.changes === 0) {
+        return false;
+      }
+
+      this.appendOutputEvent({
+        workspaceId: params.workspaceId,
+        sessionId: params.sessionId,
+        inputId: params.inputId,
+        sequence: params.eventSequence,
+        eventType: params.eventType,
+        payload: params.eventPayload,
+        createdAt: params.completedAt,
+      });
+      this.updateRuntimeState({
+        workspaceId: params.workspaceId,
+        sessionId: params.sessionId,
+        status: "PAUSED",
+        currentInputId: null,
+        currentWorkerId: null,
+        leaseUntil: null,
+        heartbeatAt: null,
+        lastError: null,
+      });
+      this.upsertTurnResult({
+        workspaceId: params.workspaceId,
+        sessionId: params.sessionId,
+        inputId: params.inputId,
+        startedAt: params.startedAt,
+        completedAt: params.completedAt,
+        status: "paused",
+        stopReason: "paused",
+        assistantText: "",
+        toolUsageSummary: {
+          total_calls: 0,
+          completed_calls: 0,
+          failed_calls: 0,
+          tool_names: [],
+          tool_ids: [],
+        },
+        permissionDenials: [],
+        promptSectionIds: [],
+        capabilityManifestFingerprint: null,
+        requestSnapshotFingerprint: null,
+        promptCacheProfile: null,
+        tokenUsage: null,
+      });
+      return true;
+    })();
   }
 
   updateInput(params: {
@@ -10388,7 +10584,7 @@ export class RuntimeStateStore {
 
   /**
    * Wipe this workspace's durable memory: every semantic + interaction row and
-   * the on-disk mirror under `.holaboss/memory`.
+   * the on-disk mirror under `.miraos/memory`.
    *
    * Both halves matter. Deleting only the rows leaves the markdown mirror behind
    * as orphans (a manual purge that skipped it left ~69k stray files), and

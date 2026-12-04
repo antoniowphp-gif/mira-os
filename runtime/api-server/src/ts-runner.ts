@@ -6,12 +6,13 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { RuntimeStateStore, hostStateDbPath } from "@holaboss/runtime-state-store";
+import { RuntimeStateStore, hostStateDbPath } from "@miraos/runtime-state-store";
 
 import {
   RuntimeAppLifecycleExecutor,
   type AppLifecycleExecutorLike,
 } from "./app-lifecycle-worker.js";
+import { withAgentDesktopMcpServer } from "./agent-desktop-mcp.js";
 import { bootstrapResolvedApplications } from "./resolved-app-bootstrap.js";
 import {
   effectiveMcpServerPayloads,
@@ -190,8 +191,8 @@ const MAIN_SESSION_RUNTIME_TOOL_IDS = new Set([
   "cronjobs_run_now",
   "capability_install",
   "workspace_integrations_list_catalog",
-  "holaboss_workspace_integrations_propose_connect",
-  "holaboss_workspace_integrations_set_default_account",
+  "miraos_workspace_integrations_propose_connect",
+  "miraos_workspace_integrations_set_default_account",
   "mcp_connect",
   "mcp_refresh",
 ]);
@@ -207,17 +208,7 @@ void MAIN_SESSION_RUNTIME_TOOL_IDS;
 // prompt language is gated on the same availability (see agent-runtime-prompt
 // `hasDelegateTaskTool`), so hiding a tool here also drops the guidance that
 // would otherwise mention it. Empty this set to re-enable.
-//
-// Currently hides the subagent delegation family (`delegate_task` + its
-// task-management siblings) while delegation is paused.
-const HIDDEN_RUNTIME_TOOL_IDS = new Set<string>([
-  "delegate_task",
-  "get_task",
-  "list_tasks",
-  "reply_task",
-  "cancel_task",
-  "rerun_task",
-]);
+const HIDDEN_RUNTIME_TOOL_IDS = new Set<string>([]);
 
 type BootstrapStageTimingMap = Record<string, number>;
 
@@ -526,7 +517,7 @@ function selectedHarness(request: TsRunnerRequest): string {
 }
 
 function runtimeRootDir(): string {
-  const configured = (process.env.HOLABOSS_RUNTIME_ROOT ?? "").trim();
+  const configured = (process.env.MIRAOS_RUNTIME_ROOT ?? "").trim();
   if (configured) {
     return path.resolve(configured);
   }
@@ -984,9 +975,9 @@ async function fetchComposioInlineToolRefs(params: {
     const response = await fetch(url, {
       method: "GET",
       headers: {
-        "x-holaboss-workspace-id": params.workspaceId,
-        "x-holaboss-session-id": params.sessionId,
-        "x-holaboss-input-id": params.inputId,
+        "x-miraos-workspace-id": params.workspaceId,
+        "x-miraos-session-id": params.sessionId,
+        "x-miraos-input-id": params.inputId,
       },
       signal: AbortSignal.timeout(5_000),
     });
@@ -1006,7 +997,7 @@ async function fetchComposioInlineToolRefs(params: {
 function runtimeNodeBin(): string {
   return (
     firstNonEmptyString(
-      process.env.HOLABOSS_RUNTIME_NODE_BIN,
+      process.env.MIRAOS_RUNTIME_NODE_BIN,
       process.execPath,
     ) ?? process.execPath
   );
@@ -1044,7 +1035,7 @@ function defaultProviderId(): string {
     return normalizeProviderId(configured);
   } catch {
     return normalizeProviderId(
-      process.env.HOLABOSS_DEFAULT_PROVIDER_ID ?? DEFAULT_PROVIDER_ID,
+      process.env.MIRAOS_DEFAULT_PROVIDER_ID ?? DEFAULT_PROVIDER_ID,
     );
   }
 }
@@ -1052,14 +1043,14 @@ function defaultProviderId(): string {
 function defaultSessionMode(): string {
   return (
     firstNonEmptyString(
-      process.env.HOLABOSS_SESSION_MODE,
+      process.env.MIRAOS_SESSION_MODE,
       DEFAULT_SESSION_MODE,
     ) ?? DEFAULT_SESSION_MODE
   );
 }
 
 function defaultExtraTools(harnessId?: string | null): string[] {
-  const configured = (process.env.HOLABOSS_EXTRA_TOOLS ?? "")
+  const configured = (process.env.MIRAOS_EXTRA_TOOLS ?? "")
     .split(",")
     .map((token) => token.trim())
     .filter(Boolean);
@@ -1106,7 +1097,7 @@ function projectBrowserToolIdsForSession(params: {
   browserToolIds: string[];
   appScope?: string | null;
 }): string[] {
-  // A HolaApp session KEEPS its browser tools, but they drive the app's OWN
+  // A MiraApp session KEEPS its browser tools, but they drive the app's OWN
   // Electron surface (the view the user is looking at) instead of the separate
   // agent-profile browser — routed via the `browser:app` space (browserSpaceForRequest)
   // and the app-surface driver in electron/main.ts. The app-scope strip still
@@ -1124,7 +1115,7 @@ function projectRuntimeToolIdsForSession(params: {
   runtimeToolIds: string[];
   appScope?: string | null;
 }): string[] {
-  // A HolaApp session gets STRICTLY that app's MCP tools — no runtime tools
+  // A MiraApp session gets STRICTLY that app's MCP tools — no runtime tools
   // (web_search, memory, image-gen, …).
   if (params.appScope?.trim()) {
     return [];
@@ -1160,7 +1151,7 @@ function projectExtraToolIdsForSession(params: {
   extraToolIds: string[];
   appScope?: string | null;
 }): string[] {
-  // A HolaApp session gets strictly the app's MCP — no extra (runtime/browser)
+  // A MiraApp session gets strictly the app's MCP — no extra (runtime/browser)
   // tools.
   if (params.appScope?.trim()) {
     return [];
@@ -1200,7 +1191,7 @@ function projectExtraToolIdsForSession(params: {
 }
 
 /**
- * The owning HolaApp id for this run, if any. Set by the executor from the
+ * The owning MiraApp id for this run, if any. Set by the executor from the
  * session's owning_app_id; when present the run is restricted to strictly that
  * app's MCP tools (see the project…ForSession helpers).
  */
@@ -1218,7 +1209,7 @@ function projectResolvedMcpToolRefsForSession(params: {
   if (normalized === "tool_node") {
     return [];
   }
-  // A HolaApp session sees only its own app's MCP tools.
+  // A MiraApp session sees only its own app's MCP tools.
   const appScope = params.appScope?.trim();
   if (appScope) {
     return params.resolvedMcpToolRefs.filter((ref) => ref.server_id === appScope);
@@ -1235,7 +1226,7 @@ function projectResolvedMcpServerIdsForSession(params: {
   if (normalized === "tool_node") {
     return [];
   }
-  // A HolaApp session connects only to its own app's MCP server.
+  // A MiraApp session connects only to its own app's MCP server.
   const appScope = params.appScope?.trim();
   if (appScope) {
     return params.resolvedMcpServerIds.filter((id) => id === appScope);
@@ -1257,11 +1248,11 @@ function projectWorkspaceSkillsForSession(params: {
   return params.workspaceSkills;
 }
 
-function explicitHolabossUserId(request: TsRunnerRequest): string | undefined {
+function explicitMiraOSUserId(request: TsRunnerRequest): string | undefined {
   return (
     firstNonEmptyString(
-      request.holaboss_user_id,
-      request.context.holaboss_user_id,
+      request.miraos_user_id,
+      request.context.miraos_user_id,
     ) ?? undefined
   );
 }
@@ -1428,8 +1419,8 @@ async function loadOperatorSurfaceContext(params: {
       method: "GET",
       headers: {
         "content-type": "application/json; charset=utf-8",
-        "x-holaboss-desktop-token": authToken,
-        "x-holaboss-workspace-id": params.workspaceId,
+        "x-miraos-desktop-token": authToken,
+        "x-miraos-workspace-id": params.workspaceId,
       },
       signal: controller.signal,
     });
@@ -1484,7 +1475,7 @@ function buildAgentRuntimeConfigRequest(params: {
   operatorSurfaceContext?: AgentOperatorSurfaceContext | null;
   pendingUserMemoryContext?: AgentPendingUserMemoryContext | null;
   sessionAttachmentContext?: AgentSessionAttachmentContext | null;
-  /** When set, this is a HolaApp session: the agent gets STRICTLY that app's MCP
+  /** When set, this is a MiraApp session: the agent gets STRICTLY that app's MCP
    *  tools — no runtime/browser tools, no workspace skills, no extra tools. */
   appScope?: string | null;
 }): AgentRuntimeConfigCliRequest {
@@ -1494,11 +1485,9 @@ function buildAgentRuntimeConfigRequest(params: {
   const isToolNodeSession = normalizedSessionKind === "tool_node";
   const delegatedCapabilitySnapshotEligible =
     // The delegated-capability snapshot is internal wiring for an actual
-    // delegation (it configures the subagent's tools); its only prompt
-    // consumer, `delegated_capability_availability_context`, is already off for
-    // the main session, so it never leaks subagent knowledge. Leave it computed
-    // even while delegation is hidden — with `delegate_task` gone the main
-    // session simply never uses it.
+    // delegation (it configures the subagent's tools). It stays computed for
+    // every delegating front session so a main session that hands work to
+    // `delegate_task` carries the subagent's resolved tool surface with it.
     isDelegatingFrontSessionKind({
       sessionKind: normalizedSessionKind,
     });
@@ -1557,7 +1546,7 @@ function buildAgentRuntimeConfigRequest(params: {
     resolvedMcpServerIds: params.resolvedMcpServerIds,
     appScope: params.appScope,
   });
-  // A HolaApp session gets strictly the app's MCP — no workspace skills.
+  // A MiraApp session gets strictly the app's MCP — no workspace skills.
   const workspaceSkillIds = params.appScope?.trim() ? [] : params.workspaceSkillIds;
   const workspaceSkillDescriptions = params.appScope?.trim()
     ? {}
@@ -2024,7 +2013,7 @@ const inProcessRunHarnessHost: TsRunnerExecutionDeps["runHarnessHost"] = async (
  * The slice of harness-host's in-process entry point this module calls.
  *
  * Declared structurally rather than imported as
- * `typeof import("@holaboss/runtime-harness-host")`, because that import is a
+ * `typeof import("@miraos/runtime-harness-host")`, because that import is a
  * real resolution even though it is type-only: it needs the package present in
  * api-server's node_modules, which is exactly the duplication being removed
  * above. The staged build catches this where the dev workspace does not — the
@@ -2124,7 +2113,7 @@ async function defaultBootstrapApplications(params: {
   try {
     const result = await bootstrapResolvedApplications({
       workspaceDir: params.workspaceDir,
-      holabossUserId: explicitHolabossUserId(params.request),
+      miraosUserId: explicitMiraOSUserId(params.request),
       resolvedApplications: params.resolvedApplications,
       store,
       workspaceId: params.request.workspace_id,
@@ -2157,9 +2146,9 @@ export function resolvedApplicationMcpHeaders(
 ): Record<string, string> {
   return {
     "X-Workspace-Id": request.workspace_id,
-    "X-Holaboss-Workspace-Id": request.workspace_id,
-    "X-Holaboss-Session-Id": request.session_id,
-    "X-Holaboss-Input-Id": request.input_id,
+    "X-MiraOS-Workspace-Id": request.workspace_id,
+    "X-MiraOS-Session-Id": request.session_id,
+    "X-MiraOS-Input-Id": request.input_id,
   };
 }
 
@@ -2656,7 +2645,7 @@ export async function executeTsRunnerRequest(
       return refs;
     });
 
-    const compiledPlan = measureBootstrapStage(
+    const compiledWorkspacePlan = measureBootstrapStage(
       bootstrapStageTimingsMs,
       "compile_runtime_plan",
       () =>
@@ -2665,6 +2654,12 @@ export async function executeTsRunnerRequest(
           workspaceDir: bootstrap.workspaceDir,
         }),
     );
+    const sessionKind = normalizedSessionKindValue(request.session_kind);
+    const compiledPlan =
+      runnerPrepPlan.prepareMcpTooling &&
+      sessionKind === "main_session"
+        ? withAgentDesktopMcpServer(compiledWorkspacePlan)
+        : compiledWorkspacePlan;
     const recalledMemoryPrefetch = startRecalledMemoryContextPrefetch({
       load: () =>
         deps.loadRecalledMemoryContext({
@@ -2758,7 +2753,7 @@ export async function executeTsRunnerRequest(
       }
     }
 
-    // A HolaApp session restricts the whole run to strictly that app's MCP.
+    // A MiraApp session restricts the whole run to strictly that app's MCP.
     const appScope = appScopeFromRequest(request);
     const directResolvedMcpToolRefs = projectResolvedMcpToolRefsForSession({
       sessionKind: request.session_kind,

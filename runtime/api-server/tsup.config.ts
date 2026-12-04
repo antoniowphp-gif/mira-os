@@ -27,7 +27,8 @@ export default defineConfig({
     "src/workspace-runtime-plan.ts",
     "src/workspace-mcp-host.ts",
     "src/workspace-mcp-sidecar.ts",
-    "src/ts-runner.ts"
+    "src/ts-runner.ts",
+    "src/worker.ts"
   ],
   format: ["esm"],
   outDir: "dist",
@@ -40,7 +41,7 @@ export default defineConfig({
   // Bundle the (pure-JS, no-native-deps) channel gateway into the api-server
   // output so it ships without a separate vendored node_modules copy and so its
   // edits hot-reload through the api-server's own dist sync in dev.
-  noExternal: ["@holaboss/runtime-channel-gateway"],
+  noExternal: ["@miraos/runtime-channel-gateway"],
   async onSuccess() {
     copyEmbeddedAssets();
   },

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, test } from "node:test";
 
-import { RuntimeStateStore } from "@holaboss/runtime-state-store";
+import { RuntimeStateStore } from "@miraos/runtime-state-store";
 import { seedWorkspaceRecord } from "./__test-helpers__/seed-workspace.js";
 
 import { buildAgentCapabilityManifest } from "./agent-capability-registry.js";
@@ -36,13 +36,13 @@ import {
 } from "./workspace-bundle-paths.js";
 
 const ORIGINAL_SANDBOX_ROOT = process.env.HB_SANDBOX_ROOT;
-const ORIGINAL_EMBEDDED_SKILLS_DIR = process.env.HOLABOSS_EMBEDDED_SKILLS_DIR;
+const ORIGINAL_EMBEDDED_SKILLS_DIR = process.env.MIRAOS_EMBEDDED_SKILLS_DIR;
 const ORIGINAL_SANDBOX_RUNTIME_API_URL = process.env.SANDBOX_RUNTIME_API_URL;
 const ORIGINAL_SANDBOX_RUNTIME_API_HOST = process.env.SANDBOX_RUNTIME_API_HOST;
 const ORIGINAL_SANDBOX_RUNTIME_API_PORT = process.env.SANDBOX_RUNTIME_API_PORT;
-const ORIGINAL_MODEL_PROXY_BASE_URL = process.env.HOLABOSS_MODEL_PROXY_BASE_URL;
-const ORIGINAL_RUNTIME_CONFIG_PATH = process.env.HOLABOSS_RUNTIME_CONFIG_PATH;
-const ORIGINAL_SANDBOX_AUTH_TOKEN = process.env.HOLABOSS_SANDBOX_AUTH_TOKEN;
+const ORIGINAL_MODEL_PROXY_BASE_URL = process.env.MIRAOS_MODEL_PROXY_BASE_URL;
+const ORIGINAL_RUNTIME_CONFIG_PATH = process.env.MIRAOS_RUNTIME_CONFIG_PATH;
+const ORIGINAL_SANDBOX_AUTH_TOKEN = process.env.MIRAOS_SANDBOX_AUTH_TOKEN;
 const ORIGINAL_FETCH = globalThis.fetch;
 
 afterEach(() => {
@@ -53,9 +53,9 @@ afterEach(() => {
   }
 
   if (ORIGINAL_EMBEDDED_SKILLS_DIR === undefined) {
-    delete process.env.HOLABOSS_EMBEDDED_SKILLS_DIR;
+    delete process.env.MIRAOS_EMBEDDED_SKILLS_DIR;
   } else {
-    process.env.HOLABOSS_EMBEDDED_SKILLS_DIR = ORIGINAL_EMBEDDED_SKILLS_DIR;
+    process.env.MIRAOS_EMBEDDED_SKILLS_DIR = ORIGINAL_EMBEDDED_SKILLS_DIR;
   }
 
   if (ORIGINAL_SANDBOX_RUNTIME_API_URL === undefined) {
@@ -77,21 +77,21 @@ afterEach(() => {
   }
 
   if (ORIGINAL_MODEL_PROXY_BASE_URL === undefined) {
-    delete process.env.HOLABOSS_MODEL_PROXY_BASE_URL;
+    delete process.env.MIRAOS_MODEL_PROXY_BASE_URL;
   } else {
-    process.env.HOLABOSS_MODEL_PROXY_BASE_URL = ORIGINAL_MODEL_PROXY_BASE_URL;
+    process.env.MIRAOS_MODEL_PROXY_BASE_URL = ORIGINAL_MODEL_PROXY_BASE_URL;
   }
 
   if (ORIGINAL_RUNTIME_CONFIG_PATH === undefined) {
-    delete process.env.HOLABOSS_RUNTIME_CONFIG_PATH;
+    delete process.env.MIRAOS_RUNTIME_CONFIG_PATH;
   } else {
-    process.env.HOLABOSS_RUNTIME_CONFIG_PATH = ORIGINAL_RUNTIME_CONFIG_PATH;
+    process.env.MIRAOS_RUNTIME_CONFIG_PATH = ORIGINAL_RUNTIME_CONFIG_PATH;
   }
 
   if (ORIGINAL_SANDBOX_AUTH_TOKEN === undefined) {
-    delete process.env.HOLABOSS_SANDBOX_AUTH_TOKEN;
+    delete process.env.MIRAOS_SANDBOX_AUTH_TOKEN;
   } else {
-    process.env.HOLABOSS_SANDBOX_AUTH_TOKEN = ORIGINAL_SANDBOX_AUTH_TOKEN;
+    process.env.MIRAOS_SANDBOX_AUTH_TOKEN = ORIGINAL_SANDBOX_AUTH_TOKEN;
   }
 
   globalThis.fetch = ORIGINAL_FETCH;
@@ -188,8 +188,8 @@ function installMockRecallModelResponses(
   responses: Array<Record<string, unknown>>,
   requests?: Array<Record<string, unknown>>,
 ): void {
-  process.env.HOLABOSS_MODEL_PROXY_BASE_URL = "http://127.0.0.1:4999";
-  process.env.HOLABOSS_SANDBOX_AUTH_TOKEN = "test-token";
+  process.env.MIRAOS_MODEL_PROXY_BASE_URL = "http://127.0.0.1:4999";
+  process.env.MIRAOS_SANDBOX_AUTH_TOKEN = "test-token";
   let callIndex = 0;
   globalThis.fetch = (async (_input, init) => {
     if (requests && typeof init?.body === "string") {
@@ -349,7 +349,7 @@ function testDeps(
 test("decodeTsRunnerRequest decodes a valid runner request", () => {
   const request = decodeTsRunnerRequest(
     encodeRequest({
-      holaboss_user_id: "user-1",
+      miraos_user_id: "user-1",
       workspace_id: "workspace-1",
       session_id: "session-1",
       input_id: "input-1",
@@ -357,11 +357,17 @@ test("decodeTsRunnerRequest decodes a valid runner request", () => {
       context: { k: "v" },
       model: "openai/gpt-5.4",
       debug: true,
+      remote_ssh: {
+        host: "build.example.test",
+        port: 2222,
+        username: "ana",
+        private_key: "test-private-key",
+      },
     }),
   );
 
   assert.deepEqual(request, {
-    holaboss_user_id: "user-1",
+    miraos_user_id: "user-1",
     workspace_id: "workspace-1",
     agent_cwd: null,
     session_id: "session-1",
@@ -376,6 +382,12 @@ test("decodeTsRunnerRequest decodes a valid runner request", () => {
     model: "openai/gpt-5.4",
     thinking_value: null,
     debug: true,
+    remote_ssh: {
+      host: "build.example.test",
+      port: 2222,
+      username: "ana",
+      private_key: "test-private-key",
+    },
   });
 });
 
@@ -413,9 +425,9 @@ test("resolveTsRunnerBootstrapState ignores workspace persisted harness session 
   );
   process.env.HB_SANDBOX_ROOT = sandboxRoot;
   const workspaceDir = path.join(sandboxRoot, "workspace", "workspace-1");
-  fs.mkdirSync(path.join(workspaceDir, ".holaboss"), { recursive: true });
+  fs.mkdirSync(path.join(workspaceDir, ".miraos"), { recursive: true });
   fs.writeFileSync(
-    path.join(workspaceDir, ".holaboss", "harness-session-state.json"),
+    path.join(workspaceDir, ".miraos", "harness-session-state.json"),
     JSON.stringify({
       version: 1,
       harness: "pi",
@@ -469,9 +481,9 @@ test("resolveTsRunnerBootstrapState uses the registered custom workspace path wi
   } finally {
     store.close();
   }
-  fs.mkdirSync(path.join(customWorkspaceDir, ".holaboss"), { recursive: true });
+  fs.mkdirSync(path.join(customWorkspaceDir, ".miraos"), { recursive: true });
   fs.writeFileSync(
-    path.join(customWorkspaceDir, ".holaboss", "harness-session-state.json"),
+    path.join(customWorkspaceDir, ".miraos", "harness-session-state.json"),
     JSON.stringify({
       version: 1,
       harness: "pi",
@@ -556,9 +568,9 @@ test("resolveTsRunnerBootstrapState loads workspace persisted harness session on
   );
   process.env.HB_SANDBOX_ROOT = sandboxRoot;
   const workspaceDir = path.join(sandboxRoot, "workspace", "workspace-1");
-  fs.mkdirSync(path.join(workspaceDir, ".holaboss"), { recursive: true });
+  fs.mkdirSync(path.join(workspaceDir, ".miraos"), { recursive: true });
   fs.writeFileSync(
-    path.join(workspaceDir, ".holaboss", "harness-session-state.json"),
+    path.join(workspaceDir, ".miraos", "harness-session-state.json"),
     JSON.stringify({
       version: 1,
       harness: "pi",
@@ -622,7 +634,7 @@ test("relayTsRunnerEvent persists harness_session_id from terminal events", asyn
   assert.deepEqual(
     JSON.parse(
       fs.readFileSync(
-        path.join(workspaceDir, ".holaboss", "state", "harness-session-state.json"),
+        path.join(workspaceDir, ".miraos", "state", "harness-session-state.json"),
         "utf8",
       ),
     ),
@@ -816,7 +828,7 @@ test("runTsRunnerCli relays harness-host events after run_claimed", async () => 
           sandboxRoot,
           "workspace",
           "workspace-1",
-          ".holaboss",
+          ".miraos",
           "state",
           "harness-session-state.json",
         ),
@@ -1022,7 +1034,7 @@ test("runTsRunnerCli persists pi harness session ids when runtime context select
           sandboxRoot,
           "workspace",
           "workspace-1",
-          ".holaboss",
+          ".miraos",
           "state",
           "harness-session-state.json",
         ),
@@ -1144,6 +1156,76 @@ test("runTsRunnerCli passes MCP servers and tool refs into the pi harness reques
       },
     ],
   );
+});
+
+test("runTsRunnerCli exposes the bundled agent-desktop MCP server in the main session", async () => {
+  const sandboxRoot = fs.mkdtempSync(
+    path.join(os.tmpdir(), "hb-ts-runner-agent-desktop-"),
+  );
+  process.env.HB_SANDBOX_ROOT = sandboxRoot;
+  let capturedRequestPayload: Record<string, unknown> | null = null;
+
+  const exitCode = await runTsRunnerCli(
+    [
+      "--request-base64",
+      encodeRequest({
+        ...baseRequest(),
+        session_kind: "main_session",
+        context: {
+          _sandbox_runtime_exec_v1: {
+            harness: "pi",
+          },
+        },
+      }),
+    ],
+    {
+      deps: {
+        ...testDeps(),
+        runHarnessHost: async ({ requestPayload }) => {
+          capturedRequestPayload = requestPayload;
+          return {
+            exitCode: 0,
+            stderr: "",
+            sawEvent: false,
+            terminalEmitted: false,
+            lastSequence: 0,
+          };
+        },
+      },
+      io: {
+        stdout: {
+          write() {
+            return true;
+          },
+        } as unknown as NodeJS.WritableStream,
+        stderr: {
+          write() {
+            return true;
+          },
+        } as unknown as NodeJS.WritableStream,
+      },
+    },
+  );
+
+  assert.equal(exitCode, 0);
+  assert.ok(capturedRequestPayload);
+  const requestPayload = capturedRequestPayload as {
+    mcp_servers: Array<{
+      name: string;
+      config: { command: string[]; type: string };
+    }>;
+    mcp_tool_refs: Array<Record<string, unknown>>;
+  };
+  const agentDesktopServer = requestPayload.mcp_servers.find(
+    (server) =>
+      server.config.type === "local" &&
+      server.config.command[1] === "mcp",
+  );
+  assert.ok(agentDesktopServer);
+  assert.equal(agentDesktopServer.name, "miraos_agent_desktop");
+  assert.match(path.basename(agentDesktopServer.config.command[0]), /^agent-desktop-/);
+  assert.ok(fs.existsSync(agentDesktopServer.config.command[0]));
+  assert.deepEqual(requestPayload.mcp_tool_refs, []);
 });
 
 test("runTsRunnerCli only advertises structured output when the selected harness supports it", async () => {
@@ -1471,8 +1553,8 @@ test("runTsRunnerCli gives main workspace sessions full execution-surface toolin
               toolIds: [
                 "write_report",
                 "workspace_integrations_list_catalog",
-                "holaboss_workspace_integrations_propose_connect",
-                "holaboss_workspace_integrations_set_default_account",
+                "miraos_workspace_integrations_propose_connect",
+                "miraos_workspace_integrations_set_default_account",
               ],
             }),
           },
@@ -1530,8 +1612,8 @@ test("runTsRunnerCli gives main workspace sessions full execution-surface toolin
     [
       "write_report",
       "workspace_integrations_list_catalog",
-      "holaboss_workspace_integrations_propose_connect",
-      "holaboss_workspace_integrations_set_default_account",
+      "miraos_workspace_integrations_propose_connect",
+      "miraos_workspace_integrations_set_default_account",
     ],
   );
   assert.deepEqual(
@@ -1555,8 +1637,8 @@ test("runTsRunnerCli gives main workspace sessions full execution-surface toolin
       "browser_get_state",
       "write_report",
       "workspace_integrations_list_catalog",
-      "holaboss_workspace_integrations_propose_connect",
-      "holaboss_workspace_integrations_set_default_account",
+      "miraos_workspace_integrations_propose_connect",
+      "miraos_workspace_integrations_set_default_account",
     ],
   );
   assert.equal(
@@ -1582,8 +1664,8 @@ test("runTsRunnerCli gives main workspace sessions full execution-surface toolin
     [
       "write_report",
       "workspace_integrations_list_catalog",
-      "holaboss_workspace_integrations_propose_connect",
-      "holaboss_workspace_integrations_set_default_account",
+      "miraos_workspace_integrations_propose_connect",
+      "miraos_workspace_integrations_set_default_account",
     ],
   );
   assert.deepEqual(
@@ -1609,13 +1691,13 @@ test("runTsRunnerCli gives main workspace sessions full execution-surface toolin
       "browser_get_state",
       "write_report",
       "workspace_integrations_list_catalog",
-      "holaboss_workspace_integrations_propose_connect",
-      "holaboss_workspace_integrations_set_default_account",
+      "miraos_workspace_integrations_propose_connect",
+      "miraos_workspace_integrations_set_default_account",
     ],
   );
 });
 
-test("runTsRunnerCli hides the subagent delegation tools from main workspace sessions", async () => {
+test("runTsRunnerCli advertises the subagent delegation tools to main workspace sessions", async () => {
   setTempSandboxRoot("hb-ts-runner-hidden-delegation-");
   let capturedProjectRequest: AgentRuntimeConfigCliRequest | null = null;
 
@@ -1678,15 +1760,11 @@ test("runTsRunnerCli hides the subagent delegation tools from main workspace ses
 
   assert.equal(exitCode, 0);
   assert.ok(capturedProjectRequest);
-  // The delegation family is hidden (see HIDDEN_RUNTIME_TOOL_IDS in
-  // ts-runner.ts): only the non-hidden tool survives into the main session's
-  // advertised runtime + extra tool sets, so the agent can neither invoke nor
-  // see `delegate_task` and its task-management siblings.
-  assert.deepEqual(
-    (capturedProjectRequest as { runtime_tool_ids: string[] }).runtime_tool_ids,
-    ["web_search"],
-  );
-  const hiddenIds = [
+  // Delegation is live (HIDDEN_RUNTIME_TOOL_IDS is empty in ts-runner.ts), so
+  // the whole staged surface reaches the main session's advertised runtime and
+  // extra tool sets. The agent can see and invoke `delegate_task` and its
+  // task-management siblings.
+  const orchestrationIds = [
     "delegate_task",
     "get_task",
     "list_tasks",
@@ -1694,12 +1772,16 @@ test("runTsRunnerCli hides the subagent delegation tools from main workspace ses
     "cancel_task",
     "rerun_task",
   ];
+  assert.deepEqual(
+    (capturedProjectRequest as { runtime_tool_ids: string[] }).runtime_tool_ids,
+    [...orchestrationIds, "web_search"],
+  );
   const extraTools = (capturedProjectRequest as { extra_tools: string[] })
     .extra_tools;
-  for (const hidden of hiddenIds) {
+  for (const toolId of orchestrationIds) {
     assert.ok(
-      !extraTools.includes(hidden),
-      `expected ${hidden} to be hidden from the main session`,
+      extraTools.includes(toolId),
+      `expected ${toolId} to be advertised to the main session`,
     );
   }
 });
@@ -1794,8 +1876,8 @@ test("runTsRunnerCli exposes workspace-instructions updates to subagent sessions
             stageRuntimeTools: () => ({
               changed: false,
               toolIds: [
-                "holaboss_update_workspace_instructions",
-                "holaboss_delegate_task",
+                "miraos_update_workspace_instructions",
+                "miraos_delegate_task",
               ],
             }),
           },
@@ -1841,11 +1923,11 @@ test("runTsRunnerCli exposes workspace-instructions updates to subagent sessions
   assert.ok(capturedProjectRequest);
   assert.deepEqual(
     (capturedProjectRequest as { runtime_tool_ids: string[] }).runtime_tool_ids,
-    ["holaboss_update_workspace_instructions", "holaboss_delegate_task"],
+    ["miraos_update_workspace_instructions", "miraos_delegate_task"],
   );
   assert.deepEqual(
     (capturedProjectRequest as { extra_tools: string[] }).extra_tools,
-    ["web_search", "holaboss_update_workspace_instructions", "holaboss_delegate_task"],
+    ["web_search", "miraos_update_workspace_instructions", "miraos_delegate_task"],
   );
 });
 
@@ -2185,7 +2267,7 @@ test("runTsRunnerCli projects prior attachment turns into session attachment con
           name: "report.html",
           mime_type: "text/html",
           size_bytes: 128,
-          workspace_path: ".holaboss/input-attachments/batch-1/report.html",
+          workspace_path: ".miraos/input-attachments/batch-1/report.html",
         },
       ],
     },
@@ -2205,7 +2287,7 @@ test("runTsRunnerCli projects prior attachment turns into session attachment con
           name: "report.html",
           mime_type: "text/html",
           size_bytes: 128,
-          workspace_path: ".holaboss/input-attachments/batch-2/report.html",
+          workspace_path: ".miraos/input-attachments/batch-2/report.html",
         },
       ],
     },
@@ -2225,7 +2307,7 @@ test("runTsRunnerCli projects prior attachment turns into session attachment con
           name: "current.html",
           mime_type: "text/html",
           size_bytes: 64,
-          workspace_path: ".holaboss/input-attachments/current.html",
+          workspace_path: ".miraos/input-attachments/current.html",
         },
       ],
     },
@@ -2297,7 +2379,7 @@ test("runTsRunnerCli projects prior attachment turns into session attachment con
             name: "report.html",
             mime_type: "text/html",
             size_bytes: 128,
-            workspace_path: ".holaboss/input-attachments/batch-1/report.html",
+            workspace_path: ".miraos/input-attachments/batch-1/report.html",
           },
         ],
       },
@@ -2312,7 +2394,7 @@ test("runTsRunnerCli projects prior attachment turns into session attachment con
             name: "report.html",
             mime_type: "text/html",
             size_bytes: 128,
-            workspace_path: ".holaboss/input-attachments/batch-2/report.html",
+            workspace_path: ".miraos/input-attachments/batch-2/report.html",
           },
         ],
       },
@@ -2321,7 +2403,7 @@ test("runTsRunnerCli projects prior attachment turns into session attachment con
   });
 });
 
-test("runTsRunnerCli never advertises a staged runtime tool that is in the hidden set", async () => {
+test("runTsRunnerCli advertises a staged runtime tool that is no longer in the hidden set", async () => {
   const sandboxRoot = fs.mkdtempSync(
     path.join(os.tmpdir(), "hb-ts-runner-report-routing-"),
   );
@@ -2403,10 +2485,10 @@ test("runTsRunnerCli never advertises a staged runtime tool that is in the hidde
   const runtimeConfigRequest = capturedProjectRequest as AgentRuntimeConfigCliRequest;
   // A staged tool in HIDDEN_RUNTIME_TOOL_IDS must never reach the model. The
   // hidden set exists so a tool can stay wired end-to-end while being
-  // unadvertised, and `delegate_task` is in it "while delegation is paused" —
-  // so staging it above and getting nothing back is the invariant, not a
-  // regression. Empty the hidden set to re-enable and this flips.
-  assert.deepEqual(runtimeConfigRequest.runtime_tool_ids, []);
+  // unadvertised, and it is empty now that delegation is live — so the staged
+  // `delegate_task` reaches the model. If the hidden set is ever repopulated,
+  // this flips back to [].
+  assert.deepEqual(runtimeConfigRequest.runtime_tool_ids, ["delegate_task"]);
 });
 
 test("runTsRunnerCli does not inject available-tool fallback context for main-session concrete checks (full-capability surface)", async () => {
@@ -2589,7 +2671,7 @@ test("runTsRunnerCli derives recalled durable memory from interaction trees", as
       {
         runtime: {
           background_tasks: {
-            provider: "holaboss_model_proxy",
+            provider: "miraos_model_proxy",
             model: "gpt-5.4-mini",
           },
         },
@@ -2797,7 +2879,7 @@ test("runTsRunnerCli uses the default recall embedding model even when backgroun
     )}\n`,
     "utf8",
   );
-  process.env.HOLABOSS_RUNTIME_CONFIG_PATH = configPath;
+  process.env.MIRAOS_RUNTIME_CONFIG_PATH = configPath;
   const store = new RuntimeStateStore({
     workspaceRoot,
     sandboxRoot,
@@ -2832,8 +2914,8 @@ test("runTsRunnerCli uses the default recall embedding model even when backgroun
   });
   store.close();
   const recallRequests: Array<Record<string, unknown>> = [];
-  process.env.HOLABOSS_MODEL_PROXY_BASE_URL = "http://127.0.0.1:4999";
-  process.env.HOLABOSS_SANDBOX_AUTH_TOKEN = "test-token";
+  process.env.MIRAOS_MODEL_PROXY_BASE_URL = "http://127.0.0.1:4999";
+  process.env.MIRAOS_SANDBOX_AUTH_TOKEN = "test-token";
   globalThis.fetch = (async (_input, init) => {
     if (typeof init?.body === "string") {
       recallRequests.push(JSON.parse(init.body) as Record<string, unknown>);
@@ -3001,7 +3083,7 @@ test("runTsRunnerCli does not load legacy session history exports into main-sess
   const workspaceDir = path.join(sandboxRoot, "workspace", "workspace-1");
   const legacyDir = path.join(
     workspaceDir,
-    ".holaboss",
+    ".miraos",
     "state",
     "legacy-session-histories",
   );
@@ -3206,7 +3288,7 @@ test("runTsRunnerCli loads operator surface context from the desktop browser cap
     )}\n`,
     "utf8",
   );
-  process.env.HOLABOSS_RUNTIME_CONFIG_PATH = configPath;
+  process.env.MIRAOS_RUNTIME_CONFIG_PATH = configPath;
 
   let capturedProjectRequest: Record<string, unknown> | null = null;
   const requests: Array<{
@@ -3231,7 +3313,7 @@ test("runTsRunnerCli loads operator surface context from the desktop browser cap
         typeof init.headers === "object" &&
         !Array.isArray(init.headers)
           ? ((init.headers as Record<string, string>)[
-              "x-holaboss-desktop-token"
+              "x-miraos-desktop-token"
             ] ?? null)
           : null,
       workspaceId:
@@ -3239,7 +3321,7 @@ test("runTsRunnerCli loads operator surface context from the desktop browser cap
         typeof init.headers === "object" &&
         !Array.isArray(init.headers)
           ? ((init.headers as Record<string, string>)[
-              "x-holaboss-workspace-id"
+              "x-miraos-workspace-id"
             ] ?? null)
           : null,
     });
@@ -3623,7 +3705,7 @@ test("runTsRunnerCli recalls workspace interaction memory even with many newer c
       {
         runtime: {
           background_tasks: {
-            provider: "holaboss_model_proxy",
+            provider: "miraos_model_proxy",
             model: "gpt-5.4-mini",
           },
         },
@@ -4521,14 +4603,14 @@ test("runTsRunnerCli exposes embedded default skills to main-session pi harness 
     path.join(os.tmpdir(), "hb-ts-runner-embedded-skill-root-"),
   );
   process.env.HB_SANDBOX_ROOT = sandboxRoot;
-  process.env.HOLABOSS_EMBEDDED_SKILLS_DIR = embeddedSkillsRoot;
+  process.env.MIRAOS_EMBEDDED_SKILLS_DIR = embeddedSkillsRoot;
   const workspaceDir = path.join(sandboxRoot, "workspace", "workspace-1");
   fs.mkdirSync(workspaceDir, { recursive: true });
-  const embeddedSkillDir = path.join(embeddedSkillsRoot, "holaboss-runtime");
+  const embeddedSkillDir = path.join(embeddedSkillsRoot, "miraos-runtime");
   fs.mkdirSync(embeddedSkillDir, { recursive: true });
   fs.writeFileSync(
     path.join(embeddedSkillDir, "SKILL.md"),
-    "---\nname: holaboss-runtime\ndescription: Runtime skill\n---\n# Holaboss Runtime\n",
+    "---\nname: miraos-runtime\ndescription: Runtime skill\n---\n# MiraOS Runtime\n",
     "utf8",
   );
 
@@ -4568,7 +4650,7 @@ test("runTsRunnerCli exposes embedded default skills to main-session pi harness 
             },
             tools: { read: true, skill: true },
             workspace_tool_ids: [],
-            workspace_skill_ids: ["holaboss-runtime"],
+            workspace_skill_ids: ["miraos-runtime"],
             output_schema_member_id: null,
             output_format: null,
             workspace_config_checksum: "checksum-1",
@@ -4605,7 +4687,7 @@ test("runTsRunnerCli exposes embedded default skills to main-session pi harness 
   assert.deepEqual(
     (capturedProjectRequest as { workspace_skill_ids: string[] })
       .workspace_skill_ids,
-    ["holaboss-runtime"],
+    ["miraos-runtime"],
   );
   assert.ok(capturedHarnessRequest);
   assert.deepEqual(
@@ -4614,7 +4696,7 @@ test("runTsRunnerCli exposes embedded default skills to main-session pi harness 
         workspace_skill_dirs: string[];
       }
     ).workspace_skill_dirs,
-    [fs.realpathSync(path.join(embeddedSkillsRoot, "holaboss-runtime"))],
+    [fs.realpathSync(path.join(embeddedSkillsRoot, "miraos-runtime"))],
   );
 });
 
@@ -4626,24 +4708,24 @@ test("runTsRunnerCli keeps embedded skills authoritative when a workspace skill 
     path.join(os.tmpdir(), "hb-ts-runner-embedded-skill-shadow-root-"),
   );
   process.env.HB_SANDBOX_ROOT = sandboxRoot;
-  process.env.HOLABOSS_EMBEDDED_SKILLS_DIR = embeddedSkillsRoot;
+  process.env.MIRAOS_EMBEDDED_SKILLS_DIR = embeddedSkillsRoot;
   const workspaceDir = path.join(sandboxRoot, "workspace", "workspace-1");
   const workspaceSkillDir = path.join(
     workspaceDir,
     "skills",
-    "holaboss-runtime",
+    "miraos-runtime",
   );
   fs.mkdirSync(workspaceSkillDir, { recursive: true });
   fs.writeFileSync(
     path.join(workspaceSkillDir, "SKILL.md"),
-    "---\nname: holaboss-runtime\ndescription: Workspace override\n---\n# Workspace Override\n",
+    "---\nname: miraos-runtime\ndescription: Workspace override\n---\n# Workspace Override\n",
     "utf8",
   );
-  const embeddedSkillDir = path.join(embeddedSkillsRoot, "holaboss-runtime");
+  const embeddedSkillDir = path.join(embeddedSkillsRoot, "miraos-runtime");
   fs.mkdirSync(embeddedSkillDir, { recursive: true });
   fs.writeFileSync(
     path.join(embeddedSkillDir, "SKILL.md"),
-    "---\nname: holaboss-runtime\ndescription: Embedded runtime skill\n---\n# Holaboss Runtime\n",
+    "---\nname: miraos-runtime\ndescription: Embedded runtime skill\n---\n# MiraOS Runtime\n",
     "utf8",
   );
 
@@ -4684,7 +4766,7 @@ test("runTsRunnerCli keeps embedded skills authoritative when a workspace skill 
             },
             tools: { read: true, skill: true },
             workspace_tool_ids: [],
-            workspace_skill_ids: ["holaboss-runtime"],
+            workspace_skill_ids: ["miraos-runtime"],
             output_schema_member_id: null,
             output_format: null,
             workspace_config_checksum: "checksum-1",
@@ -4721,7 +4803,7 @@ test("runTsRunnerCli keeps embedded skills authoritative when a workspace skill 
   assert.deepEqual(
     (capturedProjectRequest as { workspace_skill_ids: string[] })
       .workspace_skill_ids,
-    ["holaboss-runtime"],
+    ["miraos-runtime"],
   );
   assert.ok(capturedHarnessRequest);
   assert.deepEqual(
@@ -4850,7 +4932,7 @@ test("runTsRunnerCli does not load App Builder specialist embedded skills for co
     path.join(os.tmpdir(), "hb-ts-runner-app-builder-embedded-"),
   );
   process.env.HB_SANDBOX_ROOT = sandboxRoot;
-  process.env.HOLABOSS_EMBEDDED_SKILLS_DIR = embeddedSkillsRoot;
+  process.env.MIRAOS_EMBEDDED_SKILLS_DIR = embeddedSkillsRoot;
   for (const skillId of ["app-builder-sdk", "build-dashboard", "skill-creator"]) {
     const skillDir = path.join(embeddedSkillsRoot, skillId);
     fs.mkdirSync(skillDir, { recursive: true });
@@ -5546,7 +5628,7 @@ test("runTsRunnerCli appends bootstrapped app MCP servers into the harness-host 
                 app_id: "app-a",
                 mcp: { transport: "http-sse", port: 3099, path: "/mcp" },
                 health_check: { path: "/health", timeout_s: 60, interval_s: 5 },
-                env_contract: ["HOLABOSS_USER_ID"],
+                env_contract: ["MIRAOS_USER_ID"],
                 start_command: "npm run start",
                 base_dir: "apps/app-a",
                 lifecycle: { setup: "", start: "", stop: "" },
@@ -5602,12 +5684,12 @@ test("runTsRunnerCli appends bootstrapped app MCP servers into the harness-host 
   );
 });
 
-test("resolvedApplicationMcpHeaders includes Holaboss turn context for app MCP calls", () => {
+test("resolvedApplicationMcpHeaders includes MiraOS turn context for app MCP calls", () => {
   assert.deepEqual(resolvedApplicationMcpHeaders(baseRequest()), {
     "X-Workspace-Id": "workspace-1",
-    "X-Holaboss-Workspace-Id": "workspace-1",
-    "X-Holaboss-Session-Id": "session-1",
-    "X-Holaboss-Input-Id": "input-1",
+    "X-MiraOS-Workspace-Id": "workspace-1",
+    "X-MiraOS-Session-Id": "session-1",
+    "X-MiraOS-Input-Id": "input-1",
   });
 });
 

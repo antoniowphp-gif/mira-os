@@ -13,7 +13,7 @@ import {
 	type InstallStatusEventPayload,
 	type OpenAppEventPayload,
 	type ShareDraft,
-} from "@holaboss/app-host/protocol";
+} from "@miraos/app-host/protocol";
 import { contextBridge, ipcRenderer } from "electron";
 import type { OnboardingAlignmentReport } from "../../../shared/onboarding-contract.js";
 import {
@@ -21,6 +21,15 @@ import {
 	type BffFetchRequest,
 	type BffFetchResponse,
 } from "../shared/bff-fetch-protocol.js";
+import {
+	REMOTE_SSH_CHANNELS,
+	type RemoteSshConnectRequest,
+	type RemoteSshDirectoryListing,
+	type RemoteSshProfile,
+	type RemoteSshSaveProfileRequest,
+	type RemoteSshSaveProfileResult,
+	type RemoteSshSessionInfo,
+} from "../shared/remote-ssh-protocol.js";
 import {
 	COMPOSIO_EVENTS_INVALIDATED_CHANNEL,
 	COMPOSIO_EVENTS_STATUS_CHANNEL,
@@ -585,7 +594,7 @@ interface AgentSessionRecordPayload {
 	updated_at: string;
 	archived_at: string | null;
 	active_user_question?: Record<string, unknown> | null;
-	/** The HolaApp that owns this session, or null for a workspace session. */
+	/** The MiraApp that owns this session, or null for a workspace session. */
 	owning_app_id?: string | null;
 }
 
@@ -604,7 +613,7 @@ interface CreateAgentSessionPayload {
 	first_user_text?: string | null;
 	parent_session_id?: string | null;
 	created_by?: string | null;
-	/** Owning HolaApp — stamps owning_app_id on the created session. */
+	/** Owning MiraApp — stamps owning_app_id on the created session. */
 	app_id?: string | null;
 }
 
@@ -932,7 +941,7 @@ interface CancelQueuedSessionInputResponsePayload {
 	updated_at: string;
 }
 
-interface HolabossClientConfigPayload {
+interface MiraOSClientConfigPayload {
 	projectsUrl: string;
 	marketplaceUrl: string;
 }
@@ -981,8 +990,8 @@ interface DesktopBillingLinksPayload {
 	usageUrl: string;
 }
 
-interface HolabossCreateWorkspacePayload {
-	holaboss_user_id: string;
+interface MiraOSCreateWorkspacePayload {
+	miraos_user_id: string;
 	harness?: string | null;
 	name: string;
 	template_mode?: "template" | "empty" | "empty_onboarding" | null;
@@ -1006,7 +1015,7 @@ interface WorkspaceRuntimeFolderSelectionPayload {
 	rootPath: string | null;
 }
 
-interface HolabossQueueSessionInputPayload {
+interface MiraOSQueueSessionInputPayload {
 	text: string;
 	/** Ambient open-app context for the AGENT only — folded into the turn
 	 * instruction by the runtime, never persisted as the user message. */
@@ -1019,26 +1028,32 @@ interface HolabossQueueSessionInputPayload {
 	priority?: number;
 	model?: string | null;
 	thinking_value?: string | null;
-	/** Owning HolaApp — stamps owning_app_id when this lazily creates the session. */
+	/** Owning MiraApp — stamps owning_app_id when this lazily creates the session. */
 	app_id?: string | null;
+	/**
+	 * True when the conversation belongs to a remote SSH workspace. Main refuses
+	 * the turn if the connection is not live, rather than silently running it on
+	 * this machine.
+	 */
+	remote_workspace_expected?: boolean;
 }
 
-interface HolabossPauseSessionRunPayload {
+interface MiraOSPauseSessionRunPayload {
 	workspace_id: string;
 	session_id: string;
 }
 
-interface HolabossAnswerUserQuestionAnswer {
+interface MiraOSAnswerUserQuestionAnswer {
 	question_id: string;
 	option_id?: string | null;
 	response_text?: string | null;
 	notes?: string | null;
 }
 
-interface HolabossAnswerUserQuestionPayload {
+interface MiraOSAnswerUserQuestionPayload {
 	workspace_id: string;
 	session_id: string;
-	answers: HolabossAnswerUserQuestionAnswer[];
+	answers: MiraOSAnswerUserQuestionAnswer[];
 	model?: string | null;
 	thinking_value?: string | null;
 }
@@ -1051,20 +1066,20 @@ interface AnswerUserQuestionResponsePayload {
 	status?: string;
 }
 
-interface HolabossUpdateQueuedSessionInputPayload {
+interface MiraOSUpdateQueuedSessionInputPayload {
 	workspace_id: string;
 	session_id: string;
 	input_id: string;
 	text: string;
 }
 
-interface HolabossCancelQueuedSessionInputPayload {
+interface MiraOSCancelQueuedSessionInputPayload {
 	workspace_id: string;
 	session_id: string;
 	input_id: string;
 }
 
-interface HolabossStreamSessionOutputsPayload {
+interface MiraOSStreamSessionOutputsPayload {
 	sessionId: string;
 	workspaceId?: string | null;
 	inputId?: string | null;
@@ -1072,7 +1087,7 @@ interface HolabossStreamSessionOutputsPayload {
 	stopOnTerminal?: boolean;
 }
 
-interface HolabossSessionStreamHandlePayload {
+interface MiraOSSessionStreamHandlePayload {
 	streamId: string;
 }
 
@@ -1107,7 +1122,7 @@ interface WorkspaceLifecyclePayload {
 	blocking_apps: WorkspaceLifecycleBlockingAppPayload[];
 }
 
-interface HolabossSessionStreamEventPayload {
+interface MiraOSSessionStreamEventPayload {
 	streamId: string;
 	type: "event" | "error" | "done";
 	event?: {
@@ -1126,7 +1141,7 @@ interface HolaEmployeeSummaryPayload {
 	mandate?: string;
 	model?: string;
 	connectorCount?: number;
-	/** The permanent preset "Hola" employee (Holaboss brand mark; not archivable). */
+	/** The permanent preset "Mira" employee (MiraOS brand mark; not archivable). */
 	preset?: boolean;
 	/** The caller's latest conversation with this employee (roster preview). */
 	lastActivityAt?: string | null;
@@ -1155,7 +1170,7 @@ interface HolaEmployeeEquipmentPayload {
 	integrations: { slug: string; name: string }[];
 }
 
-interface HolabossSessionStreamDebugEntry {
+interface MiraOSSessionStreamDebugEntry {
 	at: string;
 	streamId: string;
 	phase: string;
@@ -1587,6 +1602,73 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			return () => ipcRenderer.removeListener("app:closeActiveTab", wrapped);
 		},
 	},
+	// SSH remote workspaces. SFTP is not a separate surface — it is how files
+	// move over these same sessions. No `exec` is exposed on purpose.
+	remoteSsh: {
+		listProfiles: () =>
+			ipcRenderer.invoke(
+				REMOTE_SSH_CHANNELS.listProfiles,
+			) as Promise<RemoteSshProfile[]>,
+		saveProfile: (payload: RemoteSshSaveProfileRequest) =>
+			ipcRenderer.invoke(
+				REMOTE_SSH_CHANNELS.saveProfile,
+				payload,
+			) as Promise<RemoteSshSaveProfileResult>,
+		deleteProfile: (id: string) =>
+			ipcRenderer.invoke(
+				REMOTE_SSH_CHANNELS.deleteProfile,
+				id,
+			) as Promise<boolean>,
+		connect: (request: RemoteSshConnectRequest) =>
+			ipcRenderer.invoke(REMOTE_SSH_CHANNELS.connect, request) as Promise<{
+				session: RemoteSshSessionInfo;
+				secretPersisted: boolean;
+			}>,
+		disconnect: (sessionId: string) =>
+			ipcRenderer.invoke(REMOTE_SSH_CHANNELS.disconnect, sessionId) as Promise<{
+				ok: boolean;
+			}>,
+		listSessions: () =>
+			ipcRenderer.invoke(
+				REMOTE_SSH_CHANNELS.listSessions,
+			) as Promise<RemoteSshSessionInfo[]>,
+		onSessionChange: (listener: (session: RemoteSshSessionInfo) => void) => {
+			const wrapped = (
+				_event: Electron.IpcRendererEvent,
+				session: RemoteSshSessionInfo,
+			) => listener(session);
+			ipcRenderer.on(REMOTE_SSH_CHANNELS.sessionChanged, wrapped);
+			return () =>
+				ipcRenderer.removeListener(
+					REMOTE_SSH_CHANNELS.sessionChanged,
+					wrapped,
+				);
+		},
+		listDirectory: (payload: { sessionId: string; path?: string }) =>
+			ipcRenderer.invoke(
+				REMOTE_SSH_CHANNELS.listDirectory,
+				payload,
+			) as Promise<RemoteSshDirectoryListing>,
+		/** Commit the agent's working directory. Browsing never moves it. */
+		selectWorkspacePath: (payload: { sessionId: string; path: string }) =>
+			ipcRenderer.invoke(REMOTE_SSH_CHANNELS.selectWorkspacePath, payload) as Promise<{
+				ok: boolean;
+				path: string;
+			}>,
+		/**
+		 * Re-open the connection a saved profile points at, using the keychain.
+		 * Used on startup so a bound remote workspace comes back by itself.
+		 */
+		reconnect: (payload: { profileId: string }) =>
+			ipcRenderer.invoke(REMOTE_SSH_CHANNELS.reconnect, payload) as Promise<{
+				session: RemoteSshSessionInfo;
+			}>,
+		/** Opens a FILE picker — a key is a file, not a directory. */
+		pickPrivateKey: () =>
+			ipcRenderer.invoke("remote-ssh:pick-private-key") as Promise<
+				string | null
+			>,
+	},
 	runtime: {
 		getStatus: () =>
 			ipcRenderer.invoke("runtime:getStatus") as Promise<RuntimeStatusPayload>,
@@ -1637,6 +1719,11 @@ contextBridge.exposeInMainWorld("electronAPI", {
 				ok: boolean;
 				detail: string;
 			}>,
+		fetchProviderModels: (payload: { baseUrl: string; apiKey?: string }) =>
+			ipcRenderer.invoke(
+				"runtime:fetchProviderModels",
+				payload,
+			) as Promise<{ models: string[] }>,
 		onConfigChange: (listener: (config: RuntimeConfigPayload) => void) => {
 			const wrapped = (
 				_event: Electron.IpcRendererEvent,
@@ -1962,18 +2049,18 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		install: (config: {
 			id: string;
 			mcpUrl: string;
-			holabossHosted: boolean;
+			miraosHosted: boolean;
 			headerKeys: Record<string, string>;
 			queryKeys: Record<string, string>;
 			envKeys: Record<string, string>;
 			tools: string[];
 		}) => ipcRenderer.invoke("mcpMarketplace:install", config) as Promise<void>,
-		// Attach an APP-OWNED hosted MCP (a HolaApp's hostedMcpInstall) — written to
+		// Attach an APP-OWNED hosted MCP (a MiraApp's hostedMcpInstall) — written to
 		// app_servers, bypassing the marketplace's catalog-reconciled install set.
 		attachAppOwned: (config: {
 			id: string;
 			mcpUrl: string;
-			holabossHosted: boolean;
+			miraosHosted: boolean;
 			headerKeys: Record<string, string>;
 			queryKeys: Record<string, string>;
 			envKeys: Record<string, string>;
@@ -1990,7 +2077,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			configs: {
 				id: string;
 				mcpUrl: string;
-				holabossHosted: boolean;
+				miraosHosted: boolean;
 				headerKeys: Record<string, string>;
 				queryKeys: Record<string, string>;
 				envKeys: Record<string, string>;
@@ -2004,7 +2091,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			configs: {
 				id: string;
 				mcpUrl: string;
-				holabossHosted: boolean;
+				miraosHosted: boolean;
 				headerKeys: Record<string, string>;
 				queryKeys: Record<string, string>;
 				envKeys: Record<string, string>;
@@ -2018,7 +2105,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			) as Promise<void>,
 	},
 	// Shell-side receiver for the host bridge: main emits HOST_RENDERER_EVENT
-	// after a hosted HolaApp page calls window.__holabossHost.chat.start, having
+	// after a hosted MiraApp page calls window.__miraosHost.chat.start, having
 	// already created the session. The shell opens it + prefills the composer.
 	host: {
 		onOpenChat: (
@@ -2049,7 +2136,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			ipcRenderer.on(HOST_OPEN_APP_EVENT, wrapped);
 			return () => ipcRenderer.removeListener(HOST_OPEN_APP_EVENT, wrapped);
 		},
-		// Main emits HOST_INSTALL_EVENT when a hosted page (HolaHub) invokes the
+		// Main emits HOST_INSTALL_EVENT when a hosted page (MiraHub) invokes the
 		// `install` op — the shell's headless installer installs it in place (or
 		// opens the native connect surface) and replies via sendInstallResult.
 		onInstall: (listener: (payload: InstallEventPayload) => void) => {
@@ -2092,7 +2179,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	},
 	holahub: {
 		// Shell (ChatPane) stages a desktop output to share; main holds it until the
-		// HolaHub web surface pulls it via the holahub.consume-pending-share op.
+		// MiraHub web surface pulls it via the holahub.consume-pending-share op.
 		stageShare: (draft: ShareDraft): Promise<boolean> =>
 			ipcRenderer.invoke("holahub:stage-share", draft) as Promise<boolean>,
 	},
@@ -2100,7 +2187,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		getClientConfig: () =>
 			ipcRenderer.invoke(
 				"workspace:getClientConfig",
-			) as Promise<HolabossClientConfigPayload>,
+			) as Promise<MiraOSClientConfigPayload>,
 		pickTemplateFolder: () =>
 			ipcRenderer.invoke(
 				"workspace:pickTemplateFolder",
@@ -2477,40 +2564,40 @@ contextBridge.exposeInMainWorld("electronAPI", {
 				"workspace:stageSessionAttachmentPaths",
 				payload,
 			) as Promise<StageSessionAttachmentsResponsePayload>,
-		queueSessionInput: (payload: HolabossQueueSessionInputPayload) =>
+		queueSessionInput: (payload: MiraOSQueueSessionInputPayload) =>
 			ipcRenderer.invoke(
 				"workspace:queueSessionInput",
 				payload,
 			) as Promise<EnqueueSessionInputResponsePayload>,
-		pauseSessionRun: (payload: HolabossPauseSessionRunPayload) =>
+		pauseSessionRun: (payload: MiraOSPauseSessionRunPayload) =>
 			ipcRenderer.invoke(
 				"workspace:pauseSessionRun",
 				payload,
 			) as Promise<PauseSessionRunResponsePayload>,
-		answerUserQuestion: (payload: HolabossAnswerUserQuestionPayload) =>
+		answerUserQuestion: (payload: MiraOSAnswerUserQuestionPayload) =>
 			ipcRenderer.invoke(
 				"workspace:answerUserQuestion",
 				payload,
 			) as Promise<AnswerUserQuestionResponsePayload>,
 		updateQueuedSessionInput: (
-			payload: HolabossUpdateQueuedSessionInputPayload,
+			payload: MiraOSUpdateQueuedSessionInputPayload,
 		) =>
 			ipcRenderer.invoke(
 				"workspace:updateQueuedSessionInput",
 				payload,
 			) as Promise<UpdateQueuedSessionInputResponsePayload>,
 		cancelQueuedSessionInput: (
-			payload: HolabossCancelQueuedSessionInputPayload,
+			payload: MiraOSCancelQueuedSessionInputPayload,
 		) =>
 			ipcRenderer.invoke(
 				"workspace:cancelQueuedSessionInput",
 				payload,
 			) as Promise<CancelQueuedSessionInputResponsePayload>,
-		openSessionOutputStream: (payload: HolabossStreamSessionOutputsPayload) =>
+		openSessionOutputStream: (payload: MiraOSStreamSessionOutputsPayload) =>
 			ipcRenderer.invoke(
 				"workspace:openSessionOutputStream",
 				payload,
-			) as Promise<HolabossSessionStreamHandlePayload>,
+			) as Promise<MiraOSSessionStreamHandlePayload>,
 		closeSessionOutputStream: (streamId: string, reason?: string) =>
 			ipcRenderer.invoke(
 				"workspace:closeSessionOutputStream",
@@ -2519,7 +2606,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			) as Promise<void>,
 		getSessionStreamDebug: () =>
 			ipcRenderer.invoke("workspace:getSessionStreamDebug") as Promise<
-				HolabossSessionStreamDebugEntry[]
+				MiraOSSessionStreamDebugEntry[]
 			>,
 		isVerboseTelemetryEnabled: () =>
 			ipcRenderer.invoke(
@@ -2795,7 +2882,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 				"workspace:composioMcpEnsureRunning",
 				workspaceId,
 			) as Promise<unknown>,
-		resolveTemplateIntegrations: (payload: HolabossCreateWorkspacePayload) =>
+		resolveTemplateIntegrations: (payload: MiraOSCreateWorkspacePayload) =>
 			ipcRenderer.invoke(
 				"workspace:resolveTemplateIntegrations",
 				payload,
@@ -2876,11 +2963,11 @@ contextBridge.exposeInMainWorld("electronAPI", {
 				context,
 			) as Promise<void>,
 		onSessionStreamEvent: (
-			listener: (payload: HolabossSessionStreamEventPayload) => void,
+			listener: (payload: MiraOSSessionStreamEventPayload) => void,
 		) => {
 			const wrapped = (
 				_event: Electron.IpcRendererEvent,
-				payload: HolabossSessionStreamEventPayload,
+				payload: MiraOSSessionStreamEventPayload,
 			) => listener(payload);
 			ipcRenderer.on("workspace:sessionStream", wrapped);
 			return () =>
@@ -2916,28 +3003,32 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			ipcRenderer.invoke(
 				"holaemployee:openChatStream",
 				payload,
-			) as Promise<HolabossSessionStreamHandlePayload>,
+			) as Promise<MiraOSSessionStreamHandlePayload>,
 		closeChatStream: (streamId: string) =>
 			ipcRenderer.invoke(
 				"holaemployee:closeChatStream",
 				streamId,
 			) as Promise<void>,
 		onChatStreamEvent: (
-			listener: (payload: HolabossSessionStreamEventPayload) => void,
+			listener: (payload: MiraOSSessionStreamEventPayload) => void,
 		) => {
 			const wrapped = (
 				_event: Electron.IpcRendererEvent,
-				payload: HolabossSessionStreamEventPayload,
+				payload: MiraOSSessionStreamEventPayload,
 			) => listener(payload);
 			ipcRenderer.on("holaemployee:chatStream", wrapped);
 			return () =>
 				ipcRenderer.removeListener("holaemployee:chatStream", wrapped);
 		},
 	},
-	auth: {
-		getUser: () =>
-			ipcRenderer.invoke("auth:getUser") as Promise<AuthUserPayload | null>,
-		// Renderer-direct BFF clients (e.g. @holaboss/app-sdk in renderer,
+		auth: {
+			getUser: () =>
+				ipcRenderer.invoke("auth:getUser") as Promise<AuthUserPayload | null>,
+			createProfile: (payload: { name: string; email: string; password: string }) =>
+				ipcRenderer.invoke("auth:createProfile", payload) as Promise<AuthUserPayload>,
+			signInLocal: (payload: { email: string; password: string }) =>
+				ipcRenderer.invoke("auth:signInLocal", payload) as Promise<AuthUserPayload>,
+		// Renderer-direct BFF clients (e.g. @miraos/app-sdk in renderer,
 		// billing RPC) reach the BFF via the bff:fetch bridge below — the
 		// raw cookie stays in main. These two accessors expose only the host
 		// URL the renderer should target.
@@ -2947,10 +3038,16 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			ipcRenderer.invoke("auth:getMarketplaceBaseUrl") as Promise<string>,
 		getBackendBaseUrl: () =>
 			ipcRenderer.invoke("auth:getBackendBaseUrl") as Promise<string>,
+		/** Whether a hosted (Better-Auth) session exists at all. */
+		getHostedSessionState: () =>
+			ipcRenderer.invoke("auth:getHostedSessionState") as Promise<{
+				configured: boolean;
+				hasSession: boolean;
+			}>,
 		requestAuth: () => ipcRenderer.invoke("auth:requestAuth") as Promise<void>,
 		signOut: () => ipcRenderer.invoke("auth:signOut") as Promise<void>,
 		// Organization (tenant) context. Switching the active org re-scopes every
-		// backend call (the gateway injects x-holaboss-org-id from the session).
+		// backend call (the gateway injects x-miraos-org-id from the session).
 		listOrganizations: () =>
 			ipcRenderer.invoke("auth:listOrganizations") as Promise<
 				DesktopOrganizationPayload[]

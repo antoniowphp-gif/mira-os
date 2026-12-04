@@ -2,20 +2,16 @@ import { useCallback, useEffect, useState } from "react";
 
 export const AUTH_BASE_URL = "";
 export const AUTH_SIGN_IN_URL = "";
-export const AUTH_PROTOCOL_SCHEME = "ai.holaboss.app";
+export const AUTH_PROTOCOL_SCHEME = "miraos-local";
 export const DEFAULT_MODEL_PROXY_BASE_URL = "";
-export const DEFAULT_RUNTIME_MODEL = "openai/gpt-5.4";
+export const DEFAULT_RUNTIME_MODEL = "";
 
 export interface AuthUser {
   id: string;
   email?: string | null;
   name?: string | null;
   image?: string | null;
-  personalXAccount?: string | null;
   timezone?: string | null;
-  invitationVerified?: boolean | null;
-  onboardingCompleted?: boolean | null;
-  role?: string | null;
   [key: string]: unknown;
 }
 
@@ -23,27 +19,23 @@ export interface AuthSession {
   user: AuthUser;
 }
 
-interface AuthErrorContext {
-  message?: string;
-  status: number;
-  statusText: string;
-  path: string;
-}
-
 interface DesktopAuthSessionState {
   data: AuthSession | null;
   isPending: boolean;
   error: Error | null;
+  /** Whether AUTH_BASE_URL points to a reachable backend. */
+  hostedConfigured: boolean;
+  /** Whether a hosted (Better-Auth) session cookie exists. */
+  hasHostedSession: boolean;
   refetch: () => Promise<void>;
   requestAuth: () => Promise<void>;
+  createProfile: (input: { name: string; email: string; password: string }) => Promise<void>;
+  signInLocal: (input: { email: string; password: string }) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
 function normalizeErrorMessage(error: unknown): Error {
-  if (error instanceof Error) {
-    return error;
-  }
-  return new Error("Authentication request failed.");
+  return error instanceof Error ? error : new Error("Local authentication failed.");
 }
 
 function toSession(user: AuthUser | null): AuthSession | null {
@@ -54,17 +46,24 @@ let cachedAuthUser: AuthUser | null | undefined = undefined;
 
 export function useDesktopAuthSession(): DesktopAuthSessionState {
   const [data, setData] = useState<AuthSession | null>(() =>
-    cachedAuthUser === undefined ? null : toSession(cachedAuthUser)
+    cachedAuthUser === undefined ? null : toSession(cachedAuthUser),
   );
   const [isPending, setIsPending] = useState(cachedAuthUser === undefined);
   const [error, setError] = useState<Error | null>(null);
+  const [hostedConfigured, setHostedConfigured] = useState(false);
+  const [hasHostedSession, setHasHostedSession] = useState(false);
 
   const refetch = useCallback(async () => {
     setIsPending(true);
     try {
-      const user = await window.electronAPI.auth.getUser();
+      const [user, hostedState] = await Promise.all([
+        window.electronAPI.auth.getUser(),
+        window.electronAPI.auth.getHostedSessionState(),
+      ]);
       cachedAuthUser = user;
       setData(toSession(user));
+      setHostedConfigured(hostedState.configured);
+      setHasHostedSession(hostedState.hasSession);
       setError(null);
     } catch (nextError) {
       setError(normalizeErrorMessage(nextError));
@@ -73,9 +72,24 @@ export function useDesktopAuthSession(): DesktopAuthSessionState {
     }
   }, []);
 
-  const requestAuth = useCallback(async () => {
+  const createProfile = useCallback(async (input: { name: string; email: string; password: string }) => {
     setError(null);
-    await window.electronAPI.auth.requestAuth();
+    const user = await window.electronAPI.auth.createProfile(input);
+    cachedAuthUser = user;
+    setData(toSession(user));
+    setIsPending(false);
+  }, []);
+
+  const signInLocal = useCallback(async (input: { email: string; password: string }) => {
+    setError(null);
+    const user = await window.electronAPI.auth.signInLocal(input);
+    cachedAuthUser = user;
+    setData(toSession(user));
+    setIsPending(false);
+  }, []);
+
+  const requestAuth = useCallback(async () => {
+    throw new Error("Use the local profile form to continue.");
   }, []);
 
   const signOut = useCallback(async () => {
@@ -87,9 +101,7 @@ export function useDesktopAuthSession(): DesktopAuthSessionState {
   }, []);
 
   useEffect(() => {
-    if (cachedAuthUser === undefined) {
-      void refetch();
-    }
+    if (cachedAuthUser === undefined) void refetch();
 
     const unsubscribeAuthenticated = window.electronAPI.auth.onAuthenticated((user) => {
       cachedAuthUser = user;
@@ -97,16 +109,14 @@ export function useDesktopAuthSession(): DesktopAuthSessionState {
       setError(null);
       setIsPending(false);
     });
-
     const unsubscribeUserUpdated = window.electronAPI.auth.onUserUpdated((user) => {
       cachedAuthUser = user;
       setData(toSession(user));
       setError(null);
       setIsPending(false);
     });
-
-    const unsubscribeAuthError = window.electronAPI.auth.onError((context: AuthErrorContext) => {
-      setError(new Error(context.message || `${context.status} ${context.statusText}`.trim() || "Authentication failed."));
+    const unsubscribeAuthError = window.electronAPI.auth.onError((context) => {
+      setError(new Error(context.message || "Local authentication failed."));
       setIsPending(false);
     });
 
@@ -121,8 +131,12 @@ export function useDesktopAuthSession(): DesktopAuthSessionState {
     data,
     isPending,
     error,
+    hostedConfigured,
+    hasHostedSession,
     refetch,
     requestAuth,
-    signOut
+    createProfile,
+    signInLocal,
+    signOut,
   };
 }

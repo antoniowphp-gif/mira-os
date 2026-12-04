@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>holaOS</title>
+    <title>MiraOS</title>
     <style>
       /* Pre-React splash — visible the moment the BrowserWindow paints,
          eliminates the ~450ms blank gap between window-show and React
@@ -43,16 +43,8 @@
       #boot-splash[hidden] {
         display: none;
       }
-      .boot-splash-glow {
-        position: absolute;
-        inset: 0;
-        background: radial-gradient(
-          ellipse 60% 50% at 50% 42%,
-          rgba(245, 132, 25, 0.1),
-          transparent 70%
-        );
-        pointer-events: none;
-      }
+      /* No glow layer: the radial gradient read as a soft blur behind the
+         wordmark, and this build wants a flat splash. */
       .boot-splash-stack {
         position: relative;
         display: flex;
@@ -120,7 +112,6 @@
          once the React tree has rendered (whether the bootstrap pane or
          the actual workspace UI). -->
     <div id="boot-splash" aria-hidden="true">
-      <div class="boot-splash-glow"></div>
       <div class="boot-splash-stack">
         <div class="boot-splash-logo-wrap">
           <img
@@ -130,7 +121,7 @@
             draggable="false"
           />
         </div>
-        <div class="boot-splash-title">holaOS</div>
+        <div class="boot-splash-title">MiraOS</div>
         <div class="boot-splash-dots" role="status" aria-label="Loading">
           <span></span><span></span><span></span>
         </div>

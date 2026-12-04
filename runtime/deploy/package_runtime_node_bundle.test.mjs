@@ -26,17 +26,29 @@ for (const targetPath of [macosPackagerPath, linuxPackagerPath]) {
       source,
       /(?:npm install --prefix "\$\{BUILD_NODE_RUNTIME_DIR\}" "node@\$\{NODE_VERSION\}" "npm@\$\{NPM_VERSION\}"|bun add "node@\$\{NODE_VERSION\}" "npm@\$\{NPM_VERSION\}")/,
     );
-    assert.match(source, /DEFAULT_RUNTIME_NODE_VERSION="24\.14\.1"/);
-    assert.match(source, /NODE_VERSION="\$\{HOLABOSS_RUNTIME_NODE_VERSION:-\$\{DEFAULT_RUNTIME_NODE_VERSION\}\}"/);
+    // The pinned Node must stay a 24.15+ release: the bundled npm 12 declares
+    // engines.node "^22.22.2 || ^24.15.0 || >=26.0.0", and an older 24.x pin
+    // makes every packaging run warn about an unsupported combination. Assert
+    // the FLOOR rather than one literal, so bumping Node does not fail a test
+    // that is really about compatibility.
+    const nodePin = source.match(/DEFAULT_RUNTIME_NODE_VERSION="(\d+)\.(\d+)\.(\d+)"/);
+    assert.ok(nodePin, "linux packager must pin a runtime Node version");
+    const [, major, minor] = nodePin;
+    assert.equal(Number(major), 24, "runtime Node is expected on the 24 line");
+    assert.ok(
+      Number(minor) >= 15,
+      `runtime Node must be >= 24.15.0 for the bundled npm 12 (got 24.${minor})`,
+    );
+    assert.match(source, /NODE_VERSION="\$\{MIRAOS_RUNTIME_NODE_VERSION:-\$\{DEFAULT_RUNTIME_NODE_VERSION\}\}"/);
     assert.match(source, /BUILD_NODE_RUNTIME_DIR="\$\{STAGING_ROOT\}\/build-node-runtime"/);
     assert.match(source, /build_runtime_root\.mjs/);
     assert.match(source, /cp -R "\$\{BUILD_NODE_RUNTIME_DIR\}" "\$\{NODE_RUNTIME_DIR\}"/);
     assert.match(source, new RegExp(`node "\\$\\{SCRIPT_DIR\\}/stage_python_runtime\\.mjs" "\\$\\{OUTPUT_ROOT\\}" "${targetPlatform}"`));
-    assert.match(source, /TOOLCHAIN_ROOT="\$\{HOLABOSS_RUNTIME_TOOLCHAIN_ROOT:-\$\{BUNDLE_ROOT\}\}"/);
+    assert.match(source, /TOOLCHAIN_ROOT="\$\{MIRAOS_RUNTIME_TOOLCHAIN_ROOT:-\$\{BUNDLE_ROOT\}\}"/);
     assert.match(source, /BUNDLED_NODE_BIN="\$\{TOOLCHAIN_ROOT\}\/node-runtime\/node_modules\/node\/bin\/node"/);
-    assert.match(source, /export HOLABOSS_RUNTIME_TOOLCHAIN_ROOT="\$\{TOOLCHAIN_ROOT\}"/);
+    assert.match(source, /export MIRAOS_RUNTIME_TOOLCHAIN_ROOT="\$\{TOOLCHAIN_ROOT\}"/);
     assert.match(source, /export PATH="\$\{TOOLCHAIN_ROOT\}\/python-runtime\/bin:\$\{TOOLCHAIN_ROOT\}\/python-runtime\/python\/bin:\$\{TOOLCHAIN_ROOT\}\/node-runtime\/node_modules\/node\/bin:\$\{TOOLCHAIN_ROOT\}\/node-runtime\/node_modules\/\.bin:\$\{PATH\}"/);
-    assert.match(source, /export HOLABOSS_RUNTIME_NODE_BIN="\$\{BUNDLED_NODE_BIN\}"/);
+    assert.match(source, /export MIRAOS_RUNTIME_NODE_BIN="\$\{BUNDLED_NODE_BIN\}"/);
     assert.match(source, /"toolchain_id":/);
     assert.match(source, /"bundled_npm_bin":/);
     assert.match(source, /"bundled_npm_version":/);
@@ -44,7 +56,7 @@ for (const targetPath of [macosPackagerPath, linuxPackagerPath]) {
     assert.match(source, /"bundled_python_version":/);
     assert.match(source, /"bundled_python_target":/);
     assert.equal(/npm install --global --prefix "\$\{NODE_RUNTIME_DIR\}"/.test(source), false);
-    assert.equal(/HOLABOSS_INSTALL_[A-Z_]+/.test(source), false);
+    assert.equal(/MIRAOS_INSTALL_[A-Z_]+/.test(source), false);
 
     if (targetPlatform === "linux") {
       assert.match(source, /run_build_runtime_root\(\) \{/);
@@ -61,11 +73,21 @@ test("package_windows_runtime.mjs writes launchers that use the bundled node run
   const cmdLauncherSource = buildWindowsRuntimeCmdLauncherSource();
 
   assert.match(source, /import \{ stagePythonRuntime \} from "\.\/stage_python_runtime\.mjs";/);
-  assert.match(source, /const DEFAULT_RUNTIME_NODE_VERSION = "24\.14\.1";/);
+  // Same floor rule as the POSIX packagers: the Windows pin must satisfy the
+  // bundled npm's engines range (>= 24.15.0), not one frozen literal.
+  const windowsNodePin = source.match(
+    /const DEFAULT_RUNTIME_NODE_VERSION = "(\d+)\.(\d+)\.(\d+)";/,
+  );
+  assert.ok(windowsNodePin, "windows packager must pin a runtime Node version");
+  assert.equal(Number(windowsNodePin[1]), 24);
+  assert.ok(
+    Number(windowsNodePin[2]) >= 15,
+    `windows runtime Node must be >= 24.15.0 for npm 12 (got ${windowsNodePin[1]}.${windowsNodePin[2]})`,
+  );
   assert.match(source, /function isNodeScriptPath/);
   assert.match(source, /if \(envExecPath && existsSync\(envExecPath\) && isNodeScriptPath\(envExecPath\)\)/);
   assert.match(source, /const buildNodeRuntimeDir = path\.join\(stagingRoot, "build-node-runtime"\);/);
-  assert.match(source, /HOLABOSS_RUNTIME_BUILD_NPM_CLI: buildNpmCli/);
+  assert.match(source, /MIRAOS_RUNTIME_BUILD_NPM_CLI: buildNpmCli/);
   assert.match(source, /runNpm\(\["install", "--prefix", buildNodeRuntimeDir, `node@\$\{nodeVersion\}`, `npm@\$\{npmVersion\}`\]/);
   assert.match(source, /cpSync\(buildNodeRuntimeDir, nodeRuntimeDir, \{ recursive: true, dereference: true \}\)/);
   assert.match(source, /stageWindowsNodeCommandLaunchers\(outputRoot\);\s*prunePackagedTree\(nodeRuntimeDir, "windows"\)/);
@@ -78,7 +100,7 @@ test("package_windows_runtime.mjs writes launchers that use the bundled node run
   assert.match(source, /toolchain_id: toolchainId/);
   assert.match(launcherSource, /startWindowsRuntime/);
   assert.match(launcherSource, /process\.exit/);
-  assert.match(cmdLauncherSource, /HOLABOSS_RUNTIME_TOOLCHAIN_ROOT/);
+  assert.match(cmdLauncherSource, /MIRAOS_RUNTIME_TOOLCHAIN_ROOT/);
   assert.match(cmdLauncherSource, /node-runtime\\bin\\node\.exe/);
   assert.match(cmdLauncherSource, /sandbox-runtime\.mjs/);
 });
@@ -86,6 +108,7 @@ test("package_windows_runtime.mjs writes launchers that use the bundled node run
 test("build_runtime_root stages package-local scripts before dependency installs", async () => {
   const source = await readFile(buildRuntimeRootPath, "utf8");
 
+  assert.match(source, /const STAGED_TRUSTED_DEPENDENCIES = \[\s*"agent-desktop"/);
   assert.match(
     source,
     /copyIfPresent\(path\.join\(repoRoot, "shared"\), path\.join\(outputRoot, "\.\.", "shared"\)\);/,
@@ -110,7 +133,7 @@ test("package_macos_runtime cache key includes shared contract inputs", async ()
 });
 
 test("startWindowsRuntime prefers the packaged node-runtime bin layout on Windows bundles", async () => {
-  const tempRoot = await mkdtemp(path.join(os.tmpdir(), "holaboss-runtime-bootstrap-"));
+  const tempRoot = await mkdtemp(path.join(os.tmpdir(), "miraos-runtime-bootstrap-"));
   const originalCwd = process.cwd();
   const originalEnv = { ...process.env };
 
@@ -131,10 +154,10 @@ test("startWindowsRuntime prefers the packaged node-runtime bin layout on Window
         'import { writeFileSync } from "node:fs";',
         "",
         "writeFileSync(",
-        "  process.env.HOLABOSS_TEST_OUTPUT,",
+        "  process.env.MIRAOS_TEST_OUTPUT,",
         "  JSON.stringify({",
         "    execPath: process.execPath,",
-        "    runtimeNodeBin: process.env.HOLABOSS_RUNTIME_NODE_BIN",
+        "    runtimeNodeBin: process.env.MIRAOS_RUNTIME_NODE_BIN",
         "  }),",
         '  "utf8"',
         ");"
@@ -142,13 +165,13 @@ test("startWindowsRuntime prefers the packaged node-runtime bin layout on Window
       "utf8"
     );
 
-    delete process.env.HOLABOSS_RUNTIME_NODE_BIN;
-    delete process.env.HOLABOSS_RUNTIME_TOOLCHAIN_ROOT;
-    delete process.env.HOLABOSS_RUNTIME_APP_ROOT;
+    delete process.env.MIRAOS_RUNTIME_NODE_BIN;
+    delete process.env.MIRAOS_RUNTIME_TOOLCHAIN_ROOT;
+    delete process.env.MIRAOS_RUNTIME_APP_ROOT;
     delete process.env.HB_SANDBOX_ROOT;
     delete process.env.MEMORY_ROOT_DIR;
     delete process.env.STATE_ROOT_DIR;
-    process.env.HOLABOSS_TEST_OUTPUT = outputPath;
+    process.env.MIRAOS_TEST_OUTPUT = outputPath;
     process.env.HB_SANDBOX_ROOT = sandboxRoot;
 
     const exitCode = await startWindowsRuntime([], { bundleRoot });

@@ -2,7 +2,7 @@ import type {
   InstalledItem,
   InstallEventPayload,
   InstallResult,
-} from "@holaboss/app-host/protocol";
+} from "@miraos/app-host/protocol";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17,12 +17,12 @@ import {
   fetchDirectorySkillBody,
   fetchDirectorySkills,
 } from "@/lib/directoryClient";
-import { appKind } from "@/lib/holaAppMarketplace";
+import { appKind } from "@/lib/miraAppMarketplace";
 import { readInstalledMcpIds } from "@/lib/localMcpKeys";
 import { remoteApiQuery } from "@/lib/remoteApiQuery";
 import { withSkillDisplayTitle } from "@/lib/skillDisplayTitle";
 import { useWorkspaceSkills, workspaceSkillsKey } from "@/lib/useWorkspaceSkills";
-import { useHolaAppCatalog } from "./useHolaAppCatalog";
+import { useMiraAppCatalog } from "./useMiraAppCatalog";
 import { useMcpCatalog } from "./useMcpCatalog";
 import {
   pendingHubAppInstallAtom,
@@ -30,8 +30,8 @@ import {
   workspaceOverlayAtom,
 } from "./state/ui";
 
-// Smooth HolaHub install — the shell-root receiver for the desktop host `install`
-// op. A hosted page (HolaHub) invokes install → main forwards HOST_INSTALL_EVENT
+// Smooth MiraHub install — the shell-root receiver for the desktop host `install`
+// op. A hosted page (MiraHub) invokes install → main forwards HOST_INSTALL_EVENT
 // here → we install the item HEADLESSLY (in place, no navigation) when it's
 // keyless, or open the native connect surface when it needs credentials/an
 // integration, then reply with the outcome (sendInstallResult) so the hub button
@@ -181,7 +181,7 @@ function SkillInstallRunner({
 // embedded → capabilities.install; community → install its skills + create the
 // workspace capability. A required integration is recorded as `needs_connection`
 // and keyed MCPs are filtered out of attachment, so both connect LAZILY later.
-// A HolaHub install therefore never yanks the user out to the Marketplace — it
+// A MiraHub install therefore never yanks the user out to the Marketplace — it
 // behaves like a skill/MCP install (in place), consistent with the rest of the
 // hub. (No `connectedSlugs` gate here, which also removes its hydration race.) ──
 function CapabilityInstallRunner({ ref, onDone }: RunnerProps) {
@@ -302,13 +302,13 @@ function CapabilityInstallRunner({ ref, onDone }: RunnerProps) {
   return null;
 }
 
-// ── HolaApp: install in place for the one-click flavors (plain hosted/module,
+// ── MiraApp: install in place for the one-click flavors (plain hosted/module,
 // api-key — key entered later at the surface, and command/stdio MCP which needs no
 // key). Route to the app store's OWN gate — focused on this app, not a generic
 // marketplace dump — only for flavors that need input up front: a connection-tier
 // app (install IS the connect) or a hosted-MCP app needing BYO credentials. ──────
-function HolaAppInstallRunner({ ref, onDone, openNative }: RunnerProps) {
-  const { catalog, install, refresh } = useHolaAppCatalog();
+function MiraAppInstallRunner({ ref, onDone, openNative }: RunnerProps) {
+  const { catalog, install, refresh } = useMiraAppCatalog();
   const doneRef = useRef(false);
 
   useEffect(() => {
@@ -336,7 +336,7 @@ function HolaAppInstallRunner({ ref, onDone, openNative }: RunnerProps) {
     // pane's `toggle` opens the exact same gate): a connection-tier app (install
     // IS the connect), a hosted-MCP app needing BYO credentials, OR any app with a
     // REQUIRED integration — its install is designed to gate on connecting first
-    // (the HolaAppInstallDialog: connect the account, then add to sidebar, e.g.
+    // (the MiraAppInstallDialog: connect the account, then add to sidebar, e.g.
     // Notion). Unlike a capability, an app couples connect → install, so we don't
     // silently defer it.
     const requiresIntegration = (entry.integrations ?? []).some(
@@ -438,14 +438,14 @@ export function HeadlessInstaller({
     case "capability":
       return <CapabilityInstallRunner key={active.requestId} {...common} />;
     default:
-      return <HolaAppInstallRunner key={active.requestId} {...common} />;
+      return <MiraAppInstallRunner key={active.requestId} {...common} />;
   }
 }
 
 // Always-mounted responder for the host `install.status` op: reports the skills,
-// MCPs and capabilities installed in this workspace so a hosted page (HolaHub) can
+// MCPs and capabilities installed in this workspace so a hosted page (MiraHub) can
 // show "Installed" instead of offering "Install" again. Main augments the reply
-// with its HolaApps.
+// with its MiraApps.
 //
 // Capability caveat: the installed record's `capabilityId` equals the catalog id
 // only for embedded/official capabilities (installed via `capabilities.install`).
@@ -470,11 +470,11 @@ export function InstallStatusResponder({
   const capsRef = useRef(installedCaps.data);
   capsRef.current = installedCaps.data;
 
-  // HolaApps: report from the FULL catalog (backend-driven `installed` flags),
-  // NOT main's `installedHolaAppIds` — that set is a subset (only Holaboss-hosted
+  // MiraApps: report from the FULL catalog (backend-driven `installed` flags),
+  // NOT main's `installedMiraAppIds` — that set is a subset (only MiraOS-hosted
   // `/mcp/<id>` apps; external / api-key apps like OmniSocials are excluded). Keep
   // the catalog fresh on mount + focus so an install elsewhere is reflected.
-  const { catalog: appCatalog, refresh: refreshApps } = useHolaAppCatalog();
+  const { catalog: appCatalog, refresh: refreshApps } = useMiraAppCatalog();
   const appsRef = useRef(appCatalog);
   appsRef.current = appCatalog;
 

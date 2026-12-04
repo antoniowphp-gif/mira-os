@@ -1,4 +1,4 @@
-import { Button } from "@holaboss/ui"
+import { Button } from "@miraos/ui"
 import { ArrowDownUp, Filter, Search } from "lucide-react"
 import type { ThreadKind } from "../lib/sample-data"
 

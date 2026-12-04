@@ -1,6 +1,6 @@
 /* App-local Tailwind compile entry.
  *
- * `@holaboss/ui/styles.css` only bakes in utilities used INSIDE the library.
+ * `@miraos/ui/styles.css` only bakes in utilities used INSIDE the library.
  * Every Tailwind class your `src/client/` writes (max-w-3xl, grid-cols-*,
  * text-fg-48, bg-card, flex-1, etc.) needs an app-side compile pass to land
  * in the bundle. Without it the page renders mostly unstyled.

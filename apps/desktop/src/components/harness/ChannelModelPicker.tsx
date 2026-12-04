@@ -12,7 +12,7 @@ import { ProviderBrandIcon } from "@/lib/providerBrandIcon";
 import { cn } from "@/lib/utils";
 
 /** A model option — the shared shape used by both harness `supported_models`
- *  (claude-code/codex) and the pi/Hola runtime catalogue, mapped to `{id,label}`. */
+ *  (claude-code/codex) and the pi/Mira runtime catalogue, mapped to `{id,label}`. */
 export interface ChannelModelOption {
   id: string;
   label: string;

@@ -278,7 +278,7 @@ function reconcileMainSessions(
   return changed ? merged : prev;
 }
 
-// `appId` scopes the list to one HolaApp's own sessions (the app session
+// `appId` scopes the list to one MiraApp's own sessions (the app session
 // dropdown). Omitted, the hook returns the workspace sidebar list, which the
 // runtime already strips of app-owned sessions.
 /**

@@ -14,7 +14,7 @@ import { ChevronDown, Plus } from "@/components/ui/icons";
 import { useAtomValue, useSetAtom } from "jotai";
 
 /**
- * Session switcher for a HolaApp. A HolaApp owns its own sessions (tagged with
+ * Session switcher for a MiraApp. A MiraApp owns its own sessions (tagged with
  * `owning_app_id`), so instead of the workspace sidebar this compact dropdown —
  * mounted in the ChatPane header while an app surface is active — is the only
  * way to move between the app's sessions or start a new one. Selecting a session

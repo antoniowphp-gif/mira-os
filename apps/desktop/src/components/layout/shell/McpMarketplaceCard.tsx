@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { ExternalLink, Loader2, Server } from "@/components/ui/icons";
 import type { McpCatalogEntry } from "@/lib/mcpMarketplace";
 import { cn } from "@/lib/utils";
-import { HolaAppIcon } from "./HolaAppIcon";
+import { MiraAppIcon } from "./MiraAppIcon";
 
 function cardDescription(entry: McpCatalogEntry): string {
   return (
@@ -13,8 +13,8 @@ function cardDescription(entry: McpCatalogEntry): string {
 }
 
 /** A marketplace card for an installable MCP server — icon tile, name + category,
- * description, capability chips, and the install control. Distinct from HolaAppCard
- * because an MCP entry carries no HolaApp surface/detail view; installing prompts for the
+ * description, capability chips, and the install control. Distinct from MiraAppCard
+ * because an MCP entry carries no MiraApp surface/detail view; installing prompts for the
  * server's required keys (McpInstallDialog) then attaches it to the agent. */
 export function McpMarketplaceCard({
   entry,
@@ -31,7 +31,7 @@ export function McpMarketplaceCard({
       <div className="flex items-start gap-3">
         <div className="grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-background">
           {entry.iconUrl ? (
-            <HolaAppIcon
+            <MiraAppIcon
               iconUrl={entry.iconUrl}
               sizeClass="size-6"
               title={entry.name}

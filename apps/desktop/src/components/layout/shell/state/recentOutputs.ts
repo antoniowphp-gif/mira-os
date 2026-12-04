@@ -24,7 +24,7 @@ export type RecentOutput = {
 };
 
 export const recentOutputsAtom = atomWithStorage<RecentOutput[]>(
-  "holaboss-new-shell-recent-outputs-v1",
+  "miraos-new-shell-recent-outputs-v1",
   [],
 );
 

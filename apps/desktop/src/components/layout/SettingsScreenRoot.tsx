@@ -5,7 +5,6 @@ import {
   Check,
   CircleHelp,
   Copy,
-  CreditCard,
   ExternalLink,
   FolderOpen,
   Globe,
@@ -24,13 +23,12 @@ import { useCallback, useEffect, useState } from "react";
 import { AuthPanel } from "@/components/auth/AuthPanel";
 import {
 } from "@/components/layout/shell/state/ui";
-import { BillingSettingsPanel } from "@/components/billing/BillingSettingsPanel";
 import { ChannelsPane } from "@/components/panes/ChannelsPane";
 import { MemoryPane } from "@/components/panes/MemoryPane";
 import { MediaGenerationSettings } from "@/components/settings/MediaGenerationSettings";
 import {
   AgentsSettingsPanel,
-  BYOKSettingsPanel,
+  LocalProviderSettingsPanel,
   SettingsCard,
   SettingsMenuSelectRow,
   SettingsPage,
@@ -51,6 +49,8 @@ import {
 } from "@/components/ui/tooltip";
 import { ViewTransition } from "@/components/ui/view-transition";
 import { useWorkspaceDesktop } from "@/lib/workspaceDesktop";
+import { useI18n } from "@/i18n";
+import type { MessageKey } from "@/i18n";
 import {
   KEYBOARD_SHORTCUT_GROUPS,
   modifierKeyLabel,
@@ -83,14 +83,15 @@ const COLOR_SCHEME_LABELS: Record<ColorScheme, string> = {
  * stay the legacy `UiSettingsPaneSection` strings so the IPC
  * `onOpenSettingsPane(section)` channel keeps working unchanged.
  */
-const SETTINGS_NAV: ReadonlyArray<SettingsScreenNavEntry<UiSettingsPaneSection>> = [
-  { id: "settings", label: "General", icon: Settings2 },
-  { id: "account", label: "Account", icon: User2 },
-  { id: "billing", label: "Billing", icon: CreditCard },
-  { id: "agents", label: "Agents", icon: Bot },
-  { id: "byok", label: "Model Providers", icon: KeyRound },
-  { id: "channels", label: "Channels", icon: Send },
-  { id: "memory", label: "Memory", icon: BrainCircuit },
+const SETTINGS_NAV: ReadonlyArray<
+  SettingsScreenNavEntry<UiSettingsPaneSection> & { labelKey: MessageKey }
+> = [
+  { id: "settings", label: "General", labelKey: "settings.nav.general", icon: Settings2 },
+  { id: "account", label: "Account", labelKey: "settings.nav.account", icon: User2 },
+  { id: "agents", label: "Agents", labelKey: "settings.nav.agents", icon: Bot },
+  { id: "byok", label: "Model Providers", labelKey: "settings.nav.providers", icon: KeyRound },
+  { id: "channels", label: "Channels", labelKey: "settings.nav.channels", icon: Send },
+  { id: "memory", label: "Memory", labelKey: "settings.nav.memory", icon: BrainCircuit },
 ];
 
 const ABOUT_LINKS = [
@@ -98,44 +99,49 @@ const ABOUT_LINKS = [
     id: "home",
     label: "Homepage",
     icon: Globe,
-    href: "https://www.holaos.ai",
+    href: "https://www.miraos.ai",
   },
   {
     id: "docs",
     label: "Docs",
     icon: Info,
-    href: "https://github.com/holaboss-ai/holaOS",
+    href: "https://github.com/miraos-ai/MiraOS",
   },
   {
     id: "help",
     label: "Get help",
     icon: CircleHelp,
-    href: "https://github.com/holaboss-ai/holaOS/issues",
+    href: "https://github.com/miraos-ai/MiraOS/issues",
   },
 ] as const;
 
-function pageTitle(section: UiSettingsPaneSection): string {
+/**
+ * Page heading for a section. Takes `t` rather than calling `useI18n` because it
+ * is a plain function called during render, not a component.
+ */
+function pageTitle(
+  section: UiSettingsPaneSection,
+  t: (key: MessageKey) => string,
+): string {
   switch (section) {
     case "account":
-      return "Account";
-    case "billing":
-      return "Billing";
+      return t("settings.nav.account");
     case "agents":
-      return "Agents";
+      return t("settings.nav.agents");
     // "byok" had no case, so the Model Providers pane rendered under the
     // fallback heading "General". "integrations" had one and no render branch —
     // a title over an empty pane — and is gone with the rest of the dead
     // sections.
     case "byok":
-      return "Model Providers";
+      return t("settings.nav.providers");
     case "channels":
-      return "Channels";
+      return t("settings.nav.channels");
     case "memory":
-      return "Memory";
+      return t("settings.nav.memory");
     case "submissions":
-      return "Submissions";
+      return t("settings.nav.submissions");
     default:
-      return "General";
+      return t("settings.nav.general");
   }
 }
 
@@ -284,7 +290,9 @@ export function SettingsScreenRoot({
   onOpenExternalUrl,
   submissionsFocusId = null,
 }: SettingsScreenRootProps) {
-  const displayAppVersion = appVersion.trim() || "Unavailable";
+  const { t, locale, preference, setPreference, localeLabels, supportedLocales } =
+    useI18n();
+  const displayAppVersion = appVersion.trim() || t("common.unavailable");
   const [diagnosticsExportState, setDiagnosticsExportState] = useState<{
     status: "idle" | "exporting" | "success" | "error";
     message: string;
@@ -429,7 +437,12 @@ export function SettingsScreenRoot({
 
   return (
     <SettingsScreen
-      sections={SETTINGS_NAV}
+      // Translate in the nav rail without teaching it about i18n: map the
+      // stored label to its catalog entry here.
+      sections={SETTINGS_NAV.map((entry) => ({
+        ...entry,
+        label: t(entry.labelKey),
+      }))}
       activeSection={activeSection}
       onSectionChange={onSectionChange}
       railFooter={
@@ -463,7 +476,7 @@ export function SettingsScreenRoot({
       }
     >
       <SettingsPage
-        title={pageTitle(activeSection)}
+        title={pageTitle(activeSection, t)}
         description={pageDescription(activeSection)}
       >
         <ViewTransition
@@ -473,8 +486,6 @@ export function SettingsScreenRoot({
         >
         {activeSection === "account" ? <AuthPanel /> : null}
 
-        {activeSection === "billing" ? <BillingSettingsPanel /> : null}
-
         {activeSection === "agents" ? (
           <div className="grid gap-6">
             <AgentsSettingsPanel />
@@ -482,7 +493,7 @@ export function SettingsScreenRoot({
           </div>
         ) : null}
 
-        {activeSection === "byok" ? <BYOKSettingsPanel /> : null}
+        {activeSection === "byok" ? <LocalProviderSettingsPanel /> : null}
 
         {activeSection === "channels" ? <ChannelsPane embedded /> : null}
 
@@ -494,11 +505,31 @@ export function SettingsScreenRoot({
 
         {activeSection === "settings" ? (
           <>
-            <SettingsSection title="Appearance">
+            <SettingsSection title={t("settings.appearance.title")}>
               <SettingsCard>
+                {/* Language first: it changes the rest of this screen, so it
+                    should be the first thing a user looking for it sees. */}
                 <SettingsMenuSelectRow
-                  label="Color scheme"
-                  description="System, light, or dark."
+                  label={t("settings.appearance.language")}
+                  description={t("settings.appearance.languageDescription")}
+                  value={preference}
+                  onValueChange={(value) =>
+                    setPreference(value as typeof preference)
+                  }
+                  options={[
+                    {
+                      value: "system",
+                      label: t("settings.appearance.languageSystem"),
+                    },
+                    ...supportedLocales.map((locale) => ({
+                      value: locale,
+                      label: localeLabels[locale],
+                    })),
+                  ]}
+                />
+                <SettingsMenuSelectRow
+                  label={t("settings.appearance.colorScheme")}
+                  description={t("settings.appearance.colorSchemeDescription")}
                   value={colorScheme}
                   onValueChange={(value) =>
                     onColorSchemeChange(value as ColorScheme)
@@ -509,8 +540,8 @@ export function SettingsScreenRoot({
                   }))}
                 />
                 <SettingsMenuSelectRow
-                  label="Font"
-                  description="The typeface used across the app."
+                  label={t("settings.appearance.font")}
+                  description={t("settings.appearance.fontDescription")}
                   value={fontFamily}
                   onValueChange={(value) =>
                     onFontFamilyChange(value as FontFamily)
@@ -523,31 +554,34 @@ export function SettingsScreenRoot({
               </SettingsCard>
             </SettingsSection>
 
-            <SettingsSection title="Notifications">
+            <SettingsSection title={t("settings.notifications.title")}>
               <SettingsCard>
                 <SettingsToggle
-                  label="Desktop notifications"
-                  description="Get system alerts when reminders fire and tasks complete. Click an alert to jump to the workspace."
+                  label={t("settings.notifications.desktop")}
+                  description={t("settings.notifications.desktopDescription")}
                   checked={desktopNotificationsEnabled}
                   onCheckedChange={onDesktopNotificationsChange}
                 />
               </SettingsCard>
             </SettingsSection>
 
-            <SettingsSection title="Power">
+            <SettingsSection title={t("settings.power.title")}>
               <SettingsCard>
                 <SettingsToggle
-                  label="Keep computer awake"
-                  description="Automations and channels only run while your computer is awake."
+                  label={t("settings.power.keepAwake")}
+                  description={t("settings.power.keepAwakeDescription")}
                   checked={keepAwakeEnabled}
                   onCheckedChange={onKeepAwakeChange}
                 />
               </SettingsCard>
             </SettingsSection>
 
-            <SettingsSection title="App">
+            <SettingsSection title={t("settings.app.title")}>
               <SettingsCard>
-                <SettingsRow label="holaOS Desktop" description="Version">
+                <SettingsRow
+                  label={t("settings.app.name")}
+                  description={t("settings.app.version")}
+                >
                   <Badge
                     variant="outline"
                     className="border-border bg-fg-2 font-mono text-[11px] text-foreground"
@@ -666,18 +700,20 @@ export function SettingsScreenRoot({
                 <SettingsToggle
                   label={
                     <span className="flex items-center gap-2">
-                      Beta updates
+                      {t("settings.app.betaUpdates")}
                       <Badge
                         variant="outline"
                         className="border-border bg-fg-2 text-[11px] text-muted-foreground"
                       >
-                        {betaChannelEnabled ? "Beta" : "Latest"}
+                        {betaChannelEnabled
+                          ? "Beta"
+                          : t("settings.app.betaUpdatesLatest")}
                       </Badge>
                     </span>
                   }
                   description={
                     appUpdateChannelUnavailable
-                      ? "In-app update channels are unavailable on this build."
+                      ? t("settings.app.betaUpdatesUnavailable")
                       : "Opt into beta desktop releases before they reach the stable channel."
                   }
                   checked={betaChannelEnabled}
@@ -690,39 +726,39 @@ export function SettingsScreenRoot({
             </SettingsSection>
 
             <SettingsSection
-              title="Keyboard shortcuts"
+              title={t("settings.shortcuts.title")}
               description={
                 <span className="flex items-center gap-1.5">
-                  <span>Press</span>
+                  <span>{t("settings.shortcuts.pressPrefix")}</span>
                   <Kbd>{modifierKeyLabel()}</Kbd>
                   <Kbd>/</Kbd>
-                  <span>anywhere in the app to pop this list up.</span>
+                  <span>{t("settings.shortcuts.pressSuffix")}</span>
                 </span>
               }
             >
               <SettingsCard>
                 {KEYBOARD_SHORTCUT_GROUPS.map((group, groupIdx) => (
-                  <div key={group.heading}>
+                  <div key={group.headingKey}>
                     <div
                       className={cn(
                         "flex items-center px-4 pb-1.5 text-[10px] font-medium uppercase tracking-wider text-foreground/40",
                         groupIdx === 0 ? "pt-3" : "pt-4",
                       )}
                     >
-                      {group.heading}
+                      {t(group.headingKey)}
                     </div>
                     <div className="flex flex-col">
                       {group.items.map((item) => (
                         <div
-                          key={item.label}
+                          key={item.labelKey}
                           className="flex items-center gap-3 px-4 py-2"
                         >
                           <span className="min-w-0 flex-1 truncate text-sm text-foreground/85">
-                            {item.label}
+                            {t(item.labelKey)}
                           </span>
                           <span className="flex shrink-0 items-center gap-1">
                             {item.keys.map((k, i) => (
-                              <Kbd key={`${item.label}:${i}:${k}`}>
+                              <Kbd key={`${item.labelKey}:${i}:${k}`}>
                                 {shortcutKeyLabel(k)}
                               </Kbd>
                             ))}
@@ -735,11 +771,11 @@ export function SettingsScreenRoot({
               </SettingsCard>
             </SettingsSection>
 
-            <SettingsSection title="Diagnostics">
+            <SettingsSection title={t("settings.diagnostics.title")}>
               <SettingsCard>
                 <SettingsRow
-                  label="Diagnostics bundle"
-                  description="Logs, a snapshot of the runtime databases, and a redacted config. Stays on your device."
+                  label={t("settings.diagnostics.bundle")}
+                  description={t("settings.diagnostics.bundleDescription")}
                 >
                   <Button
                     type="button"
@@ -814,8 +850,10 @@ export function SettingsScreenRoot({
             </SettingsSection>
 
             <SettingsSection
-              title="Workspace config"
-              description="The raw workspace.yaml the runtime compiles into the agent's MCP servers, skills, and tools — handy for confirming an installed HolaApp wrote its mcp_registry entry."
+              title={t("settings.diagnostics.workspaceConfig")}
+              description={t(
+                "settings.diagnostics.workspaceConfigDescription",
+              )}
             >
               <WorkspaceConfigDiagnosticsCard />
             </SettingsSection>
@@ -830,7 +868,7 @@ export function SettingsScreenRoot({
 /**
  * Read-only viewer for the active workspace's workspace.yaml. Pulls the
  * file verbatim from the runtime so Settings → Diagnostics can show the
- * ground truth the runner compiles from — e.g. whether a HolaApp's
+ * ground truth the runner compiles from — e.g. whether a MiraApp's
  * mcp_registry entry is actually present.
  */
 function WorkspaceConfigDiagnosticsCard() {

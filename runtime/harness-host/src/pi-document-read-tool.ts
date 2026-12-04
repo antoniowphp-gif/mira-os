@@ -7,6 +7,7 @@ import {
   formatSize,
   DEFAULT_MAX_BYTES,
   DEFAULT_MAX_LINES,
+  type ReadOperations,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import {
@@ -301,8 +302,25 @@ async function maybeRenderStructuralSummary(params: {
   }
 }
 
-export function createPiDocumentReadToolDefinitions(cwd: string): ToolDefinition[] {
-  const baseReadTool = createReadToolDefinition(cwd);
+export function createPiDocumentReadToolDefinitions(
+  cwd: string,
+  /**
+   * Remote (SSH) read operations, when the agent runs on a host.
+   *
+   * Images and non-text binaries are delegated to the pi SDK's `read` tool,
+   * which resolves paths through `fs` unless given operations. Without this the
+   * tool silently read the LOCAL disk on a remote run: the agent could not see a
+   * screenshot the browser had just written on the host, and reported exactly
+   * that — "the read of images does not reach the screenshots the browser
+   * generates". Passing the remote operations makes the delegated path read the
+   * host, same as every other coding tool.
+   */
+  operations?: ReadOperations,
+): ToolDefinition[] {
+  const baseReadTool = createReadToolDefinition(
+    cwd,
+    operations ? { operations } : undefined,
+  );
 
   const readTool = defineTool({
     ...baseReadTool,

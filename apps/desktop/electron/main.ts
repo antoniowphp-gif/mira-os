@@ -1,4 +1,4 @@
-// holaboss-2026.616.1 bundle cycle: cdhash 1ee72b15 stuck in Apple notary; bump bytes to force fresh ticket.
+// miraos-2026.616.1 bundle cycle: cdhash 1ee72b15 stuck in Apple notary; bump bytes to force fresh ticket.
 import { loadDesktopEnv } from "./desktopEnv";
 import { applyLoginShellPathToEnv } from "./shell-path";
 import { ensureExtractedWindowsRuntime } from "./runtime-archive";
@@ -43,7 +43,7 @@ import {
   type OpenItemInput,
   type OpenItemResult,
   type ShareDraft,
-} from "@holaboss/app-host/protocol";
+} from "@miraos/app-host/protocol";
 
 loadDesktopEnv();
 
@@ -60,11 +60,11 @@ function initialDesktopAppName(): string {
   if (
     process.platform === "darwin" &&
     (!electronApp.isPackaged ||
-      process.env.HOLABOSS_INTERNAL_DEV?.trim() === "1")
+      process.env.MIRAOS_INTERNAL_DEV?.trim() === "1")
   ) {
-    return "holaOS Dev";
+    return "MiraOS Dev";
   }
-  return "holaOS";
+  return "MiraOS";
 }
 
 electronApp.setName(initialDesktopAppName());
@@ -109,7 +109,7 @@ function recordMainProcessCrash(kind: string, detail: unknown): void {
 }
 
 // EPIPE on stdio writes is a benign teardown race that Electron would
-// otherwise surface as a "holaOS encountered an error" modal. Trigger: a
+// otherwise surface as a "MiraOS encountered an error" modal. Trigger: a
 // child / utility process (or the embedded runtime) writes via
 // `console.info`/`.warn`/`.error` after its stdio pipe has been closed on the
 // parent side. Suppressed silently and deliberately; everything else is
@@ -126,6 +126,13 @@ import {
   readJsonStateFile,
   writeJsonStateFileAtomically,
 } from "./json-state-file.js";
+import { LocalProfileStoreService, type LocalProfile } from "./local-profile";
+import { RemoteSshProfileStore } from "./remote-ssh-profile-store.js";
+import { RemoteSshSessionManager } from "./remote-ssh-session.js";
+import {
+  REMOTE_SSH_CHANNELS,
+  type RemoteSshConnectRequest,
+} from "../shared/remote-ssh-protocol.js";
 import { electronClient } from "@better-auth/electron/client";
 import { storage as electronAuthStorage } from "@better-auth/electron/storage";
 import { createAuthClient } from "better-auth/client";
@@ -203,12 +210,22 @@ import {
   generateMarketplaceTemplateContent as sdkGenerateMarketplaceTemplateContent,
   listMarketplaceSubmissions as sdkListMarketplaceSubmissions,
   materializeMarketplaceTemplate as sdkMaterializeMarketplaceTemplate,
-} from "@holaboss/app-sdk/core";
+} from "@miraos/app-sdk/core";
 import {
   type ModelCatalogInputModality,
 } from "../shared/model-catalog.js";
 import type { OnboardingAlignmentReport } from "../../../shared/onboarding-contract.js";
 import * as modelCatalog from "../shared/model-catalog.js";
+import {
+  isHttpUrl,
+  modelIdsFromProviderPayload,
+  openAiCompatibleModelsUrl,
+  type ProviderModelListResult,
+} from "../shared/provider-model-list.js";
+import {
+  isRetiredRuntimeProviderId,
+  normalizeRuntimeProviderIdKey,
+} from "../shared/provider-catalog.js";
 import { buildAppSdkClient } from "./appSdkClient.js";
 import {
   bootstrapLocalControlPlaneDatabase,
@@ -222,7 +239,7 @@ import {
   createRuntimeClient,
   isTransientRuntimeError as sdkIsTransientRuntimeError,
   runtimeErrorFromBody,
-} from "@holaboss/runtime-client";
+} from "@miraos/runtime-client";
 import { installBffFetchHandler } from "./bff-fetch.js";
 import {
   fetchAllMcpToolNames,
@@ -330,10 +347,10 @@ import type {
   ProfileFingerprint,
 } from "../shared/browser-pane-protocol.js";
 
-const APP_DISPLAY_NAME = "holaOS";
-const MAC_APP_MENU_PRODUCT_LABEL = "holaOS";
-const MAC_DEV_APP_MENU_PRODUCT_LABEL = "holaOS Dev";
-const AUTH_CALLBACK_PROTOCOL = "ai.holaboss.app";
+const APP_DISPLAY_NAME = "MiraOS";
+const MAC_APP_MENU_PRODUCT_LABEL = "MiraOS";
+const MAC_DEV_APP_MENU_PRODUCT_LABEL = "MiraOS Dev";
+const AUTH_CALLBACK_PROTOCOL = "ai.miraos.app";
 const DESKTOP_LAUNCH_ID = randomUUID();
 const nodeRequire = createRequire(__filename);
 
@@ -384,9 +401,9 @@ function loadMacPermissions(): typeof import("node-mac-permissions") {
 }
 
 const verboseTelemetryEnabled =
-  process.env.HOLABOSS_VERBOSE_TELEMETRY?.trim() === "1";
+  process.env.MIRAOS_VERBOSE_TELEMETRY?.trim() === "1";
 const chromiumStderrLoggingEnabled =
-  process.env.HOLABOSS_CHROMIUM_STDERR_LOGS?.trim() === "1";
+  process.env.MIRAOS_CHROMIUM_STDERR_LOGS?.trim() === "1";
 const HOME_URL = "https://www.google.com";
 // A fingerprint (anti-detect) profile lands here on a plain human Launch, so you
 // immediately see how the identity presents — IP/WebRTC/DNS leaks, timezone
@@ -395,9 +412,9 @@ const HOME_URL = "https://www.google.com";
 const FINGERPRINT_DEFAULT_LANDING_URL = "https://www.browserscan.net";
 // A launched fingerprint profile presents as the host product (not "Camoufox") in
 // the macOS dock / menu bar — the engine stamps this name + icon onto the shared
-// Camoufox.app bundle (see @holaboss/fingerprint-ee brand.ts). One constant to
-// change if we ever want a distinct browser sub-brand (e.g. "holaOS Browser").
-const FINGERPRINT_BROWSER_BRAND_NAME = "holaOS";
+// Camoufox.app bundle (see @miraos/fingerprint-ee brand.ts). One constant to
+// change if we ever want a distinct browser sub-brand (e.g. "MiraOS Browser").
+const FINGERPRINT_BROWSER_BRAND_NAME = "MiraOS";
 const AUTH_POPUP_WIDTH = 380;
 const AUTH_POPUP_HEIGHT = 460;
 const AUTH_POPUP_CLOSE_DELAY_MS = 260;
@@ -405,8 +422,8 @@ const AUTH_POPUP_MARGIN_PX = 8;
 const MAIN_WINDOW_CLOSED_LISTENER_BUFFER = 8;
 const MAIN_WINDOW_MIN_LISTENER_BUDGET = 32;
 const APP_THEMES = new Set([
-  "holaos-dark",
-  "holaos-light",
+  "miraos-dark",
+  "miraos-light",
   "catppuccin-dark",
   "catppuccin-light",
   "rose-pine-dark",
@@ -422,35 +439,24 @@ const APP_THEMES = new Set([
   "vitesse-dark",
   "vitesse-light",
 ]);
-const DEFAULT_APP_THEME = "holaos-light";
-const GITHUB_RELEASES_OWNER = "holaboss-ai";
-const GITHUB_RELEASES_REPO = "holaOS-releases";
+const DEFAULT_APP_THEME = "miraos-light";
+const GITHUB_RELEASES_OWNER = "miraos-ai";
+const GITHUB_RELEASES_REPO = "MiraOS-releases";
 const APP_UPDATE_CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
 const APP_UPDATE_SUPPORTED_PLATFORMS = new Set(["darwin", "win32"]);
 const LOCAL_OSS_TEMPLATE_USER_ID = "local-oss";
-const HOLABOSS_HOME_URL = "https://www.holaos.ai";
-const HOLABOSS_DOCS_URL = `https://github.com/${GITHUB_RELEASES_OWNER}/${GITHUB_RELEASES_REPO}`;
-const HOLABOSS_HELP_URL = `${HOLABOSS_DOCS_URL}/issues`;
-const RUNTIME_PROVIDER_KIND_HOLABOSS_PROXY = "holaboss_proxy";
+const MIRAOS_HOME_URL = "https://www.miraos.ai";
+const MIRAOS_DOCS_URL = `https://github.com/${GITHUB_RELEASES_OWNER}/${GITHUB_RELEASES_REPO}`;
+const MIRAOS_HELP_URL = `${MIRAOS_DOCS_URL}/issues`;
+const RUNTIME_PROVIDER_KIND_MIRAOS_PROXY = "miraos_proxy";
 const RUNTIME_PROVIDER_KIND_OPENAI_COMPATIBLE = "openai_compatible";
 const RUNTIME_PROVIDER_KIND_ANTHROPIC_NATIVE = "anthropic_native";
 const RUNTIME_PROVIDER_KIND_OPENROUTER = "openrouter";
-const RUNTIME_HOLABOSS_PROVIDER_ID = "holaboss_model_proxy";
-const RUNTIME_HOLABOSS_PROVIDER_ALIASES = [
-  "holaboss",
-  RUNTIME_HOLABOSS_PROVIDER_ID,
+const RUNTIME_MIRAOS_PROVIDER_ID = "miraos_model_proxy";
+const RUNTIME_MIRAOS_PROVIDER_ALIASES = [
+  "miraos",
+  RUNTIME_MIRAOS_PROVIDER_ID,
 ] as const;
-const RUNTIME_REMOVED_PROVIDER_IDS = new Set([
-  "openai_codex",
-  "openai_direct",
-  "anthropic_direct",
-  "gemini_direct",
-  "ollama_direct",
-  "ollama_local",
-  "openrouter_direct",
-  "minimax",
-  "minimax_direct",
-]);
 const RUNTIME_DEPRECATED_MODEL_IDS = new Set([
   "gpt-5.1",
   "gpt-5.1-codex",
@@ -498,10 +504,10 @@ function maybeAuthCallbackUrl(argument: string | undefined): string | null {
     : null;
 }
 
-// Deep links share the ai.holaboss.app scheme. `maybeAuthCallbackUrl` above is
+// Deep links share the ai.miraos.app scheme. `maybeAuthCallbackUrl` above is
 // the scheme-prefix filter (picks our URL out of argv / commandLine); the host
-// then decides intent — `open-app` opens a HolaApp surface, anything else is
-// the OAuth callback. e.g. ai.holaboss.app://open-app?appId=gofunds[&path=/x]
+// then decides intent — `open-app` opens a MiraApp surface, anything else is
+// the OAuth callback. e.g. ai.miraos.app://open-app?appId=gofunds[&path=/x]
 /** Our scheme, parsed — or null for anything that isn't one of our deep links. */
 function deepLinkUrl(argument: string | undefined): URL | null {
   if (!argument) {
@@ -538,8 +544,8 @@ function maybeOpenAppUrl(
 // consumePendingDeepLink IPC when it mounts, so no app-open link is lost.
 let pendingOpenAppDeepLink: { appId: string; path?: string } | null = null;
 
-// Deep link → open a HolaApp surface. Focus the window and hand off to the
-// renderer, which drives the real useOpenHolaApp() flow (web surface + bridge).
+// Deep link → open a MiraApp surface. Focus the window and hand off to the
+// renderer, which drives the real useOpenMiraApp() flow (web surface + bridge).
 // Also stash it as pending: on a cold start the send below has no subscriber
 // yet, so the renderer consumes the pending target once it's ready.
 function handleOpenAppDeepLink(target: {
@@ -559,8 +565,8 @@ function handleOpenAppDeepLink(target: {
 // `open-app` is the wrong verb for most of what the web hands over. Pressing Try
 // this / Remix / Use as reference INSIDE the desktop installs what the post names
 // and opens a composer; pressing Open in desktop on a skill opens a General chat
-// carrying it. Expressed as "open a HolaApp surface", both arrive as a webview of
-// HolaHub with the click undone — which is not what either button does here.
+// carrying it. Expressed as "open a MiraApp surface", both arrive as a webview of
+// MiraHub with the click undone — which is not what either button does here.
 //
 // These two verbs name the action instead, and land on the same functions the
 // host bridge already calls for the in-desktop press.
@@ -649,7 +655,7 @@ async function hubReferenceAttachment(
   }
 }
 
-// Try this / Remix / Use as reference, arriving from the web. HolaHub can only
+// Try this / Remix / Use as reference, arriving from the web. MiraHub can only
 // fire the link; the work is the same work the in-desktop press does, so it runs
 // here: install what the post names, then open the composer seeded with it.
 async function runHubActionDeepLink(target: {
@@ -702,7 +708,7 @@ async function runHubActionDeepLink(target: {
         ...(handoff.videoModel ? { videoModel: handoff.videoModel } : {}),
         ...(handoff.skillIds?.length ? { skillIds: handoff.skillIds } : {}),
         ...(attachment ? { attachments: [attachment] } : {}),
-        // HolaHub is a system surface with no app row of its own to live under.
+        // MiraHub is a system surface with no app row of its own to live under.
         general: true,
         newSession: true,
       },
@@ -721,7 +727,7 @@ function focusMainWindow(): void {
   }
 }
 
-// Single entry for every ai.holaboss.app:// deep link. Every known verb is split
+// Single entry for every ai.miraos.app:// deep link. Every known verb is split
 // off before the fallthrough, so an action link is never misread as an auth
 // token — which is what an unrecognised hostname becomes.
 function dispatchDeepLink(targetUrl: string): void {
@@ -911,7 +917,7 @@ function configureChromiumLoggingPolicy() {
 
 function configureEmbeddedOAuthCompatPolicy() {
   // Chromium ≥115 partitions third-party storage by top-level site, so a cookie
-  // Gaia sets during an OAuth popup opened from a third-party HolaApp surface can
+  // Gaia sets during an OAuth popup opened from a third-party MiraApp surface can
   // land in a partitioned jar and fail read-back mid-redirect — Google then serves
   // its "problem with your cookie settings" (CookieMismatch) page and sign-in dies.
   // Un-partition so embedded OAuth cookies survive the redirect chain.
@@ -930,14 +936,14 @@ function shouldUseMacMockKeychain(): boolean {
   if (process.platform !== "darwin") {
     return false;
   }
-  const override = process.env.HOLABOSS_MAC_USE_MOCK_KEYCHAIN?.trim();
+  const override = process.env.MIRAOS_MAC_USE_MOCK_KEYCHAIN?.trim();
   if (override === "1") {
     return true;
   }
   if (override === "0") {
     return false;
   }
-  return !app.isPackaged || process.env.HOLABOSS_INTERNAL_DEV?.trim() === "1";
+  return !app.isPackaged || process.env.MIRAOS_INTERNAL_DEV?.trim() === "1";
 }
 
 function configureMacKeychainPolicy() {
@@ -957,7 +963,7 @@ configureEmbeddedOAuthCompatPolicy();
 function shouldUseDevMacAppIdentity(): boolean {
   return (
     process.platform === "darwin" &&
-    (!app.isPackaged || process.env.HOLABOSS_INTERNAL_DEV?.trim() === "1")
+    (!app.isPackaged || process.env.MIRAOS_INTERNAL_DEV?.trim() === "1")
   );
 }
 
@@ -1366,7 +1372,7 @@ let authPopupCloseTimer: ReturnType<typeof setTimeout> | null = null;
 let statusItemTray: Tray | null = null;
 const unresponsiveDesktopWindows = new WeakSet<BrowserWindow>();
 let attachedAppSurfaceView: BrowserView | null = null;
-let currentTheme = "holaos-light";
+let currentTheme = "miraos-light";
 let activeBrowserWorkspaceId = "";
 let activeBrowserSpaceId: BrowserSpaceId = "agent";
 let activeBrowserSessionId = "";
@@ -1393,7 +1399,7 @@ const appSurfaceLoadFailed = new Set<string>();
 // Identity of each app-surface BrowserView keyed by its webContents.id, so a
 // host-bridge IPC call can be resolved to its owning app WITHOUT trusting ids
 // sent by the (untrusted) hosted page. Set on navigate, cleared on destroy.
-// `workspaceId` is carried only by local app-builder surfaces; web HolaApps
+// `workspaceId` is carried only by local app-builder surfaces; web MiraApps
 // omit it (the single-tenant runtime resolves the workspace server-side).
 const appSurfaceIdentity = new Map<
   number,
@@ -1425,6 +1431,120 @@ let appQuitCleanupPromise: Promise<void> | null = null;
 let appQuitCleanupFinished = false;
 let pendingAuthUser: AuthUserPayload | null = null;
 let pendingAuthError: AuthErrorPayload | null = null;
+let localProfileStore: LocalProfileStoreService | null = null;
+let localProfile: LocalProfile | null = null;
+
+function localProfileService(): LocalProfileStoreService {
+  if (!localProfileStore) {
+    localProfileStore = new LocalProfileStoreService(app.getPath("userData"));
+  }
+  return localProfileStore;
+}
+
+let remoteSshProfilesStore: RemoteSshProfileStore | null = null;
+const remoteSshSessions = new RemoteSshSessionManager();
+remoteSshSessions.onSessionChange((session) => {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed() && !window.webContents.isDestroyed()) {
+      window.webContents.send(REMOTE_SSH_CHANNELS.sessionChanged, session);
+    }
+  }
+});
+
+function remoteSshProfileService(): RemoteSshProfileStore {
+  if (!remoteSshProfilesStore) {
+    remoteSshProfilesStore = new RemoteSshProfileStore(
+      app.getPath("userData"),
+    );
+  }
+  return remoteSshProfilesStore;
+}
+
+/**
+ * Build the `remote_ssh` block for a run, or null when the conversation is
+ * local.
+ *
+ * A session is "remote" only when the renderer has BOTH a live connection and a
+ * chosen working directory — a connection with no folder would give the agent an
+ * undefined cwd, which is worse than running locally. Credentials are read from
+ * the OS keychain here and forwarded for this request only.
+ */
+async function resolveRemoteSshTargetForRun(): Promise<
+  | {
+      target: {
+        host: string;
+        port: number;
+        username: string;
+        password?: string;
+        private_key?: string;
+        private_key_passphrase?: string;
+      };
+      /** Working directory on the host — becomes the run's agent_cwd. */
+      agentCwd: string;
+    }
+  | null
+> {
+  const session = remoteSshSessions
+    .listSessions()
+    .find((candidate) => candidate.state === "connected");
+  if (!session) {
+    return null;
+  }
+  const profile = await remoteSshProfileService()
+    .getProfile(session.profileId)
+    .catch(() => null);
+  if (!profile) {
+    return null;
+  }
+  // A connection with no chosen folder would leave the agent with an undefined
+  // cwd; running locally instead is wrong, so the turn is not bound at all.
+  const remoteCwd = (profile.defaultRemotePath ?? "").trim();
+  if (!remoteCwd) {
+    return null;
+  }
+  const secrets = await remoteSshProfileService()
+    .readSecret(profile.id)
+    .catch(() => ({}) as { password?: string; privateKeyPassphrase?: string });
+
+  return {
+    agentCwd: remoteCwd,
+    target: {
+      host: profile.host,
+      port: profile.port,
+      username: profile.username,
+      ...(secrets.password ? { password: secrets.password } : {}),
+      // A key-based profile sends the key material, not a path: the runtime is a
+      // separate process and does not share this machine's filesystem.
+      ...(profile.authMethod === "privateKey" && profile.privateKeyPath
+        ? await readPrivateKeyForRun(profile.privateKeyPath)
+        : {}),
+      ...(secrets.privateKeyPassphrase
+        ? { private_key_passphrase: secrets.privateKeyPassphrase }
+        : {}),
+    },
+  };
+}
+
+async function readPrivateKeyForRun(
+  keyPath: string,
+): Promise<{ private_key?: string }> {
+  try {
+    const resolved = keyPath.startsWith("~")
+      ? path.join(os.homedir(), keyPath.slice(1).replace(/^[/\\]/, ""))
+      : keyPath;
+    return { private_key: await fs.readFile(resolved, "utf-8") };
+  } catch {
+    // A missing key is reported by the SSH connect itself; failing the whole
+    // queue here would surface as a confusing chat error instead.
+    return {};
+  }
+}
+
+function localAuthUser(profile: LocalProfile | null): AuthUserPayload | null {
+  return profile
+    ? { id: profile.id, email: profile.email, name: profile.name }
+    : null;
+}
 let composioEventsBridge: ComposioEventsBridge | null = null;
 let runtimeStatus: RuntimeStatusPayload = {
   status: "disabled",
@@ -1522,7 +1642,7 @@ function runtimeApiPortForUserDataPath(userDataPath: string): number {
 
 function resolveRuntimeApiPort(): number {
   const explicit = parseRuntimeApiPort(
-    process.env.HOLABOSS_RUNTIME_API_PORT?.trim() || "",
+    process.env.MIRAOS_RUNTIME_API_PORT?.trim() || "",
   );
   if (explicit !== null) {
     return explicit;
@@ -1626,13 +1746,13 @@ function runtimeBundlePythonRelativePaths(
 const CURRENT_RUNTIME_PLATFORM = runtimePlatformFromProcessPlatform();
 const RUNTIME_BUNDLE_DIR = runtimeBundleDirName(CURRENT_RUNTIME_PLATFORM);
 const DEV_RUNTIME_ROOT =
-  process.env.HOLABOSS_DEV_RUNTIME_ROOT?.trim() ||
-  path.join(os.tmpdir(), `holaboss-runtime-${CURRENT_RUNTIME_PLATFORM}-full`);
+  process.env.MIRAOS_DEV_RUNTIME_ROOT?.trim() ||
+  path.join(os.tmpdir(), `miraos-runtime-${CURRENT_RUNTIME_PLATFORM}-full`);
 const configuredDesktopUserDataDir =
-  process.env.HOLABOSS_DESKTOP_USER_DATA_DIR?.trim() || "";
+  process.env.MIRAOS_DESKTOP_USER_DATA_DIR?.trim() || "";
 const DESKTOP_USER_DATA_DIR = (
   configuredDesktopUserDataDir ||
-  (isDev ? "holaboss-local-dev" : "holaboss-local")
+  (isDev ? "miraos-local-dev" : "miraos-local")
 ).replace(/[\\/]+/g, "_");
 const normalizeBaseUrl = (value: string): string =>
   value.trim().replace(/\/+$/, "");
@@ -1668,7 +1788,7 @@ function loadPackagedDesktopConfig(): PackagedDesktopConfig {
     return {};
   }
 
-  const configPath = path.join(process.resourcesPath, "holaboss-config.json");
+  const configPath = path.join(process.resourcesPath, "miraos-config.json");
   try {
     if (!existsSync(configPath)) {
       return {};
@@ -1685,7 +1805,7 @@ const packagedDesktopConfig = loadPackagedDesktopConfig();
 
 function configuredMacWebAuthnKeychainAccessGroup(): string {
   return (
-    process.env.HOLABOSS_MAC_WEBAUTHN_KEYCHAIN_ACCESS_GROUP?.trim() ||
+    process.env.MIRAOS_MAC_WEBAUTHN_KEYCHAIN_ACCESS_GROUP?.trim() ||
     packagedDesktopConfig.macWebAuthnKeychainAccessGroup?.trim() ||
     ""
   );
@@ -1735,7 +1855,7 @@ function preferredAppUpdateChannel(): AppUpdateChannel | null {
 
 function effectiveAppUpdateChannel(): AppUpdateChannel {
   return (
-    normalizeAppUpdateChannel(process.env.HOLABOSS_APP_UPDATE_CHANNEL) ??
+    normalizeAppUpdateChannel(process.env.MIRAOS_APP_UPDATE_CHANNEL) ??
     preferredAppUpdateChannel() ??
     DEFAULT_APP_UPDATE_CHANNEL
   );
@@ -1750,7 +1870,7 @@ function syncAppUpdateChannelState() {
 }
 const INTERNAL_DEV_BACKEND_OVERRIDES_ENABLED =
   Boolean(RESOLVED_DEV_SERVER_URL) ||
-  process.env.HOLABOSS_INTERNAL_DEV?.trim() === "1";
+  process.env.MIRAOS_INTERNAL_DEV?.trim() === "1";
 function internalOverride(envName: string): string {
   if (!INTERNAL_DEV_BACKEND_OVERRIDES_ENABLED) {
     return "";
@@ -1778,32 +1898,32 @@ function configuredRemoteBaseUrl(
   return "";
 }
 const AUTH_BASE_URL = configuredRemoteBaseUrl(
-  ["HOLABOSS_AUTH_BASE_URL"],
+  ["MIRAOS_AUTH_BASE_URL"],
   packagedDesktopConfig.authBaseUrl,
 );
 const BACKEND_BASE_URL = configuredRemoteBaseUrl(
-  ["HOLABOSS_BACKEND_BASE_URL"],
+  ["MIRAOS_BACKEND_BASE_URL"],
   packagedDesktopConfig.backendBaseUrl,
 );
-// The web frontend origin that hosts web HolaApp pages (need-review et al.) —
+// The web frontend origin that hosts web MiraApp pages (need-review et al.) —
 // NOT a backend/api host. Mirrors the backend's WEB_APP_BASE_URL
-// (prod https://www.holaos.ai, staging https://www.imerchstaging.com,
+// (prod https://www.miraos.ai, staging https://www.imerchstaging.com,
 // local http://localhost:5173). Kept out of the public repo like the other
-// origins; web HolaApp surfaces resolve to `<WEB_APP_BASE_URL>/apps/<id>`.
+// origins; web MiraApp surfaces resolve to `<WEB_APP_BASE_URL>/apps/<id>`.
 const WEB_APP_BASE_URL = configuredRemoteBaseUrl(
-  ["HOLABOSS_WEB_APP_BASE_URL", "WEB_APP_BASE_URL"],
+  ["MIRAOS_WEB_APP_BASE_URL", "WEB_APP_BASE_URL"],
   packagedDesktopConfig.webAppBaseUrl,
 );
-// HolaHub is a system-level surface on its OWN subdomain (prod hub.holaos.ai,
+// MiraHub is a system-level surface on its OWN subdomain (prod hub.miraos.ai,
 // staging hub.imerchstaging.com, local http://localhost:5174) — NOT a
-// `<WEB_APP_BASE_URL>/apps/<id>` HolaApp route. Derive its origin from
+// `<WEB_APP_BASE_URL>/apps/<id>` MiraApp route. Derive its origin from
 // WEB_APP_BASE_URL (www.* → hub.*, local :5173 → the hub dev server :5174),
-/** HolaHub's app id — the identity a hand-off from it is attributed to. */
+/** MiraHub's app id — the identity a hand-off from it is attributed to. */
 const HUB_APP_ID = "holahub";
 
-// overridable with HOLABOSS_HUB_APP_BASE_URL. The "Home" nav loads its root.
+// overridable with MIRAOS_HUB_APP_BASE_URL. The "Home" nav loads its root.
 const HUB_APP_BASE_URL = ((): string => {
-  const explicit = configuredRemoteBaseUrl(["HOLABOSS_HUB_APP_BASE_URL"]);
+  const explicit = configuredRemoteBaseUrl(["MIRAOS_HUB_APP_BASE_URL"]);
   if (explicit) {
     return explicit;
   }
@@ -1824,16 +1944,16 @@ const HUB_APP_BASE_URL = ((): string => {
     return "";
   }
 })();
-// Where web HolaApp MCP servers are reached — an SSE MCP at
+// Where web MiraApp MCP servers are reached — an SSE MCP at
 // `<base>/mcp/<holaAppId>/sse`. The gateway treats `/mcp/*` as auth-exempt
 // pass-through to the workflow-backend (the servers do their own bearer auth),
 // so this defaults to the backend/api host. Override with
-// HOLABOSS_WEB_HOLAAPP_MCP_BASE_URL if the MCP lives elsewhere.
+// MIRAOS_WEB_HOLAAPP_MCP_BASE_URL if the MCP lives elsewhere.
 const WEB_HOLAAPP_MCP_BASE_URL =
-  configuredRemoteBaseUrl(["HOLABOSS_WEB_HOLAAPP_MCP_BASE_URL"]) ||
+  configuredRemoteBaseUrl(["MIRAOS_WEB_HOLAAPP_MCP_BASE_URL"]) ||
   BACKEND_BASE_URL;
 const WEB_HOLAAPP_MCP_TIMEOUT_MS = 60_000;
-// Cap on how long a web HolaApp surface load may block before we clear the renderer's
+// Cap on how long a web MiraApp surface load may block before we clear the renderer's
 // "Opening…" spinner. The native view keeps painting the page after we resolve.
 const WEB_HOLAAPP_LOAD_TIMEOUT_MS = 12_000;
 // The app-surface preload (appSurfacePreload.ts) posts on this channel the instant
@@ -1850,15 +1970,15 @@ const APP_SURFACE_LOCATION_CHANNEL = "appSurface:location";
 // the pane has nothing to react to and the user gets a white rectangle.
 const APP_SURFACE_FAILED_CHANNEL = "appSurface:failed";
 // Per-app MCP tool lists are NOT hardcoded. The runtime treats an unspecified allowlist as
-// "all tools from all enabled servers" (runtime/harnesses/src/mcp.ts), so attachWebHolaAppMcp
-// attaches each installed app's server and clears the allowlist — see installedHolaAppIds.
+// "all tools from all enabled servers" (runtime/harnesses/src/mcp.ts), so attachWebMiraAppMcp
+// attaches each installed app's server and clears the allowlist — see installedMiraAppIds.
 const DESKTOP_CONTROL_PLANE_BASE_URL =
   configuredRemoteBaseUrl(
-    ["HOLABOSS_DESKTOP_CONTROL_PLANE_BASE_URL"],
+    ["MIRAOS_DESKTOP_CONTROL_PLANE_BASE_URL"],
     packagedDesktopConfig.desktopControlPlaneBaseUrl,
   ) || serviceBaseUrlFromControlPlane(BACKEND_BASE_URL, 3060);
 const AUTH_SIGN_IN_URL = configuredRemoteBaseUrl(
-  ["HOLABOSS_AUTH_SIGN_IN_URL"],
+  ["MIRAOS_AUTH_SIGN_IN_URL"],
   packagedDesktopConfig.authSignInUrl,
 );
 
@@ -1972,7 +2092,7 @@ function assertSafeAppId(value: unknown): string {
 
 function configureStableUserDataPath() {
   const explicit =
-    process.env.HOLABOSS_DESKTOP_USER_DATA_PATH?.trim() ||
+    process.env.MIRAOS_DESKTOP_USER_DATA_PATH?.trim() ||
     recoveredDevLaunchContext?.userDataPath?.trim() ||
     "";
   const nextUserDataPath = explicit
@@ -2038,21 +2158,21 @@ function loadRuntimeModelCatalogCache(): RuntimeModelCatalogPayload {
         runtimeConfigField(payload.catalog_version as string | undefined) ||
         null,
       defaultBackgroundModel:
-        normalizeRuntimeHolabossCatalogDefaultModelId(
+        normalizeRuntimeMiraOSCatalogDefaultModelId(
           runtimeFirstNonEmptyString(
             payload.defaultBackgroundModel as string | undefined,
             payload.default_background_model as string | undefined,
           ),
         ) || null,
       defaultEmbeddingModel:
-        normalizeRuntimeHolabossCatalogDefaultModelId(
+        normalizeRuntimeMiraOSCatalogDefaultModelId(
           runtimeFirstNonEmptyString(
             payload.defaultEmbeddingModel as string | undefined,
             payload.default_embedding_model as string | undefined,
           ),
         ) || null,
       defaultImageModel:
-        normalizeRuntimeHolabossCatalogDefaultModelId(
+        normalizeRuntimeMiraOSCatalogDefaultModelId(
           runtimeFirstNonEmptyString(
             payload.defaultImageModel as string | undefined,
             payload.default_image_model as string | undefined,
@@ -2269,7 +2389,7 @@ function isReleaseStyleAppVersion(version: string) {
 
 function currentDesktopReleaseTag() {
   const version = currentAppVersion();
-  return version ? `holaOS-${version}` : "";
+  return version ? `MiraOS-${version}` : "";
 }
 
 function appUpdateSupported() {
@@ -2731,7 +2851,7 @@ type MacPermissionResult = {
   opened: boolean;
 };
 
-// Ensure Holaboss is REGISTERED with macOS for the requested privacy permission.
+// Ensure MiraOS is REGISTERED with macOS for the requested privacy permission.
 // macOS only lists/grants an app for a permission after the app performs that
 // permission's canonical trigger API — and those APIs live only here in the main
 // process. For trigger-able kinds we invoke the API (which registers the app AND
@@ -2739,7 +2859,7 @@ type MacPermissionResult = {
 // rest we open the relevant Settings pane for a manual grant. The agent calls
 // this (through the desktop bridge) when a host op fails for lack of a
 // permission, then retries. In dev the unsigned binary registers as "Electron";
-// a signed holaOS.app registers as "Holaboss".
+// a signed MiraOS.app registers as "MiraOS".
 async function ensureMacPermission(
   rawKind: string,
 ): Promise<MacPermissionResult> {
@@ -2764,7 +2884,7 @@ async function ensureMacPermission(
         // rejects without registering the app. Use the native
         // CGRequestScreenCaptureAccess via node-mac-permissions: it raises the
         // system prompt on the first ask AND opens the Settings pane on failure
-        // — that's what actually adds Holaboss to the Screen Recording list.
+        // — that's what actually adds MiraOS to the Screen Recording list.
         // (getMediaAccessStatus reports "denied" even when merely not-yet-asked.)
         const { askForScreenCaptureAccess, getAuthStatus: getMacAuthStatus } =
           loadMacPermissions();
@@ -2808,7 +2928,7 @@ async function ensureMacPermission(
         if (systemPreferences.isTrustedAccessibilityClient(false)) {
           status = "granted";
         } else {
-          // `true` adds Holaboss to the Accessibility list + raises the prompt.
+          // `true` adds MiraOS to the Accessibility list + raises the prompt.
           systemPreferences.isTrustedAccessibilityClient(true);
           registered = true;
           opened = openMacPrivacyPane("accessibility");
@@ -2843,7 +2963,7 @@ async function handleMacosPermissionRequest(
     response.writeHead(statusCode, { "content-type": "application/json" });
     response.end(JSON.stringify(body));
   };
-  const headerToken = request.headers["x-holaboss-desktop-token"];
+  const headerToken = request.headers["x-miraos-desktop-token"];
   const token = Array.isArray(headerToken) ? headerToken[0] : headerToken;
   if (!authToken || token !== authToken) {
     sendJson(401, { error: "unauthorized" });
@@ -2953,7 +3073,7 @@ const desktopAuthClient =
 
 interface RuntimeBindingExchangePayload {
   sandbox_id: string;
-  holaboss_user_id: string;
+  miraos_user_id: string;
   target_kind: string;
   model_proxy_api_key?: string;
   auth_token?: string;
@@ -3004,7 +3124,7 @@ interface PopupThemePalette {
 }
 
 function isLightAppTheme(theme: string): boolean {
-  return theme.endsWith("-light") || theme === "holaboss" || theme === "sepia" || theme === "paper";
+  return theme.endsWith("-light") || theme === "miraos" || theme === "sepia" || theme === "paper";
 }
 
 function getPopupThemePalette(theme: string): PopupThemePalette {
@@ -3412,7 +3532,7 @@ interface CreateMainSessionPayload {
   title?: string | null;
   project_id?: string | null;
   harness_id?: string | null;
-  /** The HolaApp that owns this session; when set the runtime does NOT promote it
+  /** The MiraApp that owns this session; when set the runtime does NOT promote it
    *  to the workspace's active main_session (it belongs to the app). */
   app_id?: string | null;
   /** Host hand-off intent: `false` reuses the app's existing chat (continue the
@@ -4051,7 +4171,7 @@ interface CancelQueuedSessionInputResponsePayload {
   updated_at: string;
 }
 
-interface HolabossClientConfigPayload {
+interface MiraOSClientConfigPayload {
   projectsUrl: string;
   marketplaceUrl: string;
 }
@@ -4134,8 +4254,8 @@ interface WorkspaceSkillListResponsePayload {
   skills: WorkspaceSkillRecordPayload[];
 }
 
-interface HolabossCreateWorkspacePayload {
-  holaboss_user_id: string;
+interface MiraOSCreateWorkspacePayload {
+  miraos_user_id: string;
   location?: WorkspaceLocationPayload | null;
   harness?: string | null;
   name: string;
@@ -4165,7 +4285,7 @@ interface WorkspaceRuntimeFolderSelectionPayload {
   rootPath: string | null;
 }
 
-interface HolabossQueueSessionInputPayload {
+interface MiraOSQueueSessionInputPayload {
   text: string;
   /** Ambient open-app context for the AGENT only — folded into the turn
    * instruction by the runtime, never persisted as the user message. */
@@ -4178,26 +4298,32 @@ interface HolabossQueueSessionInputPayload {
   priority?: number;
   model?: string | null;
   thinking_value?: string | null;
-  /** Owning HolaApp — stamps owning_app_id when this lazily creates the session. */
+  /** Owning MiraApp — stamps owning_app_id when this lazily creates the session. */
   app_id?: string | null;
+  /**
+   * True when the conversation belongs to a remote SSH workspace. Main refuses
+   * the turn if the connection is not live, rather than silently running it on
+   * this machine.
+   */
+  remote_workspace_expected?: boolean;
 }
 
-interface HolabossPauseSessionRunPayload {
+interface MiraOSPauseSessionRunPayload {
   workspace_id: string;
   session_id: string;
 }
 
-interface HolabossAnswerUserQuestionAnswer {
+interface MiraOSAnswerUserQuestionAnswer {
   question_id: string;
   option_id?: string | null;
   response_text?: string | null;
   notes?: string | null;
 }
 
-interface HolabossAnswerUserQuestionPayload {
+interface MiraOSAnswerUserQuestionPayload {
   workspace_id: string;
   session_id: string;
-  answers: HolabossAnswerUserQuestionAnswer[];
+  answers: MiraOSAnswerUserQuestionAnswer[];
   model?: string | null;
   thinking_value?: string | null;
 }
@@ -4210,20 +4336,20 @@ interface AnswerUserQuestionResponsePayload {
   status?: string;
 }
 
-interface HolabossUpdateQueuedSessionInputPayload {
+interface MiraOSUpdateQueuedSessionInputPayload {
   workspace_id: string;
   session_id: string;
   input_id: string;
   text: string;
 }
 
-interface HolabossCancelQueuedSessionInputPayload {
+interface MiraOSCancelQueuedSessionInputPayload {
   workspace_id: string;
   session_id: string;
   input_id: string;
 }
 
-interface HolabossStreamSessionOutputsPayload {
+interface MiraOSStreamSessionOutputsPayload {
   sessionId: string;
   workspaceId?: string | null;
   inputId?: string | null;
@@ -4231,11 +4357,11 @@ interface HolabossStreamSessionOutputsPayload {
   stopOnTerminal?: boolean;
 }
 
-interface HolabossSessionStreamHandlePayload {
+interface MiraOSSessionStreamHandlePayload {
   streamId: string;
 }
 
-interface HolabossSessionStreamEventPayload {
+interface MiraOSSessionStreamEventPayload {
   streamId: string;
   type: "event" | "error" | "done";
   event?: {
@@ -4246,7 +4372,7 @@ interface HolabossSessionStreamEventPayload {
   error?: string;
 }
 
-interface HolabossSessionStreamDebugEntry {
+interface MiraOSSessionStreamDebugEntry {
   at: string;
   streamId: string;
   phase: string;
@@ -4254,23 +4380,23 @@ interface HolabossSessionStreamDebugEntry {
 }
 
 const DEFAULT_PROJECTS_URL =
-  internalOverride("HOLABOSS_PROJECTS_URL") ||
-  internalOverride("HOLABOSS_CLI_PROJECTS_URL") ||
+  internalOverride("MIRAOS_PROJECTS_URL") ||
+  internalOverride("MIRAOS_CLI_PROJECTS_URL") ||
   normalizeBaseUrl(packagedDesktopConfig.projectsUrl || "") ||
   serviceBaseUrlFromControlPlane(DESKTOP_CONTROL_PLANE_BASE_URL, 3033);
 const DEFAULT_MARKETPLACE_URL =
-  internalOverride("HOLABOSS_MARKETPLACE_URL") ||
-  internalOverride("HOLABOSS_CLI_MARKETPLACE_URL") ||
+  internalOverride("MIRAOS_MARKETPLACE_URL") ||
+  internalOverride("MIRAOS_CLI_MARKETPLACE_URL") ||
   normalizeBaseUrl(packagedDesktopConfig.marketplaceUrl || "") ||
   serviceBaseUrlFromControlPlane(DESKTOP_CONTROL_PLANE_BASE_URL, 3037);
 const DEFAULT_PROACTIVE_URL =
-  internalOverride("HOLABOSS_PROACTIVE_URL") ||
-  internalOverride("HOLABOSS_CLI_PROACTIVE_URL") ||
+  internalOverride("MIRAOS_PROACTIVE_URL") ||
+  internalOverride("MIRAOS_CLI_PROACTIVE_URL") ||
   normalizeBaseUrl(packagedDesktopConfig.proactiveUrl || "") ||
   serviceBaseUrlFromControlPlane(DESKTOP_CONTROL_PLANE_BASE_URL, 3032);
 
 const sessionOutputStreams = new Map<string, AbortController>();
-const sessionStreamDebugLog: HolabossSessionStreamDebugEntry[] = [];
+const sessionStreamDebugLog: MiraOSSessionStreamDebugEntry[] = [];
 let lastRuntimeStateSignature = "";
 let lastRuntimeConfigSignature = "";
 let lastRuntimeBindingRefreshAtMs = 0;
@@ -4317,7 +4443,7 @@ function browserAcceptedLanguages(): string {
 }
 
 // Google (and other SSO providers) flag non-standard User-Agents: the app-name
-// (Holaboss/…) and Electron/… tokens Electron adds make Google treat the view
+// (MiraOS/…) and Electron/… tokens Electron adds make Google treat the view
 // as an embedded/untrusted client and break sign-in with a CookieMismatch page.
 // Strip them so the browser presents as plain Chrome.
 //
@@ -4325,7 +4451,7 @@ function browserAcceptedLanguages(): string {
 // `(KHTML, like Gecko)` marker and the `Chrome/…` token, then an `Electron/…`
 // token before Safari. Matching those positions (rather than the literal app
 // name via app.getName()) makes this robust to the product name — including
-// dev names with spaces ("holaOS Dev") and any drift between the name baked
+// dev names with spaces ("MiraOS Dev") and any drift between the name baked
 // into the UA and app.getName() at call time, which previously left the app
 // token in place and re-triggered CookieMismatch.
 function stripBrowserAppUserAgentTokens(userAgent: string): string {
@@ -4532,7 +4658,7 @@ function workspaceRuntimeDbPathForStartupCheck(
   const rootPath = trimmedPath
     ? path.resolve(trimmedPath)
     : workspaceDirectoryPath(workspaceId);
-  return path.join(rootPath, ".holaboss", "state", "runtime.db");
+  return path.join(rootPath, ".miraos", "state", "runtime.db");
 }
 
 function workspaceRuntimeLegacyBackfillComplete(dbPath: string): boolean {
@@ -4737,7 +4863,7 @@ function diagnosticsBundleFileName(date = new Date()) {
     .toISOString()
     .replace(/\.\d{3}Z$/, "Z")
     .replace(/:/g, "-");
-  return `holaboss-diagnostics-${timestamp}.zip`;
+  return `miraos-diagnostics-${timestamp}.zip`;
 }
 
 async function exportDesktopDiagnosticsBundle() {
@@ -4792,7 +4918,7 @@ function revealDiagnosticsBundle(targetPath: string): boolean {
   ) {
     return false;
   }
-  if (!/^holaboss-diagnostics-.+\.zip$/.test(path.basename(resolved))) {
+  if (!/^miraos-diagnostics-.+\.zip$/.test(path.basename(resolved))) {
     return false;
   }
   shell.showItemInFolder(resolved);
@@ -4814,7 +4940,7 @@ function openWorkspaceRuntimeDiagnosticsDatabases(): Database.Database[] {
     if (!workspacePath) {
       continue;
     }
-    const workspaceRuntimeDbPath = path.join(workspacePath, ".holaboss", "state", "runtime.db");
+    const workspaceRuntimeDbPath = path.join(workspacePath, ".miraos", "state", "runtime.db");
     if (!existsSync(workspaceRuntimeDbPath) || seenPaths.has(workspaceRuntimeDbPath)) {
       continue;
     }
@@ -5470,31 +5596,31 @@ async function readRuntimeConfigFile(): Promise<Record<string, string>> {
     );
     const providersPayload = runtimeConfigObject(parsedRecord.providers);
     const integrationsPayload = runtimeConfigObject(parsedRecord.integrations);
-    const holabossIntegration = runtimeConfigObject(
-      integrationsPayload.holaboss,
+    const miraosIntegration = runtimeConfigObject(
+      integrationsPayload.miraos,
     );
-    const holabossProvider = runtimeConfigObject(
-      providersPayload[RUNTIME_HOLABOSS_PROVIDER_ID],
+    const miraosProvider = runtimeConfigObject(
+      providersPayload[RUNTIME_MIRAOS_PROVIDER_ID],
     );
-    const holabossLegacyPayload = runtimeConfigObject(parsedRecord.holaboss);
+    const miraosLegacyPayload = runtimeConfigObject(parsedRecord.miraos);
     const legacyPayload =
-      Object.keys(holabossLegacyPayload).length > 0
-        ? holabossLegacyPayload
+      Object.keys(miraosLegacyPayload).length > 0
+        ? miraosLegacyPayload
         : parsedRecord;
 
     const normalized: Record<string, string> = {};
     const authToken = runtimeFirstNonEmptyString(
-      holabossIntegration.auth_token as string | undefined,
-      holabossProvider.api_key as string | undefined,
+      miraosIntegration.auth_token as string | undefined,
+      miraosProvider.api_key as string | undefined,
       legacyPayload.auth_token as string | undefined,
       legacyPayload.model_proxy_api_key as string | undefined,
     );
     const userId = runtimeFirstNonEmptyString(
-      holabossIntegration.user_id as string | undefined,
+      miraosIntegration.user_id as string | undefined,
       legacyPayload.user_id as string | undefined,
     );
     const bindingSandboxId = runtimeFirstNonEmptyString(
-      holabossIntegration.sandbox_id as string | undefined,
+      miraosIntegration.sandbox_id as string | undefined,
       legacyPayload.sandbox_id as string | undefined,
     );
     const sandboxId =
@@ -5505,7 +5631,7 @@ async function readRuntimeConfigFile(): Promise<Record<string, string>> {
             bindingSandboxId,
           );
     const modelProxyBaseUrl = runtimeFirstNonEmptyString(
-      holabossProvider.base_url as string | undefined,
+      miraosProvider.base_url as string | undefined,
       legacyPayload.model_proxy_base_url as string | undefined,
     );
     const defaultModel = normalizeLegacyRuntimeModelToken(
@@ -5603,8 +5729,8 @@ function trimTrailingSlash(value: string): string {
 async function validateRuntimeProvider(
   providerId: string,
 ): Promise<ValidateProviderResult> {
-  // Holaboss = managed proxy, gated by Better Auth session cookie.
-  if (providerId === "holaboss") {
+  // MiraOS = managed proxy, gated by Better Auth session cookie.
+  if (providerId === "miraos") {
     const cookie = authCookieHeader();
     if (!cookie) {
       return { ok: false, detail: "Not signed in" };
@@ -5615,7 +5741,7 @@ async function validateRuntimeProvider(
   const document = await readRuntimeConfigDocument();
   const providers = (document.providers as Record<string, unknown>) ?? {};
   const storageId =
-    providerId === "holaboss" ? "holaboss_model_proxy" : providerId;
+    providerId === "miraos" ? "miraos_model_proxy" : providerId;
   const provider = providers[storageId] as Record<string, unknown> | undefined;
   if (!provider) {
     return { ok: false, detail: "Not configured" };
@@ -5671,6 +5797,61 @@ async function validateRuntimeProvider(
   }
 }
 
+/**
+ * Ask an OpenAI-compatible provider for its own catalogue so Settings can offer
+ * a model picker instead of a free-text id. The base URL and key come straight
+ * from the form, which may not be saved yet, so this does not read the config
+ * document — `validateRuntimeProvider` keeps doing that for stored providers.
+ */
+async function fetchRuntimeProviderModels(
+  rawBaseUrl: string,
+  rawApiKey: string,
+): Promise<ProviderModelListResult> {
+  const baseUrl = trimTrailingSlash(rawBaseUrl.trim());
+  if (!baseUrl) {
+    throw new Error("Provider API host is required.");
+  }
+  if (!isHttpUrl(baseUrl)) {
+    throw new Error("Provider API host must be an http or https URL.");
+  }
+  const headers: Record<string, string> = { Accept: "application/json" };
+  const apiKey = rawApiKey.trim();
+  if (apiKey) {
+    headers.Authorization = `Bearer ${apiKey}`;
+  }
+
+  // 8s upper bound — a catalogue request the user has to wait on is worse than
+  // one that fails fast and lets them retry.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8_000);
+  let response: Response;
+  try {
+    response = await fetchWithNetworkRetry(
+      openAiCompatibleModelsUrl(baseUrl),
+      { method: "GET", headers, signal: controller.signal },
+    );
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      throw new Error("The provider did not answer in time.");
+    }
+    throw new Error(
+      error instanceof Error ? error.message : "Could not reach the provider.",
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!response.ok) {
+    throw new Error(`The provider returned HTTP ${response.status}.`);
+  }
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error("The provider did not return a JSON model list.");
+  }
+  return { models: modelIdsFromProviderPayload(payload) };
+}
+
 async function writeRuntimeConfigTextAtomically(
   nextText: string,
 ): Promise<void> {
@@ -5688,23 +5869,23 @@ async function writeRuntimeConfigTextAtomically(
   }
 }
 
-function managedHolabossRuntimeProviderGroup(
+function managedMiraOSRuntimeProviderGroup(
   providerModelGroups: RuntimeProviderModelGroupPayload[],
 ): RuntimeProviderModelGroupPayload | null {
   return (
     providerModelGroups.find(
       (group) =>
         canonicalRuntimeProviderId(group.providerId) ===
-        RUNTIME_HOLABOSS_PROVIDER_ID,
+        RUNTIME_MIRAOS_PROVIDER_ID,
     ) ?? null
   );
 }
 
-function managedHolabossRuntimeModelConfig(
+function managedMiraOSRuntimeModelConfig(
   model: RuntimeProviderModelPayload,
 ): Record<string, unknown> {
   return {
-    provider_id: RUNTIME_HOLABOSS_PROVIDER_ID,
+    provider_id: RUNTIME_MIRAOS_PROVIDER_ID,
     model_id: model.modelId,
     ...(model.label ? { label: model.label } : {}),
     ...(model.reasoning !== undefined ? { reasoning: model.reasoning } : {}),
@@ -5726,11 +5907,11 @@ function managedHolabossRuntimeModelConfig(
   };
 }
 
-function withManagedHolabossProviderModels(
+function withManagedMiraOSProviderModels(
   document: Record<string, unknown>,
   providerModelGroups: RuntimeProviderModelGroupPayload[],
 ): Record<string, unknown> {
-  const group = managedHolabossRuntimeProviderGroup(providerModelGroups);
+  const group = managedMiraOSRuntimeProviderGroup(providerModelGroups);
   if (!group || group.models.length === 0) {
     return document;
   }
@@ -5740,15 +5921,15 @@ function withManagedHolabossProviderModels(
 
   for (const model of group.models) {
     const token = canonicalRuntimeModelToken(
-      RUNTIME_HOLABOSS_PROVIDER_ID,
+      RUNTIME_MIRAOS_PROVIDER_ID,
       normalizeRuntimeProviderModelToken(
-        RUNTIME_HOLABOSS_PROVIDER_ID,
+        RUNTIME_MIRAOS_PROVIDER_ID,
         model.token,
         model.modelId,
       ),
       model.modelId,
     );
-    const nextPayload = managedHolabossRuntimeModelConfig(model);
+    const nextPayload = managedMiraOSRuntimeModelConfig(model);
     const currentPayload = runtimeConfigObject(currentModels[token]);
     const currentText = JSON.stringify(currentPayload);
     const nextText = JSON.stringify(nextPayload);
@@ -5768,12 +5949,12 @@ function withManagedHolabossProviderModels(
   };
 }
 
-function runtimeConfigNeedsManagedHolabossModelRefresh(
+function runtimeConfigNeedsManagedMiraOSModelRefresh(
   document: Record<string, unknown>,
   providerModelGroups: RuntimeProviderModelGroupPayload[],
 ): boolean {
   return (
-    withManagedHolabossProviderModels(document, providerModelGroups) !==
+    withManagedMiraOSProviderModels(document, providerModelGroups) !==
     document
   );
 }
@@ -6185,7 +6366,7 @@ function runtimeConfigHasBindingMaterial(
 function canUsePersistedRuntimeBindingWithoutAuth(
   config: Record<string, string>,
 ): boolean {
-  if (process.env.HOLABOSS_INTERNAL_DEV?.trim() !== "1") {
+  if (process.env.MIRAOS_INTERNAL_DEV?.trim() !== "1") {
     return false;
   }
   return runtimeConfigHasBindingMaterial(config);
@@ -6193,7 +6374,7 @@ function canUsePersistedRuntimeBindingWithoutAuth(
 
 // Org-billing: the desktop's active org (Better-Auth session activeOrganizationId).
 // Written into the runtime config so model-proxy calls forward it as
-// X-Holaboss-Org-Id and consumption attributes to this org. Best-effort — on any
+// X-MiraOS-Org-Id and consumption attributes to this org. Best-effort — on any
 // failure we return null and the product side falls back to the personal org.
 async function resolveDesktopActiveOrgId(): Promise<string | null> {
   try {
@@ -6215,7 +6396,7 @@ async function resolveDesktopActiveOrgId(): Promise<string | null> {
 // BYO (bring-your-own-key) org — unlike resolveDesktopActiveOrgId this does NOT
 // null out the personal org, because a solo user's BYO provider keys are stored
 // under their real personal-org id (the web gateway resolves personal → that id).
-// Forwarded as X-Holaboss-Byo-Org-Id so the backend can surface + run this org's
+// Forwarded as X-MiraOS-Byo-Org-Id so the backend can surface + run this org's
 // BYO models. Billing still uses resolveDesktopActiveOrgId (null for personal),
 // so wallet attribution is unchanged. See runtime-config byoOrgId.
 async function resolveDesktopByoOrgId(): Promise<string | null> {
@@ -6260,11 +6441,11 @@ async function writeRuntimeConfigFile(update: RuntimeConfigUpdatePayload) {
     const integrationsPayload = runtimeConfigObject(
       currentDocument.integrations,
     );
-    const holabossIntegration = runtimeConfigObject(
-      integrationsPayload.holaboss,
+    const miraosIntegration = runtimeConfigObject(
+      integrationsPayload.miraos,
     );
-    const holabossProvider = runtimeConfigObject(
-      providersPayload[RUNTIME_HOLABOSS_PROVIDER_ID],
+    const miraosProvider = runtimeConfigObject(
+      providersPayload[RUNTIME_MIRAOS_PROVIDER_ID],
     );
     const next = { ...current };
     const entries: Array<[keyof RuntimeConfigUpdatePayload, string]> = [
@@ -6295,13 +6476,13 @@ async function writeRuntimeConfigFile(update: RuntimeConfigUpdatePayload) {
     }
 
     const modelProxyApiKey = runtimeModelProxyApiKeyFromConfig(next);
-    const managedDefaultBackgroundModel = normalizeRuntimeHolabossCatalogDefaultModelId(
+    const managedDefaultBackgroundModel = normalizeRuntimeMiraOSCatalogDefaultModelId(
       update.defaultBackgroundModel,
     );
-    const managedDefaultEmbeddingModel = normalizeRuntimeHolabossCatalogDefaultModelId(
+    const managedDefaultEmbeddingModel = normalizeRuntimeMiraOSCatalogDefaultModelId(
       update.defaultEmbeddingModel,
     );
-    const managedDefaultImageModel = normalizeRuntimeHolabossCatalogDefaultModelId(
+    const managedDefaultImageModel = normalizeRuntimeMiraOSCatalogDefaultModelId(
       update.defaultImageModel,
     );
     if (modelProxyApiKey) {
@@ -6325,11 +6506,11 @@ async function writeRuntimeConfigFile(update: RuntimeConfigUpdatePayload) {
       }
     };
 
-    assignOrDelete(holabossIntegration, "auth_token", next.auth_token);
-    assignOrDelete(holabossIntegration, "user_id", next.user_id);
-    assignOrDelete(holabossIntegration, "sandbox_id", next.sandbox_id);
-    assignOrDelete(holabossProvider, "api_key", next.auth_token);
-    assignOrDelete(holabossProvider, "base_url", next.model_proxy_base_url);
+    assignOrDelete(miraosIntegration, "auth_token", next.auth_token);
+    assignOrDelete(miraosIntegration, "user_id", next.user_id);
+    assignOrDelete(miraosIntegration, "sandbox_id", next.sandbox_id);
+    assignOrDelete(miraosProvider, "api_key", next.auth_token);
+    assignOrDelete(miraosProvider, "base_url", next.model_proxy_base_url);
     assignOrDelete(runtimePayload, "sandbox_id", next.sandbox_id);
     assignOrDelete(runtimePayload, "default_model", next.default_model);
     assignOrDelete(runtimePayload, "default_provider", next.default_provider);
@@ -6396,11 +6577,11 @@ async function writeRuntimeConfigFile(update: RuntimeConfigUpdatePayload) {
       runtimeModelProxyApiKeyFromConfig(next) &&
       runtimeConfigField(next.model_proxy_base_url) &&
       (Object.keys(currentBackgroundTasks).length === 0 ||
-        (isHolabossProviderAlias(currentBackgroundProviderId) &&
+        (isMiraOSProviderAlias(currentBackgroundProviderId) &&
           !currentBackgroundModel))
     ) {
       runtimePayload.background_tasks = {
-        provider: RUNTIME_HOLABOSS_PROVIDER_ID,
+        provider: RUNTIME_MIRAOS_PROVIDER_ID,
         model: managedDefaultBackgroundModel,
       };
     } else if (Object.keys(currentBackgroundTasks).length > 0) {
@@ -6412,12 +6593,12 @@ async function writeRuntimeConfigFile(update: RuntimeConfigUpdatePayload) {
       runtimeConfigField(next.model_proxy_base_url) &&
       (
         Object.keys(currentRecallEmbeddings).length === 0 ||
-        (isHolabossProviderAlias(currentRecallEmbeddingsProviderId) &&
+        (isMiraOSProviderAlias(currentRecallEmbeddingsProviderId) &&
           !currentRecallEmbeddingsModel)
       )
     ) {
       runtimePayload.recall_embeddings = {
-        provider: RUNTIME_HOLABOSS_PROVIDER_ID,
+        provider: RUNTIME_MIRAOS_PROVIDER_ID,
         model: managedDefaultEmbeddingModel,
       };
     } else if (Object.keys(currentRecallEmbeddings).length > 0) {
@@ -6428,11 +6609,11 @@ async function writeRuntimeConfigFile(update: RuntimeConfigUpdatePayload) {
       runtimeModelProxyApiKeyFromConfig(next) &&
       runtimeConfigField(next.model_proxy_base_url) &&
       (Object.keys(currentImageGeneration).length === 0 ||
-        (isHolabossProviderAlias(currentImageGenerationProviderId) &&
+        (isMiraOSProviderAlias(currentImageGenerationProviderId) &&
           !currentImageGenerationModel))
     ) {
       runtimePayload.image_generation = {
-        provider: RUNTIME_HOLABOSS_PROVIDER_ID,
+        provider: RUNTIME_MIRAOS_PROVIDER_ID,
         model: managedDefaultImageModel,
       };
     } else if (Object.keys(currentImageGeneration).length > 0) {
@@ -6440,20 +6621,20 @@ async function writeRuntimeConfigFile(update: RuntimeConfigUpdatePayload) {
     }
 
     if (
-      Object.keys(holabossProvider).length > 0 &&
-      !runtimeConfigField(holabossProvider.kind as string | undefined)
+      Object.keys(miraosProvider).length > 0 &&
+      !runtimeConfigField(miraosProvider.kind as string | undefined)
     ) {
-      holabossProvider.kind = RUNTIME_PROVIDER_KIND_HOLABOSS_PROXY;
+      miraosProvider.kind = RUNTIME_PROVIDER_KIND_MIRAOS_PROXY;
     }
-    if (Object.keys(holabossIntegration).length > 0) {
-      integrationsPayload.holaboss = holabossIntegration;
+    if (Object.keys(miraosIntegration).length > 0) {
+      integrationsPayload.miraos = miraosIntegration;
     } else {
-      delete integrationsPayload.holaboss;
+      delete integrationsPayload.miraos;
     }
-    if (Object.keys(holabossProvider).length > 0) {
-      providersPayload[RUNTIME_HOLABOSS_PROVIDER_ID] = holabossProvider;
+    if (Object.keys(miraosProvider).length > 0) {
+      providersPayload[RUNTIME_MIRAOS_PROVIDER_ID] = miraosProvider;
     } else {
-      delete providersPayload[RUNTIME_HOLABOSS_PROVIDER_ID];
+      delete providersPayload[RUNTIME_MIRAOS_PROVIDER_ID];
     }
 
     let nextDocument: Record<string, unknown> = {
@@ -6461,10 +6642,10 @@ async function writeRuntimeConfigFile(update: RuntimeConfigUpdatePayload) {
       runtime: runtimePayload,
       providers: providersPayload,
       integrations: integrationsPayload,
-      holaboss: next,
+      miraos: next,
     };
     if (runtimeConfigIsControlPlaneManaged(next)) {
-      nextDocument = withManagedHolabossProviderModels(
+      nextDocument = withManagedMiraOSProviderModels(
         nextDocument,
         runtimeModelCatalogState.providerModelGroups,
       );
@@ -6510,11 +6691,11 @@ function canonicalRuntimeProviderId(providerId: string): string {
     return "";
   }
   if (
-    RUNTIME_HOLABOSS_PROVIDER_ALIASES.some(
+    RUNTIME_MIRAOS_PROVIDER_ALIASES.some(
       (alias) => alias === normalized.toLowerCase(),
     )
   ) {
-    return RUNTIME_HOLABOSS_PROVIDER_ID;
+    return RUNTIME_MIRAOS_PROVIDER_ID;
   }
   return normalized;
 }
@@ -6533,7 +6714,7 @@ function canonicalRuntimeModelToken(
   if (!normalizedToken) {
     return `${canonicalProviderId}/${normalizedModelId}`;
   }
-  if (canonicalProviderId !== RUNTIME_HOLABOSS_PROVIDER_ID) {
+  if (canonicalProviderId !== RUNTIME_MIRAOS_PROVIDER_ID) {
     return normalizedToken;
   }
   if (!normalizedToken.includes("/")) {
@@ -6542,7 +6723,7 @@ function canonicalRuntimeModelToken(
   const [prefix, ...rest] = normalizedToken.split("/");
   if (
     rest.length > 0 &&
-    RUNTIME_HOLABOSS_PROVIDER_ALIASES.some(
+    RUNTIME_MIRAOS_PROVIDER_ALIASES.some(
       (alias) => alias === prefix.trim().toLowerCase(),
     )
   ) {
@@ -6610,11 +6791,11 @@ function runtimeProviderLabel(providerId: string): string {
     return "MiniMax";
   }
   if (
-    normalized === RUNTIME_HOLABOSS_PROVIDER_ID ||
-    normalized === "holaboss" ||
-    normalized.includes("holaboss")
+    normalized === RUNTIME_MIRAOS_PROVIDER_ID ||
+    normalized === "miraos" ||
+    normalized.includes("miraos")
   ) {
-    return "Holaboss Proxy";
+    return "MiraOS Proxy";
   }
   return providerId
     .split(/[-_]/)
@@ -6632,15 +6813,15 @@ function normalizeRuntimeProviderKind(
   const normalizedKind = rawKind.trim().toLowerCase();
   const normalizedBaseUrl = baseUrl.trim().toLowerCase();
   if (
-    normalizedKind === RUNTIME_PROVIDER_KIND_HOLABOSS_PROXY ||
-    normalizedProviderId === RUNTIME_HOLABOSS_PROVIDER_ID ||
-    normalizedProviderId === "holaboss" ||
-    normalizedProviderId.includes("holaboss")
+    normalizedKind === RUNTIME_PROVIDER_KIND_MIRAOS_PROXY ||
+    normalizedProviderId === RUNTIME_MIRAOS_PROVIDER_ID ||
+    normalizedProviderId === "miraos" ||
+    normalizedProviderId.includes("miraos")
   ) {
-    return RUNTIME_PROVIDER_KIND_HOLABOSS_PROXY;
+    return RUNTIME_PROVIDER_KIND_MIRAOS_PROXY;
   }
   if (!normalizedKind && normalizedBaseUrl.includes("model-proxy")) {
-    return RUNTIME_PROVIDER_KIND_HOLABOSS_PROXY;
+    return RUNTIME_PROVIDER_KIND_MIRAOS_PROXY;
   }
   if (
     normalizedKind === RUNTIME_PROVIDER_KIND_OPENROUTER ||
@@ -6671,7 +6852,7 @@ function runtimeModelIdFromToken(token: string): string {
   if (
     normalizedPrefix.includes("openai") ||
     normalizedPrefix.includes("anthropic") ||
-    normalizedPrefix.includes("holaboss") ||
+    normalizedPrefix.includes("miraos") ||
     normalizedPrefix.includes("openrouter") ||
     normalizedPrefix.includes("gemini") ||
     normalizedPrefix.includes("google") ||
@@ -7053,7 +7234,7 @@ function normalizeRuntimeProviderModelGroups(
   return groups;
 }
 
-function normalizeRuntimeHolabossCatalogDefaultModelId(
+function normalizeRuntimeMiraOSCatalogDefaultModelId(
   value: string | null | undefined,
 ): string {
   const normalized = runtimeFirstNonEmptyString(value);
@@ -7061,7 +7242,7 @@ function normalizeRuntimeHolabossCatalogDefaultModelId(
     return "";
   }
   const modelId = normalizeRuntimeProviderModelId(
-    RUNTIME_HOLABOSS_PROVIDER_ID,
+    RUNTIME_MIRAOS_PROVIDER_ID,
     runtimeModelIdFromToken(normalized),
   );
   if (
@@ -7185,11 +7366,36 @@ function runtimeProviderModelGroups(
 
   mergeManagedCatalog(managedCatalogGroups);
 
+  // A provider the user configured by hand (an explicit base_url in the
+  // document) is a real local provider even when its id collides with a retired
+  // managed provider id — `openai_direct` is exactly what Settings pre-fills.
+  // Dropping those ids unconditionally is what makes a saved local provider
+  // vanish from the model picker.
+  const userConfiguredProviderIds = new Set<string>();
+  for (const [providerId, rawProvider] of Object.entries(providersPayload)) {
+    const providerPayload = runtimeConfigObject(rawProvider);
+    const optionsPayload = runtimeConfigObject(providerPayload.options);
+    if (
+      runtimeFirstNonEmptyString(
+        providerPayload.base_url as string | undefined,
+        providerPayload.baseURL as string | undefined,
+        optionsPayload.baseURL as string | undefined,
+        optionsPayload.base_url as string | undefined,
+      )
+    ) {
+      userConfiguredProviderIds.add(
+        normalizeRuntimeProviderIdKey(providerId),
+      );
+    }
+  }
+  const isRetiredProviderId = (providerId: string): boolean =>
+    isRetiredRuntimeProviderId(providerId, userConfiguredProviderIds);
+
   for (const [providerId, rawProvider] of Object.entries(providersPayload)) {
     const canonicalProviderId = canonicalRuntimeProviderId(providerId);
     if (
-      isHolabossProviderAlias(canonicalProviderId) ||
-      isRemovedRuntimeProviderId(canonicalProviderId)
+      isMiraOSProviderAlias(canonicalProviderId) ||
+      isRetiredProviderId(canonicalProviderId)
     ) {
       continue;
     }
@@ -7238,8 +7444,8 @@ function runtimeProviderModelGroups(
     if (providerId && modelId) {
       const normalizedProviderId = canonicalRuntimeProviderId(providerId);
       if (
-        isHolabossProviderAlias(normalizedProviderId) ||
-        isRemovedRuntimeProviderId(normalizedProviderId)
+        isMiraOSProviderAlias(normalizedProviderId) ||
+        isRetiredProviderId(normalizedProviderId)
       ) {
         continue;
       }
@@ -7265,7 +7471,7 @@ function runtimeProviderModelGroups(
     ...Array.from(groupedModels.keys()),
   ]);
   for (const providerId of providerIds) {
-    if (isRemovedRuntimeProviderId(providerId)) {
+    if (isRetiredProviderId(providerId)) {
       continue;
     }
     const modelMap =
@@ -7285,15 +7491,15 @@ function runtimeProviderModelGroups(
   return groups;
 }
 
-function isHolabossProviderAlias(providerId: string): boolean {
+function isMiraOSProviderAlias(providerId: string): boolean {
   const normalized = providerId.trim().toLowerCase();
-  return RUNTIME_HOLABOSS_PROVIDER_ALIASES.some(
+  return RUNTIME_MIRAOS_PROVIDER_ALIASES.some(
     (alias) => alias === normalized,
   );
 }
 
 function isRemovedRuntimeProviderId(providerId: string): boolean {
-  return RUNTIME_REMOVED_PROVIDER_IDS.has(providerId.trim().toLowerCase());
+  return isRetiredRuntimeProviderId(providerId);
 }
 
 function runtimeModelCatalogPayloadFromResponse(
@@ -7308,19 +7514,19 @@ function runtimeModelCatalogPayloadFromResponse(
       runtimeConfigField(payload?.catalog_version as string | undefined) ||
       null,
     defaultBackgroundModel:
-      normalizeRuntimeHolabossCatalogDefaultModelId(
+      normalizeRuntimeMiraOSCatalogDefaultModelId(
         runtimeConfigField(
           payload?.default_background_model as string | undefined,
         ) || "",
       ) || null,
     defaultEmbeddingModel:
-      normalizeRuntimeHolabossCatalogDefaultModelId(
+      normalizeRuntimeMiraOSCatalogDefaultModelId(
         runtimeConfigField(
           payload?.default_embedding_model as string | undefined,
         ) || "",
       ) || null,
     defaultImageModel:
-      normalizeRuntimeHolabossCatalogDefaultModelId(
+      normalizeRuntimeMiraOSCatalogDefaultModelId(
         runtimeConfigField(
           payload?.default_image_model as string | undefined,
         ) || "",
@@ -7446,17 +7652,17 @@ async function fetchDesktopRuntimeModelCatalog(): Promise<RuntimeModelCatalogRes
   // Forward the active org so the backend can add this org's BYO (your-key)
   // provider models to the catalog. Billing org is null for personal; the BYO
   // org is NOT (a solo user's keys live under their personal-org id), so send it
-  // separately as X-Holaboss-Byo-Org-Id — that's what surfaces personal BYO models.
+  // separately as X-MiraOS-Byo-Org-Id — that's what surfaces personal BYO models.
   const [activeOrgId, byoOrgId] = await Promise.all([
     resolveDesktopActiveOrgId(),
     resolveDesktopByoOrgId(),
   ]);
   const catalogHeaders: Record<string, string> = { Cookie: cookieHeader };
   if (activeOrgId) {
-    catalogHeaders["X-Holaboss-Org-Id"] = activeOrgId;
+    catalogHeaders["X-MiraOS-Org-Id"] = activeOrgId;
   }
   if (byoOrgId) {
-    catalogHeaders["X-Holaboss-Byo-Org-Id"] = byoOrgId;
+    catalogHeaders["X-MiraOS-Byo-Org-Id"] = byoOrgId;
   }
   let response: Response;
   const controller = new AbortController();
@@ -7536,7 +7742,7 @@ async function refreshRuntimeModelCatalogIfNeeded(options?: {
   }
   if (!shouldRefreshRuntimeModelCatalog(Boolean(options?.force))) {
     let didSyncDefaults = false;
-    if (await syncManagedHolabossDefaultsToRuntimeConfigIfNeeded()) {
+    if (await syncManagedMiraOSDefaultsToRuntimeConfigIfNeeded()) {
       didSyncDefaults = true;
     }
     if (didSyncDefaults) {
@@ -7546,7 +7752,7 @@ async function refreshRuntimeModelCatalogIfNeeded(options?: {
   }
   if (!options?.force && hasRecentRuntimeModelCatalogRefreshFailure()) {
     let didSyncDefaults = false;
-    if (await syncManagedHolabossDefaultsToRuntimeConfigIfNeeded()) {
+    if (await syncManagedMiraOSDefaultsToRuntimeConfigIfNeeded()) {
       didSyncDefaults = true;
     }
     if (didSyncDefaults) {
@@ -7565,7 +7771,7 @@ async function refreshRuntimeModelCatalogIfNeeded(options?: {
       );
       await persistRuntimeModelCatalog(payload);
       let didSyncDefaults = false;
-      if (await syncManagedHolabossDefaultsToRuntimeConfigIfNeeded(payload)) {
+      if (await syncManagedMiraOSDefaultsToRuntimeConfigIfNeeded(payload)) {
         didSyncDefaults = true;
       }
       if (didSyncDefaults) {
@@ -7588,15 +7794,26 @@ async function getRuntimeConfigSnapshot(
   const configPath = runtimeConfigPath();
   const loaded = await readRuntimeConfigFile();
   const document = await readRuntimeConfigDocument();
+  // A locally configured provider writes its defaults into the document's
+  // `runtime` block (see LocalProviderSettingsPanel), not into the flat
+  // runtime-config keys owned by the managed binding. Read both, flat first,
+  // or a local-only setup reports "no default model" forever.
+  const documentRuntime = runtimeConfigObject(document.runtime);
+  const documentDefaultModel = runtimeFirstNonEmptyString(
+    documentRuntime.default_model as string | undefined,
+  );
+  const documentSandboxId = runtimeFirstNonEmptyString(
+    documentRuntime.sandbox_id as string | undefined,
+  );
   return {
     configPath,
     loadedFromFile:
       Object.keys(document).length > 0 || Object.keys(loaded).length > 0,
     authTokenPresent: Boolean(runtimeModelProxyApiKeyFromConfig(loaded)),
     userId: loaded.user_id ?? null,
-    sandboxId: loaded.sandbox_id ?? null,
+    sandboxId: loaded.sandbox_id || documentSandboxId || null,
     modelProxyBaseUrl: loaded.model_proxy_base_url ?? null,
-    defaultModel: loaded.default_model ?? null,
+    defaultModel: loaded.default_model || documentDefaultModel || null,
     subagentModel: loaded.subagent_model ?? null,
     defaultBackgroundModel: managedCatalog.defaultBackgroundModel,
     defaultEmbeddingModel: managedCatalog.defaultEmbeddingModel,
@@ -7619,13 +7836,13 @@ function refreshRuntimeModelCatalogInBackground(): void {
     .catch(() => undefined);
 }
 
-async function syncManagedHolabossDefaultsToRuntimeConfigIfNeeded(
+async function syncManagedMiraOSDefaultsToRuntimeConfigIfNeeded(
   managedCatalog: RuntimeModelCatalogPayload = runtimeModelCatalogState,
 ): Promise<boolean> {
   const currentConfig = await readRuntimeConfigFile();
   const currentDocument = await readRuntimeConfigDocument();
   if (
-    !runtimeBindingNeedsManagedHolabossDefaultsRefresh(
+    !runtimeBindingNeedsManagedMiraOSDefaultsRefresh(
       currentConfig,
       currentDocument,
     )
@@ -7867,7 +8084,7 @@ async function getRuntimeConfig(): Promise<RuntimeConfigPayload> {
 async function getRuntimeConfigWithoutCatalogRefresh(): Promise<RuntimeConfigPayload> {
   const managedCatalog = runtimeModelCatalogState;
   let didSyncDefaults = false;
-  if (await syncManagedHolabossDefaultsToRuntimeConfigIfNeeded(managedCatalog)) {
+  if (await syncManagedMiraOSDefaultsToRuntimeConfigIfNeeded(managedCatalog)) {
     didSyncDefaults = true;
   }
   if (didSyncDefaults) {
@@ -8490,7 +8707,7 @@ function authCookieHeader() {
     if (live !== cachedCookieHeader) {
       cachedCookieHeader = live;
       persistPlaintextAuthCache(live);
-      // The runtime holds its own copy, taken from HOLABOSS_AUTH_COOKIE at
+      // The runtime holds its own copy, taken from MIRAOS_AUTH_COOKIE at
       // spawn. This function exists because that value rotates; the runtime had
       // no way to hear about it, so its cookie-authenticated calls (Composio
       // search / connections / proxy) eventually 401 while chat keeps working
@@ -8521,7 +8738,7 @@ function authCookieHeader() {
 function requireAuthClient() {
   if (!desktopAuthClient) {
     throw new Error(
-      "Remote authentication is not configured. Set HOLABOSS_AUTH_BASE_URL and HOLABOSS_AUTH_SIGN_IN_URL outside the public repo.",
+      "Remote authentication is not configured. Set MIRAOS_AUTH_BASE_URL and MIRAOS_AUTH_SIGN_IN_URL outside the public repo.",
     );
   }
   return desktopAuthClient;
@@ -8536,7 +8753,7 @@ function getMarketplaceAppSdkClient() {
   }
   if (!AUTH_BASE_URL) {
     throw new Error(
-      "Remote backend is not configured. Set HOLABOSS_AUTH_BASE_URL outside the public repo.",
+      "Remote backend is not configured. Set MIRAOS_AUTH_BASE_URL outside the public repo.",
     );
   }
   marketplaceAppSdkClientCache = buildAppSdkClient({
@@ -8554,7 +8771,7 @@ function getMarketplaceAppSdkClient() {
 function requireControlPlaneBaseUrl() {
   if (!DESKTOP_CONTROL_PLANE_BASE_URL) {
     throw new Error(
-      "Remote backend is not configured. Set HOLABOSS_BACKEND_BASE_URL outside the public repo.",
+      "Remote backend is not configured. Set MIRAOS_BACKEND_BASE_URL outside the public repo.",
     );
   }
   return DESKTOP_CONTROL_PLANE_BASE_URL;
@@ -8718,7 +8935,7 @@ function runtimeConfigIsControlPlaneManaged(
   return modelProxyBaseUrl.includes("/api/v1/model-proxy");
 }
 
-function runtimeBindingNeedsManagedHolabossDefaultsRefresh(
+function runtimeBindingNeedsManagedMiraOSDefaultsRefresh(
   config: Record<string, string>,
   document: Record<string, unknown>,
 ): boolean {
@@ -8736,7 +8953,7 @@ function runtimeBindingNeedsManagedHolabossDefaultsRefresh(
     return true;
   }
   if (
-    runtimeConfigNeedsManagedHolabossModelRefresh(
+    runtimeConfigNeedsManagedMiraOSModelRefresh(
       document,
       runtimeModelCatalogState.providerModelGroups,
     )
@@ -8794,15 +9011,15 @@ function runtimeBindingNeedsManagedHolabossDefaultsRefresh(
   return (
     (Boolean(runtimeModelCatalogState.defaultBackgroundModel) &&
       (Object.keys(currentBackgroundTasks).length === 0 ||
-        (isHolabossProviderAlias(currentBackgroundProviderId) &&
+        (isMiraOSProviderAlias(currentBackgroundProviderId) &&
           !currentBackgroundModel))) ||
     (Boolean(runtimeModelCatalogState.defaultEmbeddingModel) &&
       (Object.keys(currentRecallEmbeddings).length === 0 ||
-        (isHolabossProviderAlias(currentRecallEmbeddingsProviderId) &&
+        (isMiraOSProviderAlias(currentRecallEmbeddingsProviderId) &&
           !currentRecallEmbeddingsModel))) ||
     (Boolean(runtimeModelCatalogState.defaultImageModel) &&
       (Object.keys(currentImageGeneration).length === 0 ||
-        (isHolabossProviderAlias(currentImageGenerationProviderId) &&
+        (isMiraOSProviderAlias(currentImageGenerationProviderId) &&
           !currentImageGenerationModel)))
   );
 }
@@ -8827,19 +9044,19 @@ function sessionQueueRequiresRuntimeBinding(
   const explicitProviderId =
     configuredProviderIdForRuntimeModelToken(selectedModelToken);
   if (explicitProviderId) {
-    return isHolabossProviderAlias(explicitProviderId);
+    return isMiraOSProviderAlias(explicitProviderId);
   }
 
   const defaultProviderId = runtimeConfigField(config.default_provider);
   if (defaultProviderId) {
-    return isHolabossProviderAlias(defaultProviderId);
+    return isMiraOSProviderAlias(defaultProviderId);
   }
 
   const defaultModelProviderId = configuredProviderIdForRuntimeModelToken(
     config.default_model,
   );
   if (defaultModelProviderId) {
-    return isHolabossProviderAlias(defaultModelProviderId);
+    return isMiraOSProviderAlias(defaultModelProviderId);
   }
 
   return runtimeConfigIsControlPlaneManaged(config);
@@ -8920,7 +9137,7 @@ async function clearRuntimeBindingSecrets(reason: string): Promise<void> {
   });
 }
 
-async function clearManagedHolabossDefaultSelection(
+async function clearManagedMiraOSDefaultSelection(
   reason: string,
 ): Promise<void> {
   const currentConfig = await readRuntimeConfigFile();
@@ -8937,26 +9154,26 @@ async function clearManagedHolabossDefaultSelection(
     currentConfig,
     runtimeModelCatalogState.providerModelGroups,
   );
-  const holabossGroupHasModelToken = (token: string): boolean =>
+  const miraosGroupHasModelToken = (token: string): boolean =>
     Boolean(token) &&
     providerGroups.some(
       (group) =>
-        isHolabossProviderAlias(group.providerId) &&
+        isMiraOSProviderAlias(group.providerId) &&
         group.models.some((model) => model.token.trim() === token),
     );
-  const clearDefaultProvider = isHolabossProviderAlias(defaultProviderId);
+  const clearDefaultProvider = isMiraOSProviderAlias(defaultProviderId);
   const clearDefaultModel =
     clearDefaultProvider ||
-    isHolabossProviderAlias(
+    isMiraOSProviderAlias(
       configuredProviderIdForRuntimeModelToken(defaultModelToken),
     ) ||
-    holabossGroupHasModelToken(defaultModelToken);
+    miraosGroupHasModelToken(defaultModelToken);
   const clearSubagentModel =
     clearDefaultProvider ||
-    isHolabossProviderAlias(
+    isMiraOSProviderAlias(
       configuredProviderIdForRuntimeModelToken(subagentModelToken),
     ) ||
-    holabossGroupHasModelToken(subagentModelToken);
+    miraosGroupHasModelToken(subagentModelToken);
   if (!clearDefaultProvider && !clearDefaultModel && !clearSubagentModel) {
     return;
   }
@@ -9026,7 +9243,7 @@ async function provisionRuntimeBindingForAuthenticatedUser(
     const currentConfig = await readRuntimeConfigFile();
     const currentDocument = await readRuntimeConfigDocument();
     const managedDefaultsNeedRefresh =
-      runtimeBindingNeedsManagedHolabossDefaultsRefresh(
+      runtimeBindingNeedsManagedMiraOSDefaultsRefresh(
         currentConfig,
         currentDocument,
       );
@@ -9075,7 +9292,7 @@ async function provisionRuntimeBindingForAuthenticatedUser(
       const nextConfig = await writeRuntimeConfigFile({
         authToken: modelProxyApiKey,
         modelProxyApiKey,
-        userId: binding.holaboss_user_id,
+        userId: binding.miraos_user_id,
         orgId: activeOrgId,
         byoOrgId,
         sandboxId: binding.sandbox_id,
@@ -9175,7 +9392,7 @@ async function ensureRuntimeBindingReadyForWorkspaceFlow(
     if (canUsePersistedRuntimeBindingWithoutAuth(currentConfig)) {
       return;
     }
-    await clearManagedHolabossDefaultSelection(
+    await clearManagedMiraOSDefaultSelection(
       `${reason}:missing_auth_session`,
     );
     if (runtimeModelProxyApiKeyFromConfig(currentConfig)) {
@@ -9438,16 +9655,37 @@ async function handleAuthCallbackUrl(targetUrl: string) {
 
 async function syncPersistedAuthSessionOnStartup(): Promise<void> {
   try {
-    const user = await getAuthenticatedUser();
+    // Local-first: a profile on this machine IS a valid session, independent of
+    // any hosted backend. Without this, an unconfigured cloud base URL makes
+    // getAuthenticatedUser() return null and the boot emits `userUpdated(null)`,
+    // which unmounts the authed shell and drops a signed-in local user back on
+    // the sign-in card every launch.
+    if (!localProfile) {
+      localProfile = localProfileService().getProfile();
+    }
+    const localUser = localAuthUser(localProfile);
+    if (localUser) {
+      emitAuthUserUpdated(localUser);
+    }
+
+    const user = (await getAuthenticatedUser()) ?? localUser;
     emitAuthUserUpdated(user);
     if (!user) {
       const currentConfig = await readRuntimeConfigFile();
-      await clearManagedHolabossDefaultSelection(
+      await clearManagedMiraOSDefaultSelection(
         "startup_missing_auth_session",
       );
       if (runtimeModelProxyApiKeyFromConfig(currentConfig)) {
         await clearRuntimeBindingSecrets("startup_missing_auth_session");
       }
+      return;
+    }
+
+    // No hosted control plane means nothing to exchange a binding with: the
+    // model provider is configured locally (Settings → Model Providers) and
+    // runtime-config.json already holds it. Skip the round-trip entirely rather
+    // than emitting a spurious "binding failed" error on every boot.
+    if (!AUTH_BASE_URL || !DESKTOP_CONTROL_PLANE_BASE_URL) {
       return;
     }
 
@@ -9486,7 +9724,7 @@ function marketplaceBaseUrl() {
 }
 
 /**
- * BFF (Hono) marketplace base URL — used by the @holaboss/app-sdk client
+ * BFF (Hono) marketplace base URL — used by the @miraos/app-sdk client
  * (both main-side and renderer-direct via bff:fetch). Lives on the Hono
  * server at `/api/marketplace`, NOT behind the `/gateway/marketplace`
  * Python control-plane proxy. Distinct from `marketplaceBaseUrl()` which
@@ -9511,8 +9749,8 @@ async function controlPlaneHeaders(
   // the user identity. Main-process fetch is not subject to browser
   // CORS — the earlier "no Cookie" comment was about renderer-process
   // constraints that don't apply here.
-  // TODO(phase-2): Once the Python backend reads X-Holaboss-User-Id
-  // from the gateway-injected header, remove holaboss_user_id from
+  // TODO(phase-2): Once the Python backend reads X-MiraOS-User-Id
+  // from the gateway-injected header, remove miraos_user_id from
   // request bodies in requestControlPlaneJson callers.
   const cookie = authCookieHeader();
   if (cookie) {
@@ -10045,7 +10283,7 @@ async function requestDesktopControlPlaneJson<T>({
   }
 }
 
-function getHolabossClientConfig(): HolabossClientConfigPayload {
+function getMiraOSClientConfig(): MiraOSClientConfigPayload {
   return {
     projectsUrl: projectsBaseUrl(),
     marketplaceUrl: marketplaceBaseUrl(),
@@ -10580,7 +10818,7 @@ async function listMemoryBrowserGraph(
 
 // Restarts a single workspace app via the runtime's capabilities tool. Used
 // after an integration binding is added/changed so the app re-reads
-// HOLABOSS_APP_GRANT (which is captured at boot in the bridge-transport
+// MIRAOS_APP_GRANT (which is captured at boot in the bridge-transport
 // module and otherwise stays stale until the next process restart).
 async function restartWorkspaceApp(
   workspaceId: string,
@@ -10721,7 +10959,7 @@ async function composioFetch<T>(
 ): Promise<T> {
   if (!AUTH_BASE_URL) {
     throw new Error(
-      "Backend is not configured (HOLABOSS_AUTH_BASE_URL missing)",
+      "Backend is not configured (MIRAOS_AUTH_BASE_URL missing)",
     );
   }
   // Cookie is read inside executeRequest so the retry path picks up the
@@ -11882,7 +12120,7 @@ async function composioDeleteUpstream(
  *
  * The composio-mcp host this used to start no longer exists. Composio tools are
  * resolved inline now, and the runtime actively removes the legacy
- * `holaboss_composio` registry entry — so `/api/v1/composio-mcp/ensure-running`
+ * `miraos_composio` registry entry — so `/api/v1/composio-mcp/ensure-running`
  * has had no route for some time and every call here 404'd straight into the
  * callers' `catch {}`.
  *
@@ -12081,7 +12319,7 @@ const APP_TO_PROVIDER: Record<string, string> = {
 };
 
 async function resolveTemplateIntegrations(
-  payload: HolabossCreateWorkspacePayload,
+  payload: MiraOSCreateWorkspacePayload,
 ): Promise<ResolveTemplateIntegrationsResult> {
   // Infer requirements from the app names in the payload or selected template
   const appNames: string[] = payload.template_apps ?? [];
@@ -12170,7 +12408,7 @@ const LOCAL_TEMPLATE_IGNORE_NAMES = new Set([
   ".turbo",
   "coverage",
   ".DS_Store",
-  ".holaboss",
+  ".miraos",
   ".opencode",
   "workspace.json",
 ]);
@@ -12198,7 +12436,7 @@ function shouldSkipLocalTemplateEntry(name: string) {
 }
 
 function shouldPreserveWorkspaceRuntimeEntry(name: string) {
-  return name === ".holaboss" || name === "workspace.json";
+  return name === ".miraos" || name === "workspace.json";
 }
 
 function shouldSkipMaterializedWorkspacePath(relativePath: string) {
@@ -12208,7 +12446,7 @@ function shouldSkipMaterializedWorkspacePath(relativePath: string) {
   }
   const rootSegment = normalized.split("/")[0];
   return (
-    rootSegment === ".holaboss" ||
+    rootSegment === ".miraos" ||
     rootSegment === ".opencode" ||
     rootSegment === "workspace.json"
   );
@@ -12257,10 +12495,10 @@ function replaceOrAppendMaterializedTemplateFile(
 
 function localModulesRootCandidates() {
   return [
-    internalOverride("HOLABOSS_MODULES_ROOT"),
-    path.resolve(process.cwd(), "..", "..", "holaboss-modules"),
-    path.resolve(process.cwd(), "..", "holaboss-modules"),
-    path.resolve(app.getAppPath(), "..", "..", "..", "..", "holaboss-modules"),
+    internalOverride("MIRAOS_MODULES_ROOT"),
+    path.resolve(process.cwd(), "..", "..", "miraos-modules"),
+    path.resolve(process.cwd(), "..", "miraos-modules"),
+    path.resolve(app.getAppPath(), "..", "..", "..", "..", "miraos-modules"),
   ].filter(Boolean);
 }
 
@@ -12576,7 +12814,7 @@ async function enrichLocalTemplateWithApps(
   templateRoot: string,
   files: MaterializedTemplateFilePayload[],
 ): Promise<MaterializedTemplateFilePayload[]> {
-  if (process.env.HOLABOSS_INTERNAL_DEV?.trim() !== "1") {
+  if (process.env.MIRAOS_INTERNAL_DEV?.trim() !== "1") {
     return files;
   }
 
@@ -12597,7 +12835,7 @@ async function enrichLocalTemplateWithApps(
   const modulesRoot = resolveLocalModulesRoot();
   if (!modulesRoot) {
     throw new Error(
-      "Local template enrichment needs holaboss-modules, but no local modules root was found.",
+      "Local template enrichment needs miraos-modules, but no local modules root was found.",
     );
   }
 
@@ -12669,7 +12907,7 @@ async function copyLocalTemplateAppNodeModulesToWorkspace(
   templateRoot: string,
   workspaceId: string,
 ) {
-  if (process.env.HOLABOSS_INTERNAL_DEV?.trim() !== "1") {
+  if (process.env.MIRAOS_INTERNAL_DEV?.trim() !== "1") {
     return;
   }
 
@@ -12746,7 +12984,7 @@ async function materializeLocalTemplate(payload: {
 }
 
 async function materializeMarketplaceTemplate(payload: {
-  holaboss_user_id: string;
+  miraos_user_id: string;
   template_name: string;
   template_ref?: string | null;
   template_commit?: string | null;
@@ -12817,6 +13055,37 @@ async function pickProjectFolder(
     throw new Error("Project folder path must be absolute.");
   }
   return chosen;
+}
+
+/**
+ * Pick a private key FILE (not a folder). Kept separate from
+ * pickProjectFolder because that one opens directories — pointing it at a key
+ * would silently select the containing directory and fail at auth time.
+ */
+async function pickPrivateKeyFile(
+  event: Electron.IpcMainInvokeEvent,
+): Promise<string | null> {
+  const ownerWindow =
+    BrowserWindow.fromWebContents(event.sender) ??
+    mainWindow ??
+    BrowserWindow.getFocusedWindow() ??
+    null;
+  const sshDir = path.join(os.homedir(), ".ssh");
+  const options: OpenDialogOptions = {
+    properties: ["openFile"],
+    title: "Choose Private Key",
+    buttonLabel: "Use This Key",
+    // OpenSSH keys are extensionless (`id_ed25519`), so filtering by suffix
+    // would hide exactly the file the user needs.
+    defaultPath: existsSync(sshDir) ? sshDir : undefined,
+  };
+  const result = ownerWindow
+    ? await dialog.showOpenDialog(ownerWindow, options)
+    : await dialog.showOpenDialog(options);
+  if (result.canceled || !result.filePaths[0]) {
+    return null;
+  }
+  return result.filePaths[0];
 }
 
 async function pickWorkspaceRuntimeFolder(): Promise<WorkspaceRuntimeFolderSelectionPayload> {
@@ -13081,7 +13350,7 @@ async function requestRuntimeJson<T>({
 
 function workspaceHarness() {
   return (
-    (process.env.HOLABOSS_RUNTIME_HARNESS || "pi").trim().toLowerCase() || "pi"
+    (process.env.MIRAOS_RUNTIME_HARNESS || "pi").trim().toLowerCase() || "pi"
   );
 }
 
@@ -13096,7 +13365,7 @@ function normalizeRequestedWorkspaceHarness(
 }
 
 function requestedWorkspaceTemplateMode(
-  payload: HolabossCreateWorkspacePayload,
+  payload: MiraOSCreateWorkspacePayload,
 ): "template" | "empty" {
   return payload.template_mode === "empty" ||
     payload.template_mode === "empty_onboarding"
@@ -13319,7 +13588,7 @@ function workspaceRuntimeSessionHeaders(
 ): Record<string, string> {
   const authToken = (session.runtime_auth_token ?? "").trim();
   return {
-    "X-Holaboss-Workspace-Id": session.workspace_id,
+    "X-MiraOS-Workspace-Id": session.workspace_id,
     ...(authToken ? { "X-API-Key": authToken } : {}),
   };
 }
@@ -13696,7 +13965,7 @@ async function stageMaterializedAttachment(params: {
 
     try {
       if (isHeicAttachmentMimeType(resolvedMimeType)) {
-        cleanupDir = await fs.mkdtemp(path.join(os.tmpdir(), "holaboss-heic-stage-"));
+        cleanupDir = await fs.mkdtemp(path.join(os.tmpdir(), "miraos-heic-stage-"));
         imageSourceName = replaceAttachmentExtension(
           name,
           HEIC_CONVERSION_OUTPUT_EXTENSION,
@@ -13864,7 +14133,7 @@ async function stageSessionAttachments(
 
   const batchId = randomUUID();
   const relativeRoot = path.posix.join(
-    ".holaboss",
+    ".miraos",
     "input-attachments",
     batchId,
   );
@@ -13992,7 +14261,7 @@ async function stageSessionAttachmentPaths(
 
     if (!relativeRoot || !absoluteRoot) {
       relativeRoot = path.posix.join(
-        ".holaboss",
+        ".miraos",
         "input-attachments",
         batchId,
       );
@@ -15764,8 +16033,8 @@ async function pickWorkspaceRelocationFolder(
     }
     // Accept if it contains a matching workspace identity file.
     for (const identityFilePath of [
-      path.join(rootPath, ".holaboss", "state", "workspace_id"),
-      path.join(rootPath, ".holaboss", "workspace_id"),
+      path.join(rootPath, ".miraos", "state", "workspace_id"),
+      path.join(rootPath, ".miraos", "workspace_id"),
     ]) {
       if (!existsSync(identityFilePath)) {
         continue;
@@ -15992,7 +16261,7 @@ async function listWorkspaceMainSessions(
   workspaceId: string,
   appId?: string | null,
 ): Promise<ListMainSessionsResponsePayload> {
-  // `appId` scopes the list to a HolaApp's own sessions (the app dropdown).
+  // `appId` scopes the list to a MiraApp's own sessions (the app dropdown).
   // Absent it, the runtime returns the sidebar list, which excludes app
   // sessions.
   const scopedAppId = appId?.trim();
@@ -16510,30 +16779,40 @@ function contextualWorkspaceCreateError(stage: string, error: unknown) {
 }
 
 async function queueSessionInput(
-  payload: HolabossQueueSessionInputPayload,
+  payload: MiraOSQueueSessionInputPayload,
 ): Promise<EnqueueSessionInputResponsePayload> {
   await syncDesktopBrowserCapabilityConfig();
-  const currentConfig = await readRuntimeConfigFile();
-  if (sessionQueueRequiresRuntimeBinding(currentConfig, payload.model)) {
-    await ensureRuntimeBindingReadyForWorkspaceFlow("session_queue");
-  }
-  // Re-attach the workspace's web-HolaApp MCP servers before queuing the turn,
+  await ensureRuntimeReady();
+  // Re-attach the workspace's web-MiraApp MCP servers before queuing the turn,
   // so the agent always has the tools regardless of whether the surface was
   // opened first. The runtime recompiles the plan from workspace.yaml per run,
   // so a refresh here takes effect on this very turn. Best-effort — never block
   // the chat on attach.
-  await ensureWebHolaAppMcpAttached(payload.workspace_id);
+  await ensureWebMiraAppMcpAttached(payload.workspace_id);
   // Same for marketplace MCP servers — refreshes the session bearer for hosted servers so
   // the tools stay live regardless of when the server was installed.
   await ensureMarketplaceMcpAttached(payload.workspace_id);
-  // …and app-owned hosted MCPs (a HolaApp's hostedMcpInstall, e.g. jianguoyun) —
+  // …and app-owned hosted MCPs (a MiraApp's hostedMcpInstall, e.g. jianguoyun) —
   // same bearer refresh, from a set reconciled against installed apps.
   await ensureHostedAppMcpsAttached(payload.workspace_id);
-  // …and system MCPs (HolaHub's agent MCP is global — always attached) so any
-  // session, incl. an "Assisted by Hola" hand-off, can contribute items + post threads.
+  // …and system MCPs (MiraHub's agent MCP is global — always attached) so any
+  // session, incl. an "Assisted by Mira" hand-off, can contribute items + post threads.
   await ensureSystemMcpAttached(payload.workspace_id);
   const idempotencyKey =
     payload.idempotency_key?.trim() || `desktop-session-input:${randomUUID()}`;
+  // A conversation bound to an SSH workspace must run its tools ON that host.
+  // Credentials are read here (from the OS keychain) and travel with this one
+  // request — they are never written into the runtime config on disk.
+  const remoteBinding = await resolveRemoteSshTargetForRun();
+  // The renderer knows whether this conversation belongs to a host; if it does
+  // but no connection is live (app restarted, link dropped), running locally
+  // would silently edit THIS machine while the sidebar says otherwise. Fail with
+  // something actionable instead.
+  if (!remoteBinding && payload.remote_workspace_expected === true) {
+    throw new Error(
+      "This conversation is bound to a remote host that is not connected. Reconnect the SSH session before sending.",
+    );
+  }
   const response = await requestWorkspaceRuntimeJson<EnqueueSessionInputResponsePayload>(
     payload.workspace_id,
     {
@@ -16555,6 +16834,12 @@ async function queueSessionInput(
         // Stamps owning_app_id when this lazily creates a fresh app session
         // (ignored on an existing session — owning_app_id is immutable).
         app_id: payload.app_id ?? null,
+        ...(remoteBinding
+          ? {
+              remote_ssh: remoteBinding.target,
+              remote_agent_cwd: remoteBinding.agentCwd,
+            }
+          : {}),
       },
       retryTransientErrors: true,
     },
@@ -16584,7 +16869,7 @@ async function queueSessionInput(
 }
 
 async function pauseSessionRun(
-  payload: HolabossPauseSessionRunPayload,
+  payload: MiraOSPauseSessionRunPayload,
 ): Promise<PauseSessionRunResponsePayload> {
   const response = await requestWorkspaceRuntimeJson<PauseSessionRunResponsePayload>(
     payload.workspace_id,
@@ -16618,7 +16903,7 @@ async function pauseSessionRun(
 }
 
 async function answerSessionUserQuestion(
-  payload: HolabossAnswerUserQuestionPayload,
+  payload: MiraOSAnswerUserQuestionPayload,
 ): Promise<AnswerUserQuestionResponsePayload> {
   const response =
     await requestWorkspaceRuntimeJson<AnswerUserQuestionResponsePayload>(
@@ -16660,7 +16945,7 @@ async function answerSessionUserQuestion(
 }
 
 async function updateQueuedSessionInput(
-  payload: HolabossUpdateQueuedSessionInputPayload,
+  payload: MiraOSUpdateQueuedSessionInputPayload,
 ): Promise<UpdateQueuedSessionInputResponsePayload> {
   return requestWorkspaceRuntimeJson<UpdateQueuedSessionInputResponsePayload>(
     payload.workspace_id,
@@ -16676,7 +16961,7 @@ async function updateQueuedSessionInput(
 }
 
 async function cancelQueuedSessionInput(
-  payload: HolabossCancelQueuedSessionInputPayload,
+  payload: MiraOSCancelQueuedSessionInputPayload,
 ): Promise<CancelQueuedSessionInputResponsePayload> {
   return requestWorkspaceRuntimeJson<CancelQueuedSessionInputResponsePayload>(
     payload.workspace_id,
@@ -16754,7 +17039,7 @@ async function* iterSseEvents(stream: NodeJS.ReadableStream) {
   }
 }
 
-function emitSessionStreamEvent(payload: HolabossSessionStreamEventPayload) {
+function emitSessionStreamEvent(payload: MiraOSSessionStreamEventPayload) {
   const detail =
     payload.type === "event"
       ? `event=${payload.event?.event || "message"} id=${payload.event?.id || "-"}`
@@ -16784,8 +17069,8 @@ function emitSessionStreamEvent(payload: HolabossSessionStreamEventPayload) {
 }
 
 async function openSessionOutputStream(
-  payload: HolabossStreamSessionOutputsPayload,
-): Promise<HolabossSessionStreamHandlePayload> {
+  payload: MiraOSStreamSessionOutputsPayload,
+): Promise<MiraOSSessionStreamHandlePayload> {
   const streamId = crypto.randomUUID();
   const controller = new AbortController();
   sessionOutputStreams.set(streamId, controller);
@@ -17011,7 +17296,7 @@ async function closeSessionOutputStream(
 // Additive to the local-runtime General agent — a different agent surface.
 const employeeChatStreams = new Map<string, AbortController>();
 
-function emitEmployeeStreamEvent(payload: HolabossSessionStreamEventPayload): void {
+function emitEmployeeStreamEvent(payload: MiraOSSessionStreamEventPayload): void {
   for (const win of BrowserWindow.getAllWindows().filter(
     (w) => !w.isDestroyed(),
   )) {
@@ -17080,7 +17365,7 @@ function openHolaEmployeeChatStream(payload: {
   threadId: string;
   message: string;
   attachments?: { name: string; mimeType: string; contentBase64: string }[];
-}): HolabossSessionStreamHandlePayload {
+}): MiraOSSessionStreamHandlePayload {
   const streamId = crypto.randomUUID();
   const controller = new AbortController();
   employeeChatStreams.set(streamId, controller);
@@ -17335,7 +17620,7 @@ async function resolveRuntimeRoot() {
     log: (message) => void appendRuntimeLog(`[runtime-archive] ${message}\n`),
   });
   const candidates = [
-    process.env.HOLABOSS_RUNTIME_ROOT,
+    process.env.MIRAOS_RUNTIME_ROOT,
     extractedWindowsRoot ?? undefined,
     isDev ? path.resolve(__dirname, "..", RUNTIME_BUNDLE_DIR) : undefined,
     isDev
@@ -17800,9 +18085,9 @@ async function refreshRuntimeStatus() {
   )
     ? persisted?.pid ?? null
     : null;
-  const harness = process.env.HOLABOSS_RUNTIME_HARNESS || "pi";
+  const harness = process.env.MIRAOS_RUNTIME_HARNESS || "pi";
   const workflowBackend =
-    process.env.HOLABOSS_RUNTIME_WORKFLOW_BACKEND || "remote_api";
+    process.env.MIRAOS_RUNTIME_WORKFLOW_BACKEND || "remote_api";
   const url = runtimeBaseUrl();
   const healthy = await isRuntimeHealthy(url);
   const hasBundle = Boolean(runtimeRoot && executablePath);
@@ -17848,7 +18133,7 @@ async function refreshRuntimeStatus() {
           ? ""
           : runtimeStatus.lastError
         : validationError ||
-          `Runtime bundle not found. Set HOLABOSS_RUNTIME_ROOT or package ${RUNTIME_BUNDLE_DIR} into app resources.`,
+          `Runtime bundle not found. Set MIRAOS_RUNTIME_ROOT or package ${RUNTIME_BUNDLE_DIR} into app resources.`,
   });
   emitRuntimeState();
   return runtimeStatus;
@@ -17977,6 +18262,9 @@ async function ensureAppQuitCleanup(): Promise<void> {
     appQuitCleanupPromise = Promise.allSettled([
       stopDesktopBrowserService(),
       stopEmbeddedRuntime(),
+      // Leaving SSH sessions open would keep the remote host's sshd slot
+      // allocated after the window is gone.
+      remoteSshSessions.disconnectAll(),
     ])
       .then(() => {
         appQuitCleanupFinished = true;
@@ -18015,9 +18303,9 @@ async function startEmbeddedRuntime() {
         ? await resolveRuntimeExecutablePath(runtimeRoot)
         : null;
       const sandboxRoot = runtimeSandboxRoot();
-      const harness = process.env.HOLABOSS_RUNTIME_HARNESS || "pi";
+      const harness = process.env.MIRAOS_RUNTIME_HARNESS || "pi";
       const workflowBackend =
-        process.env.HOLABOSS_RUNTIME_WORKFLOW_BACKEND || "remote_api";
+        process.env.MIRAOS_RUNTIME_WORKFLOW_BACKEND || "remote_api";
       const url = runtimeBaseUrl();
 
       await fs.mkdir(sandboxRoot, { recursive: true });
@@ -18073,7 +18361,7 @@ async function startEmbeddedRuntime() {
           runtimeRoot && executablePath
             ? ""
             : validationError ||
-              `Runtime bundle not found. Set HOLABOSS_RUNTIME_ROOT or package ${RUNTIME_BUNDLE_DIR} into app resources.`,
+              `Runtime bundle not found. Set MIRAOS_RUNTIME_ROOT or package ${RUNTIME_BUNDLE_DIR} into app resources.`,
       });
       emitRuntimeState();
 
@@ -18155,26 +18443,26 @@ async function startEmbeddedRuntime() {
           HB_SANDBOX_ROOT: sandboxRoot,
           SANDBOX_AGENT_BIND_HOST: "127.0.0.1",
           SANDBOX_AGENT_BIND_PORT: String(runtimeApiPort()),
-          HOLABOSS_EMBEDDED_RUNTIME: "1",
+          MIRAOS_EMBEDDED_RUNTIME: "1",
           SANDBOX_AGENT_HARNESS: harness,
-          HOLABOSS_RUNTIME_WORKFLOW_BACKEND: workflowBackend,
-          HOLABOSS_HOST_STATE_DB_PATH: runtimeDatabasePath(),
-          HOLABOSS_RUNTIME_DB_PATH: runtimeDatabasePath(),
-          HOLABOSS_CONTROL_PLANE_DB_PATH: controlPlaneDatabasePath(),
-          HOLABOSS_RUNTIME_LOG_PATH: runtimeLogsPath(),
-          HOLABOSS_RUNTIME_CONFIG_PATH: runtimeConfigPath(),
-          HOLABOSS_DESKTOP_LAUNCH_ID: DESKTOP_LAUNCH_ID,
-          HOLABOSS_DESKTOP_APP_VERSION: app.getVersion(),
-          HOLABOSS_DESKTOP_BROWSER_ENABLED: currentDesktopBrowserCapabilityConfig()
+          MIRAOS_RUNTIME_WORKFLOW_BACKEND: workflowBackend,
+          MIRAOS_HOST_STATE_DB_PATH: runtimeDatabasePath(),
+          MIRAOS_RUNTIME_DB_PATH: runtimeDatabasePath(),
+          MIRAOS_CONTROL_PLANE_DB_PATH: controlPlaneDatabasePath(),
+          MIRAOS_RUNTIME_LOG_PATH: runtimeLogsPath(),
+          MIRAOS_RUNTIME_CONFIG_PATH: runtimeConfigPath(),
+          MIRAOS_DESKTOP_LAUNCH_ID: DESKTOP_LAUNCH_ID,
+          MIRAOS_DESKTOP_APP_VERSION: app.getVersion(),
+          MIRAOS_DESKTOP_BROWSER_ENABLED: currentDesktopBrowserCapabilityConfig()
             .enabled
             ? "true"
             : "false",
-          HOLABOSS_DESKTOP_BROWSER_URL: desktopBrowserServiceUrl,
-          HOLABOSS_DESKTOP_BROWSER_AUTH_TOKEN:
+          MIRAOS_DESKTOP_BROWSER_URL: desktopBrowserServiceUrl,
+          MIRAOS_DESKTOP_BROWSER_AUTH_TOKEN:
             desktopBrowserServiceAuthToken,
           PYTHONDONTWRITEBYTECODE: "1",
-          HOLABOSS_AUTH_BASE_URL: AUTH_BASE_URL,
-          HOLABOSS_AUTH_COOKIE: authCookieHeader() ?? "",
+          MIRAOS_AUTH_BASE_URL: AUTH_BASE_URL,
+          MIRAOS_AUTH_COOKIE: authCookieHeader() ?? "",
           // Bearer-form of the same Better-Auth session, used by
           // ComposioApiClient (runtime/api-server/src/composio-api-client.ts)
           // to call /api/composio/internal/* without a cookie jar. Same
@@ -18182,7 +18470,7 @@ async function startEmbeddedRuntime() {
           // in yet), createComposioApiClientFromEnv() returns null and
           // dependent features stay quietly disabled until the runtime
           // is restarted after sign-in.
-          HOLABOSS_AUTH_BEARER_TOKEN: authBearerToken(),
+          MIRAOS_AUTH_BEARER_TOKEN: authBearerToken(),
         },
         stdio: "pipe",
         windowsHide: process.platform === "win32",
@@ -18342,8 +18630,8 @@ function browserSessionId(value?: string | null): string {
 // ---------------------------------------------------------------------------
 
 /**
- * Persistent Electron session for third-party HolaApp app-surfaces (Notion, …).
- * Uses the stable `persist:holaboss-browser-root` partition so a login the user
+ * Persistent Electron session for third-party MiraApp app-surfaces (Notion, …).
+ * Uses the stable `persist:miraos-browser-root` partition so a login the user
  * did in a surface survives restarts, plus a native (non-Electron) user-agent so
  * sites behave normally. This replaces the retired in-app browser's
  * `ensureBrowserWorkspace().session` — the app-surface never needed the tab
@@ -18418,7 +18706,7 @@ function getOrCreateAppSurfaceView(
       // browser partition — the SAME cookie jar as the imported browser profile
       // and the agent's automation browser — so a login the user already has
       // (imported or done in the in-app browser) carries into the surface.
-      // First-party Holaboss surfaces pass no session and keep the default
+      // First-party MiraOS surfaces pass no session and keep the default
       // session (+ Better-Auth cookie seeding). `session` is immutable after
       // creation, so it must be set here; the view is cached per surface id and
       // the workspace is stable within a run.
@@ -18464,7 +18752,7 @@ function getOrCreateAppSurfaceView(
             // Pin the popup to the SAME session as the surface. Child windows
             // do NOT inherit the opener's session (Electron >=14), so without
             // this the popup lands on the default session — which keeps the raw
-            // `Holaboss/… Electron/…` UA. Google's Gaia flags that UA as an
+            // `MiraOS/… Electron/…` UA. Google's Gaia flags that UA as an
             // embedded client and serves its CookieMismatch ("problem with your
             // cookie settings") page, breaking OAuth sign-in. Sharing the
             // surface session gives the popup the stripped plain-Chrome UA
@@ -18643,7 +18931,7 @@ function getOrCreateAppSurfaceView(
   });
   // Push the live location (current page URL + title) to the renderer so the
   // chat copilot knows which page the user is actually viewing — for ANY web
-  // HolaApp surface (need-review, gofunds, third-party bundles like Notion).
+  // MiraApp surface (need-review, gofunds, third-party bundles like Notion).
   // Fires for full navigations, SPA in-page route changes (Notion), and title
   // updates. Only the active/visible surface drives chat context; a kept-alive
   // background view is ignored. The real holaAppId comes from the identity map
@@ -18843,30 +19131,30 @@ function hideAppSurface(): void {
   updateAttachedAppSurfaceView();
 }
 
-// --- Web HolaApp surfaces -------------------------------------------------
-// Web HolaApps (need-review et al.) are served by the remote web frontend,
+// --- Web MiraApp surfaces -------------------------------------------------
+// Web MiraApps (need-review et al.) are served by the remote web frontend,
 // not the local workspace runtime. They reuse the exact same app-surface
 // BrowserView machinery (getOrCreate / setBounds / attach / destroy / hide,
 // and the committed host bridge) — only the URL resolver differs: the page
 // loads from `<WEB_APP_BASE_URL>/apps/<holaAppId>` instead of a localhost
-// app port. Surface keys are namespaced (`web:<id>`) so a web HolaApp can't
+// app port. Surface keys are namespaced (`web:<id>`) so a web MiraApp can't
 // collide with a same-named local app in the shared `appSurfaceViews` map.
 
-function webHolaAppSurfaceKey(holaAppId: string): string {
+function webMiraAppSurfaceKey(holaAppId: string): string {
   return `web:${holaAppId}`;
 }
 
-/** A view by either name. The renderer knows a HolaApp by its id; a web surface
+/** A view by either name. The renderer knows a MiraApp by its id; a web surface
  *  is stored under a namespaced key, and looking one up by the other silently
  *  returns nothing — which reads as "this surface is gone". */
 function resolveAppSurfaceView(appIdOrKey: string) {
   return (
     appSurfaceViews.get(appIdOrKey) ??
-    appSurfaceViews.get(webHolaAppSurfaceKey(appIdOrKey))
+    appSurfaceViews.get(webMiraAppSurfaceKey(appIdOrKey))
   );
 }
 
-function resolveWebHolaAppUrl(
+function resolveWebMiraAppUrl(
   holaAppId: string,
   urlPath?: string,
   absoluteUrl?: string,
@@ -18875,26 +19163,26 @@ function resolveWebHolaAppUrl(
   // mirroring navigateAppSurface — e.g. `?record=<id>` for a deep-link.
   const suffix = typeof urlPath === "string" ? urlPath : "";
   // Third-party apps (e.g. Notion) supply an absolute origin to load directly
-  // instead of the Holaboss-hosted `<WEB_APP_BASE_URL>/apps/<id>` route.
+  // instead of the MiraOS-hosted `<WEB_APP_BASE_URL>/apps/<id>` route.
   if (absoluteUrl) {
     return `${absoluteUrl}${suffix}`;
   }
-  // HolaHub is a standalone app on its own subdomain, not a
-  // `<WEB_APP_BASE_URL>/apps/<id>` HolaApp route. Its root is the feed;
+  // MiraHub is a standalone app on its own subdomain, not a
+  // `<WEB_APP_BASE_URL>/apps/<id>` MiraApp route. Its root is the feed;
   // deep-links use the suffix (e.g. `/threads/<id>`).
   if (holaAppId === "holahub") {
     if (!HUB_APP_BASE_URL) {
       throw new Error(
-        "HUB_APP_BASE_URL is not configured — set HOLABOSS_HUB_APP_BASE_URL " +
-          "(or HOLABOSS_WEB_APP_BASE_URL) to open HolaHub.",
+        "HUB_APP_BASE_URL is not configured — set MIRAOS_HUB_APP_BASE_URL " +
+          "(or MIRAOS_WEB_APP_BASE_URL) to open MiraHub.",
       );
     }
     return `${HUB_APP_BASE_URL}${suffix}`;
   }
   if (!WEB_APP_BASE_URL) {
     throw new Error(
-      "WEB_APP_BASE_URL is not configured — set HOLABOSS_WEB_APP_BASE_URL " +
-        "(the web frontend origin) to open web HolaApps.",
+      "WEB_APP_BASE_URL is not configured — set MIRAOS_WEB_APP_BASE_URL " +
+        "(the web frontend origin) to open web MiraApps.",
     );
   }
   // HolaEmployee was promoted out of the generic `/apps/<id>` shell to a
@@ -18925,7 +19213,7 @@ async function seedAppSurfaceAuthCookies(
   if (!cookieHeader) {
     return;
   }
-  // Seed the hub origin too so the standalone HolaHub surface is authenticated.
+  // Seed the hub origin too so the standalone MiraHub surface is authenticated.
   // (Its session/data calls target the auth/api host — which is already seeded
   // and same-site to hub.* — so this is a safety net for any hub-origin cookie.)
   const hosts = [AUTH_BASE_URL, WEB_APP_BASE_URL, HUB_APP_BASE_URL].filter(
@@ -19012,7 +19300,7 @@ async function softNavigateAppSurface(
   }
 }
 
-async function navigateWebHolaAppSurface(
+async function navigateWebMiraAppSurface(
   holaAppId: string,
   urlPath?: string,
   absoluteUrl?: string,
@@ -19028,12 +19316,12 @@ async function navigateWebHolaAppSurface(
     absoluteUrl = commandMcpSurfaceUrl();
     urlPath = undefined;
   }
-  const targetUrl = resolveWebHolaAppUrl(holaAppId, urlPath, absoluteUrl);
-  const surfaceKey = webHolaAppSurfaceKey(holaAppId);
+  const targetUrl = resolveWebMiraAppUrl(holaAppId, urlPath, absoluteUrl);
+  const surfaceKey = webMiraAppSurfaceKey(holaAppId);
   const existing = appSurfaceViews.get(surfaceKey);
   // Third-party surfaces (absoluteUrl, e.g. Notion) are plain embedded browsers.
   // Bind them to a persistent partition + native user-agent so their logins
-  // survive restarts and sites don't see an Electron UA. First-party Holaboss
+  // survive restarts and sites don't see an Electron UA. First-party MiraOS
   // surfaces stay on the default session (their auth is seeded separately below).
   let surfaceSession: Electron.Session | undefined;
   if (absoluteUrl && !existing) {
@@ -19130,14 +19418,14 @@ async function navigateWebHolaAppSurface(
   }
 
   // Third-party apps (absoluteUrl) are plain embedded browser surfaces: they
-  // don't carry the Holaboss session and have no Holaboss MCP, so skip the
-  // auth-cookie seeding and MCP attach (both are Holaboss-hosted-app concerns).
+  // don't carry the MiraOS session and have no MiraOS MCP, so skip the
+  // auth-cookie seeding and MCP attach (both are MiraOS-hosted-app concerns).
   if (!absoluteUrl) {
     // Re-seed on every navigate — the Better Auth token rotates. Must finish before the
     // page loads so the surface session is authenticated.
     //
     // NOTE: MCP is intentionally NOT attached here. An app's MCP follows INSTALL state, not
-    // surface-open: installHolaApp attaches it, and ensureWebHolaAppMcpAttached re-applies
+    // surface-open: installMiraApp attaches it, and ensureWebMiraAppMcpAttached re-applies
     // every installed app's MCP before each chat turn. Opening the surface is just viewing
     // the app's UI — it must not be what gives the agent its tools.
     await seedAppSurfaceAuthCookies(view.webContents.session);
@@ -19196,23 +19484,23 @@ async function navigateWebHolaAppSurface(
   }
 }
 
-// Prewarm a web HolaApp surface: create its (detached, invisible) BrowserView and
+// Prewarm a web MiraApp surface: create its (detached, invisible) BrowserView and
 // background-load the page so the FIRST open reveals instantly via the warm-reopen
 // short-circuit instead of paying a cold SPA load. Best-effort — never throws.
 // Skips when unauthenticated (so we don't cache a sign-in page) or when a view
 // already exists (already warm). The view is loaded but NOT attached / made active,
 // so it stays offscreen until the user actually opens the surface.
-async function prewarmWebHolaAppSurface(holaAppId: string): Promise<void> {
+async function prewarmWebMiraAppSurface(holaAppId: string): Promise<void> {
   try {
     if (!WEB_APP_BASE_URL || !authCookieHeader()) {
       return;
     }
-    const surfaceKey = webHolaAppSurfaceKey(holaAppId);
+    const surfaceKey = webMiraAppSurfaceKey(holaAppId);
     const existing = appSurfaceViews.get(surfaceKey);
     if (existing && !existing.webContents.isCrashed()) {
       return;
     }
-    const targetUrl = resolveWebHolaAppUrl(holaAppId);
+    const targetUrl = resolveWebMiraAppUrl(holaAppId);
     const view = getOrCreateAppSurfaceView(surfaceKey);
     appSurfaceIdentity.set(view.webContents.id, { appId: holaAppId });
     // Keep it responsive while detached so the prewarm load isn't background-throttled.
@@ -19249,8 +19537,8 @@ async function prewarmWebHolaAppSurface(holaAppId: string): Promise<void> {
   }
 }
 
-function destroyWebHolaAppSurface(holaAppId: string): void {
-  destroyAppSurfaceView(webHolaAppSurfaceKey(holaAppId));
+function destroyWebMiraAppSurface(holaAppId: string): void {
+  destroyAppSurfaceView(webMiraAppSurfaceKey(holaAppId));
 }
 
 function asYamlRecord(value: unknown): Record<string, unknown> {
@@ -19259,9 +19547,9 @@ function asYamlRecord(value: unknown): Record<string, unknown> {
     : {};
 }
 
-// Cache of each web HolaApp's MCP tool names, discovered live from the app's MCP. Avoids a
+// Cache of each web MiraApp's MCP tool names, discovered live from the app's MCP. Avoids a
 // network round-trip on every per-turn re-attach; cleared on uninstall.
-const webHolaAppToolCache = new Map<string, string[]>();
+const webMiraAppToolCache = new Map<string, string[]>();
 
 /**
  * Short-lived cache for INCOMPLETE discoveries.
@@ -19276,7 +19564,7 @@ const webHolaAppToolCache = new Map<string, string[]>();
  */
 const INCOMPLETE_TOOL_CACHE_TTL_MS = 60_000;
 type IncompleteToolsEntry = { tools: string[]; expiresAt: number };
-const webHolaAppIncompleteToolCache = new Map<string, IncompleteToolsEntry>();
+const webMiraAppIncompleteToolCache = new Map<string, IncompleteToolsEntry>();
 const marketplaceIncompleteToolCache = new Map<string, IncompleteToolsEntry>();
 
 function readIncompleteToolCache(
@@ -19306,19 +19594,19 @@ function writeIncompleteToolCache(
 // `tools/list` enumeration (including pagination) lives in ./mcp-tools-list.ts so
 // it can be tested against a stubbed transport — see the import at the top.
 
-// Discover a web HolaApp's MCP tool names (cached) via the same initialize + tools/list the
+// Discover a web MiraApp's MCP tool names (cached) via the same initialize + tools/list the
 // runtime's MCP client does. Needed to enumerate the app's tools into the workspace.yaml
-// allowlist (see attachWebHolaAppMcp): the pi ("Hola") harness builds its tool allowlist
+// allowlist (see attachWebMiraAppMcp): the pi ("Mira") harness builds its tool allowlist
 // from those refs, so un-enumerated tools are silently filtered out of the agent.
-async function discoverWebHolaAppMcpTools(
+async function discoverWebMiraAppMcpTools(
   holaAppId: string,
 ): Promise<{ tools: string[]; complete: boolean }> {
-  const cached = webHolaAppToolCache.get(holaAppId);
+  const cached = webMiraAppToolCache.get(holaAppId);
   if (cached) {
     // Only complete lists are ever cached (below), so a hit is complete.
     return { tools: cached, complete: true };
   }
-  const partial = readIncompleteToolCache(webHolaAppIncompleteToolCache, holaAppId);
+  const partial = readIncompleteToolCache(webMiraAppIncompleteToolCache, holaAppId);
   if (partial) {
     return { tools: partial, complete: false };
   }
@@ -19344,7 +19632,7 @@ async function discoverWebHolaAppMcpTools(
         params: {
           protocolVersion: "2024-11-05",
           capabilities: {},
-          clientInfo: { name: "holaboss-desktop", version: "0.0.0" },
+          clientInfo: { name: "miraos-desktop", version: "0.0.0" },
         },
       }),
     }).catch(() => null);
@@ -19359,9 +19647,9 @@ async function discoverWebHolaAppMcpTools(
     // caching a truncated one would hide the missing tools from the agent for the
     // rest of the install.
     if (tools.length > 0 && complete) {
-      webHolaAppToolCache.set(holaAppId, tools);
+      webMiraAppToolCache.set(holaAppId, tools);
     } else if (!complete) {
-      writeIncompleteToolCache(webHolaAppIncompleteToolCache, holaAppId, tools);
+      writeIncompleteToolCache(webMiraAppIncompleteToolCache, holaAppId, tools);
     }
     return { tools, complete };
   } catch (err) {
@@ -19370,18 +19658,18 @@ async function discoverWebHolaAppMcpTools(
   }
 }
 
-// Auto-attach a web HolaApp's MCP server to the workspace so the local agent (e.g. the
+// Auto-attach a web MiraApp's MCP server to the workspace so the local agent (e.g. the
 // Discuss chat) gets the app's tools live. Writes a remote MCP server entry into the
 // workspace's workspace.yaml; the runtime reads it per run. Auth is the desktop's
 // Better-Auth session bearer, written literally and refreshed on each attach. Idempotent.
 // No-op if the MCP base or workspace.yaml is missing.
 //
 // Tools: the app's tools are DISCOVERED (cached) and enumerated into mcp_registry.allowlist.
-// This is required, not optional — the pi ("Hola") harness builds its tool allowlist from
+// This is required, not optional — the pi ("Mira") harness builds its tool allowlist from
 // the resolved allowlist refs, so an auto-attached server whose tools aren't enumerated here
 // is silently filtered out of the agent (see runtime/harnesses/src/pi.ts). Existing entries
 // and the workspace catalog are preserved so specifying the allowlist doesn't strip them.
-async function attachWebHolaAppMcp(
+async function attachWebMiraAppMcp(
   workspaceId: string,
   holaAppId: string,
 ): Promise<void> {
@@ -19398,13 +19686,13 @@ async function attachWebHolaAppMcp(
     const registry = asYamlRecord(data.mcp_registry);
     const servers = asYamlRecord(registry.servers);
     const appServers = asYamlRecord(registry.app_servers);
-    // Discover the app's tools FIRST. An id with no Holaboss-hosted `/mcp/<id>`
+    // Discover the app's tools FIRST. An id with no MiraOS-hosted `/mcp/<id>`
     // server (e.g. Notion, now a catalog-only external app served by the backend
     // — its tools come from a connected Composio account, not a hosted MCP)
     // yields zero tools: skip attaching entirely rather than write a dead server
     // entry the pi harness would just filter out (and re-probe every turn).
     const { tools: appToolNames, complete: appToolsComplete } =
-      await discoverWebHolaAppMcpTools(holaAppId);
+      await discoverWebMiraAppMcpTools(holaAppId);
     if (appToolNames.length === 0) {
       return;
     }
@@ -19472,13 +19760,13 @@ async function attachWebHolaAppMcp(
   }
 }
 
-// The web HolaApps the user has installed (synced from the renderer marketplace). Drives
+// The web MiraApps the user has installed (synced from the renderer marketplace). Drives
 // the per-turn MCP attach so the agent has every installed app's tools — not a hardcoded
 // list. Rehydrated from the renderer via holaApps:sync on launch.
-const installedHolaAppIds = new Set<string>();
+const installedMiraAppIds = new Set<string>();
 
-// Remove a web HolaApp's MCP server from the workspace (on uninstall).
-async function detachWebHolaAppMcp(
+// Remove a web MiraApp's MCP server from the workspace (on uninstall).
+async function detachWebMiraAppMcp(
   workspaceId: string,
   holaAppId: string,
 ): Promise<void> {
@@ -19507,8 +19795,8 @@ async function detachWebHolaAppMcp(
       delete appServers[holaAppId];
       registry.app_servers = appServers;
     }
-    webHolaAppToolCache.delete(holaAppId);
-    webHolaAppIncompleteToolCache.delete(holaAppId);
+    webMiraAppToolCache.delete(holaAppId);
+    webMiraAppIncompleteToolCache.delete(holaAppId);
     // Drop any stale allowlist ids for this app (harmless if absent).
     const allowlist = asYamlRecord(registry.allowlist);
     if (Array.isArray(allowlist.tool_ids)) {
@@ -19531,33 +19819,33 @@ async function detachWebHolaAppMcp(
 
 // Reconcile the installed set with what the renderer reports (on launch / refresh):
 // attach newly installed apps, detach removed ones.
-async function syncInstalledHolaApps(holaAppIds: string[]): Promise<void> {
+async function syncInstalledMiraApps(holaAppIds: string[]): Promise<void> {
   const next = new Set(
     holaAppIds.filter((id) => typeof id === "string" && id.length > 0),
   );
-  for (const id of installedHolaAppIds) {
+  for (const id of installedMiraAppIds) {
     if (!next.has(id)) {
-      await detachWebHolaAppMcp(ROOT_WORKSPACE_ID, id);
+      await detachWebMiraAppMcp(ROOT_WORKSPACE_ID, id);
     }
   }
   for (const id of next) {
-    if (!installedHolaAppIds.has(id)) {
-      await attachWebHolaAppMcp(ROOT_WORKSPACE_ID, id);
+    if (!installedMiraAppIds.has(id)) {
+      await attachWebMiraAppMcp(ROOT_WORKSPACE_ID, id);
     }
   }
-  installedHolaAppIds.clear();
+  installedMiraAppIds.clear();
   for (const id of next) {
-    installedHolaAppIds.add(id);
+    installedMiraAppIds.add(id);
   }
 }
 
-async function installHolaApp(holaAppId: string): Promise<void> {
-  installedHolaAppIds.add(holaAppId);
-  await attachWebHolaAppMcp(ROOT_WORKSPACE_ID, holaAppId);
+async function installMiraApp(holaAppId: string): Promise<void> {
+  installedMiraAppIds.add(holaAppId);
+  await attachWebMiraAppMcp(ROOT_WORKSPACE_ID, holaAppId);
 }
 
-async function uninstallHolaApp(holaAppId: string): Promise<void> {
-  installedHolaAppIds.delete(holaAppId);
+async function uninstallMiraApp(holaAppId: string): Promise<void> {
+  installedMiraAppIds.delete(holaAppId);
   // Removing servers[holaAppId] from workspace.yaml covers hosted, api-key AND
   // command/stdio servers (all keyed by holaAppId); also drop it from the
   // command-MCP set so a stale capture isn't routed to a closed app.
@@ -19565,44 +19853,44 @@ async function uninstallHolaApp(holaAppId: string): Promise<void> {
   // Stop the per-turn re-attach for this app's owned hosted MCP (jianguoyun) —
   // the server id IS the holaAppId; the detach below clears its app_servers entry.
   installedHostedAppMcps.delete(holaAppId);
-  await detachWebHolaAppMcp(ROOT_WORKSPACE_ID, holaAppId);
+  await detachWebMiraAppMcp(ROOT_WORKSPACE_ID, holaAppId);
 }
 
-// Attach every INSTALLED web HolaApp's MCP server to the workspace, regardless of whether
+// Attach every INSTALLED web MiraApp's MCP server to the workspace, regardless of whether
 // its surface has been opened. Called before each chat turn is queued (see
 // queueSessionInput): the runtime recompiles the plan from workspace.yaml every run, so
 // attaching here guarantees the local agent has each installed app's tools even when the
 // user chats WITHOUT first opening the surface. Best-effort + idempotent;
-// attachWebHolaAppMcp refreshes the bearer and no-ops when there is no local
+// attachWebMiraAppMcp refreshes the bearer and no-ops when there is no local
 // workspace.yaml (e.g. remote-only runtimes).
-async function ensureWebHolaAppMcpAttached(workspaceId: string): Promise<void> {
-  for (const holaAppId of installedHolaAppIds) {
-    await attachWebHolaAppMcp(workspaceId, holaAppId);
+async function ensureWebMiraAppMcpAttached(workspaceId: string): Promise<void> {
+  for (const holaAppId of installedMiraAppIds) {
+    await attachWebMiraAppMcp(workspaceId, holaAppId);
   }
 }
 
-// System-level MCP surfaces that aren't app-store HolaApps but whose agent MCP we
-// always attach. HolaHub (the community feed) is NOT an installed HolaApp, but its
+// System-level MCP surfaces that aren't app-store MiraApps but whose agent MCP we
+// always attach. MiraHub (the community feed) is NOT an installed MiraApp, but its
 // contribute/post tools (/mcp/holahub) are GLOBAL — the agent can search / contribute
-// / post to HolaHub from ANY session (e.g. an "Assisted by Hola" hand-off) without
-// first opening the HolaHub surface. Attached the same way as an installed app's MCP
+// / post to MiraHub from ANY session (e.g. an "Assisted by Mira" hand-off) without
+// first opening the MiraHub surface. Attached the same way as an installed app's MCP
 // (discover → app_servers entry → allowlist); auth rides the user's session bearer,
 // so no surface-open is required.
 const SYSTEM_MCP_APP_IDS = [HUB_APP_ID] as const;
 
 async function ensureSystemMcpAttached(workspaceId: string): Promise<void> {
   for (const appId of SYSTEM_MCP_APP_IDS) {
-    await attachWebHolaAppMcp(workspaceId, appId);
+    await attachWebMiraAppMcp(workspaceId, appId);
   }
 }
 
-// ── Marketplace MCP servers — the MCP-catalog install ─────────────────────────
-// An installable MCP server the user picks in the desktop marketplace (renderer
-// src/lib/mcpMarketplace.ts, catalog GET /gateway/wapp/mcp-catalog). Installing writes a
+// ── Registry MCP servers ───────────────────────────────────────────────────────
+// An installable MCP server the user picks in the public MCP Registry (renderer
+// src/lib/mcpMarketplace.ts). Installing writes a
 // REMOTE MCP server entry into workspace.yaml mcp_registry.servers[id], applying the user's
 // required keys by target (header → headers, query → url query string) and — for
-// holaboss-hosted servers — ALSO the Better-Auth session bearer, exactly like
-// attachWebHolaAppMcp. The user's keys arrive over IPC from the renderer's LOCAL store
+// miraos-hosted servers — ALSO the Better-Auth session bearer, exactly like
+// attachWebMiraAppMcp. The user's keys arrive over IPC from the renderer's LOCAL store
 // (never a gateway call) and, like the existing api-key path, land only in the local
 // workspace.yaml.
 //
@@ -19614,19 +19902,19 @@ async function ensureSystemMcpAttached(workspaceId: string): Promise<void> {
 interface MarketplaceMcpAttachConfig {
   id: string;
   mcpUrl: string;
-  holabossHosted: boolean;
+  miraosHosted: boolean;
   headerKeys: Record<string, string>;
   queryKeys: Record<string, string>;
   envKeys: Record<string, string>;
   tools: string[];
-  /** Set when this MCP is owned by a HolaApp container (its hostedMcpInstall) —
+  /** Set when this MCP is owned by a MiraApp container (its hostedMcpInstall) —
    * written to app_servers with owner_app_id, not the standalone servers pool. */
   ownerAppId?: string;
 }
 
 // The marketplace MCP servers installed this session, keyed by id → resolved config. Drives
 // the per-turn re-attach (refreshing the session bearer for hosted servers), like
-// installedHolaAppIds. Rehydrated from the renderer via mcpMarketplace:sync on launch.
+// installedMiraAppIds. Rehydrated from the renderer via mcpMarketplace:sync on launch.
 const installedMarketplaceMcps = new Map<string, MarketplaceMcpAttachConfig>();
 // Cache of each marketplace MCP's discovered tool names (cleared on detach).
 const marketplaceMcpToolCache = new Map<string, string[]>();
@@ -19659,7 +19947,7 @@ function normalizeMarketplaceMcpConfig(
   return {
     id,
     mcpUrl,
-    holabossHosted: v.holabossHosted === true,
+    miraosHosted: v.miraosHosted === true,
     headerKeys: stringRecordFromUnknown(v.headerKeys),
     queryKeys: stringRecordFromUnknown(v.queryKeys),
     envKeys: stringRecordFromUnknown(v.envKeys),
@@ -19674,10 +19962,10 @@ function normalizeMarketplaceMcpConfig(
   };
 }
 
-// Resolve the server url: holaboss-hosted paths get the API base prepended; query-target
+// Resolve the server url: miraos-hosted paths get the API base prepended; query-target
 // keys are appended to the query string. External urls are used as-is (plus query keys).
 function resolveMarketplaceMcpUrl(config: MarketplaceMcpAttachConfig): string {
-  const base = config.holabossHosted
+  const base = config.miraosHosted
     ? `${WEB_HOLAAPP_MCP_BASE_URL}${config.mcpUrl}`
     : config.mcpUrl;
   const queryEntries = Object.entries(config.queryKeys);
@@ -19690,12 +19978,12 @@ function resolveMarketplaceMcpUrl(config: MarketplaceMcpAttachConfig): string {
   return `${base}${base.includes("?") ? "&" : "?"}${qs}`;
 }
 
-// Resolve the request headers: the header-target keys, plus (holaboss-hosted only) the
+// Resolve the request headers: the header-target keys, plus (miraos-hosted only) the
 // Better-Auth session bearer, read fresh from the main process on each attach.
 function resolveMarketplaceMcpHeaders(
   config: MarketplaceMcpAttachConfig,
 ): Record<string, string> {
-  const bearer = config.holabossHosted ? authBearerToken() : "";
+  const bearer = config.miraosHosted ? authBearerToken() : "";
   return {
     ...config.headerKeys,
     ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
@@ -19735,7 +20023,7 @@ async function discoverMarketplaceMcpTools(
         params: {
           protocolVersion: "2024-11-05",
           capabilities: {},
-          clientInfo: { name: "holaboss-desktop", version: "0.0.0" },
+          clientInfo: { name: "miraos-desktop", version: "0.0.0" },
         },
       }),
     }).catch(() => null);
@@ -19746,7 +20034,7 @@ async function discoverMarketplaceMcpTools(
       sessionId,
       label: `[mcp-marketplace] ${id}`,
     });
-    // Same rule as the web-HolaApp cache: never pin a truncated tool set.
+    // Same rule as the web-MiraApp cache: never pin a truncated tool set.
     if (tools.length > 0 && complete) {
       marketplaceMcpToolCache.set(id, tools);
     } else if (!complete) {
@@ -19761,7 +20049,7 @@ async function discoverMarketplaceMcpTools(
 
 // Attach a REMOTE MCP server (hosted or external, with resolved keys) to the workspace's
 // workspace.yaml — the generic hosted-MCP attach shared by BOTH the standalone MCP
-// marketplace AND app-owned hosted MCPs (a HolaApp's hostedMcpInstall, via attachAppOwned).
+// marketplace AND app-owned hosted MCPs (a MiraApp's hostedMcpInstall, via attachAppOwned).
 // Writes a remote server entry with the resolved url (+ query keys) and headers (header keys
 // + session bearer for hosted servers); when config.ownerAppId is set it lands in app_servers
 // (grouped under the app) instead of the standalone `servers` pool. Enumerates its tools into
@@ -19770,7 +20058,7 @@ async function attachHostedMcpServer(
   workspaceId: string,
   config: MarketplaceMcpAttachConfig,
 ): Promise<void> {
-  if (config.holabossHosted && !WEB_HOLAAPP_MCP_BASE_URL) {
+  if (config.miraosHosted && !WEB_HOLAAPP_MCP_BASE_URL) {
     return;
   }
   if (Object.keys(config.envKeys).length > 0) {
@@ -19867,7 +20155,7 @@ async function attachHostedMcpServer(
 }
 
 // Re-attach every installed marketplace MCP before a turn (refreshing the session bearer for
-// hosted servers) — mirrors ensureWebHolaAppMcpAttached. Best-effort + idempotent.
+// hosted servers) — mirrors ensureWebMiraAppMcpAttached. Best-effort + idempotent.
 async function ensureMarketplaceMcpAttached(workspaceId: string): Promise<void> {
   for (const config of installedMarketplaceMcps.values()) {
     await attachHostedMcpServer(workspaceId, config);
@@ -19875,7 +20163,7 @@ async function ensureMarketplaceMcpAttached(workspaceId: string): Promise<void> 
 }
 
 // Reconcile the installed set with what the renderer reports (on launch / refresh): attach
-// newly installed servers, detach removed ones. Mirrors syncInstalledHolaApps. Detach reuses
+// newly installed servers, detach removed ones. Mirrors syncInstalledMiraApps. Detach reuses
 // detachCustomMcpServer (removes the workspace.yaml server + its allowlist ids).
 async function syncInstalledMarketplaceMcps(
   configs: MarketplaceMcpAttachConfig[],
@@ -19909,12 +20197,12 @@ async function uninstallMarketplaceMcp(id: string): Promise<void> {
   await detachCustomMcpServer(ROOT_WORKSPACE_ID, id);
 }
 
-// ── App-owned hosted MCPs (a HolaApp's hostedMcpInstall, e.g. jianguoyun) ──────
+// ── App-owned hosted MCPs (a MiraApp's hostedMcpInstall, e.g. jianguoyun) ──────
 // Tracked SEPARATELY from installedMarketplaceMcps: that set is reconciled
 // against the MCP-marketplace catalog (which app MCPs are never in), so it would
 // detach them. This set is reconciled against the INSTALLED APPS instead, and
 // re-attached before every turn to refresh the session bearer — so an app-owned
-// hosted MCP self-heals exactly like helm's ensureWebHolaAppMcpAttached (its own
+// hosted MCP self-heals exactly like helm's ensureWebMiraAppMcpAttached (its own
 // web-app attach can't refresh it: it discovers 0 tools without the BYO creds).
 const installedHostedAppMcps = new Map<string, MarketplaceMcpAttachConfig>();
 
@@ -19953,7 +20241,7 @@ async function syncHostedAppMcps(
 
 // How a user-supplied API key authenticates an app's MCP: a URL query param
 // (OmniSocials `?API_KEY=<key>`) or a request header (Publora `Authorization:
-// Bearer <key>`). Mirrors ApiKeyMcpAuth in the renderer (src/lib/holaAppMarketplace).
+// Bearer <key>`). Mirrors ApiKeyMcpAuth in the renderer (src/lib/miraAppMarketplace).
 type CustomMcpAuth =
   | { kind: "query"; param: string }
   | { kind: "header"; name: string; prefix?: string };
@@ -20075,7 +20363,7 @@ async function validateCustomMcpKey(
         params: {
           protocolVersion: "2024-11-05",
           capabilities: {},
-          clientInfo: { name: "holaboss-desktop", version: "0.0.0" },
+          clientInfo: { name: "miraos-desktop", version: "0.0.0" },
         },
       }),
     });
@@ -20145,7 +20433,7 @@ async function attachCustomMcpServer(
 }
 
 // Remove a custom MCP server from workspace.yaml (uninstall). There is no
-// runtime mcp_disconnect, so edit the config directly (mirrors detachWebHolaAppMcp).
+// runtime mcp_disconnect, so edit the config directly (mirrors detachWebMiraAppMcp).
 async function detachCustomMcpServer(
   workspaceId: string,
   appId: string,
@@ -20258,7 +20546,7 @@ function ensureCommandMcpOpenShim(): { dir: string; captureFile: string } {
   // drawio process's open() resolves without launching anything.
   const script = [
     "#!/bin/sh",
-    "# Holaboss: suppress the drawio MCP server's system-browser popup and capture",
+    "# MiraOS: suppress the drawio MCP server's system-browser popup and capture",
     "# the editor URL so the desktop loads it into the in-app draw.io surface.",
     `capture=${JSON.stringify(captureFile)}`,
     'for arg in "$@"; do',
@@ -20308,7 +20596,7 @@ function onCommandMcpEditorUrl(url: string): void {
   latestCommandMcpEditorUrl = url;
   console.log(`[command-mcp] captured editor url ${url}`);
   for (const appId of commandMcpAppIds) {
-    const view = appSurfaceViews.get(webHolaAppSurfaceKey(appId));
+    const view = appSurfaceViews.get(webMiraAppSurfaceKey(appId));
     if (view && !view.webContents.isDestroyed()) {
       view.webContents.loadURL(url).catch((err) => {
         console.warn(`[command-mcp] failed to navigate ${appId} surface:`, err);
@@ -20367,18 +20655,18 @@ async function hostChatStart(
   input: ChatStartInput,
 ): Promise<HostResult<ChatStartResult>> {
   try {
-    // Local app-builder surfaces carry their workspace id; web HolaApps don't
+    // Local app-builder surfaces carry their workspace id; web MiraApps don't
     // (the single-tenant runtime resolves it server-side from ROOT_WORKSPACE_ID).
     const { session } = await createWorkspaceMainSession(
       identity.workspaceId ?? ROOT_WORKSPACE_ID,
       {
         title: typeof input.title === "string" ? input.title : null,
-        // Stamp the calling surface's HolaApp so this chat is owned by that app
+        // Stamp the calling surface's MiraApp so this chat is owned by that app
         // (listed under its sidebar row + tool-scoped), not leaked into General.
-        // A system surface (HolaHub) can opt into a General session instead —
+        // A system surface (MiraHub) can opt into a General session instead —
         // its hand-off has no app row to live under.
         app_id: input.general ? null : identity.appId,
-        // Every HolaApp hand-off defaults to continuing the app's existing chat
+        // Every MiraApp hand-off defaults to continuing the app's existing chat
         // so the conversation + context build in one place; an app must pass
         // newSession:true (e.g. onboarding a brand-new fund) to force a fresh
         // session. Omitted → reuse. The generic create-session IPC never sets
@@ -20406,13 +20694,13 @@ async function hostChatStart(
   }
 }
 
-// A desktop output the shell (ChatPane) staged to share to HolaHub. Set by the
-// trusted shell→main IPC (holahub:stage-share); the HolaHub web surface reads it
+// A desktop output the shell (ChatPane) staged to share to MiraHub. Set by the
+// trusted shell→main IPC (holahub:stage-share); the MiraHub web surface reads it
 // via the `holahub.consume-pending-share` op to prefill its composer. Read is
 // idempotent — the next stageShare overwrites it, so each share sees its own.
 let pendingHolahubShare: ShareDraft | null = null;
 
-// Host op `item.open`: a hosted page (HolaHub) asks the desktop to open an
+// Host op `item.open`: a hosted page (MiraHub) asks the desktop to open an
 // already-installed item. A holaapp opens its own surface — we hand off to the
 // shell renderer (HOST_OPEN_APP_EVENT), which resolves the full app definition
 // from the catalog by ref and opens it. A skill/mcp/capability has no surface, so
@@ -20468,7 +20756,7 @@ async function hostItemOpen(
   return { ok: true, data: { opened: true } };
 }
 
-// Host op `install`: a hosted page (HolaHub) asks the desktop to install a
+// Host op `install`: a hosted page (MiraHub) asks the desktop to install a
 // catalog item. We hand it to the shell renderer's headless installer
 // (HOST_INSTALL_EVENT), which installs keyless items IN PLACE (no navigation)
 // and opens the native connect surface for keyed/gated ones. It replies with the
@@ -20528,7 +20816,7 @@ function hostInstall(
 
 // install.status — a hosted page asks what's installed so it can show "Installed"
 // instead of offering "Install" again. The shell renderer is authoritative: it
-// reports skills, MCPs, capabilities AND the full HolaApp set (from the catalog's
+// reports skills, MCPs, capabilities AND the full MiraApp set (from the catalog's
 // backend `installed` flags). `installedAppItems()` here is only a best-effort
 // fallback for when there's no renderer / the ask times out. Request/response by
 // requestId with a short timeout backstop (it's just a read).
@@ -20539,11 +20827,11 @@ const pendingStatuses = new Map<
 let statusRequestSeq = 0;
 const STATUS_TIMEOUT_MS = 8_000;
 
-// Fallback only: the HolaApps main tracks in `installedHolaAppIds` — a SUBSET
-// (Holaboss-hosted `/mcp/<id>` apps; external / api-key apps are excluded), so this
+// Fallback only: the MiraApps main tracks in `installedMiraAppIds` — a SUBSET
+// (MiraOS-hosted `/mcp/<id>` apps; external / api-key apps are excluded), so this
 // is used solely when the renderer can't answer.
 function installedAppItems(): InstalledItem[] {
-  return [...installedHolaAppIds].map((id) => ({
+  return [...installedMiraAppIds].map((id) => ({
     type: "holaapp" as const,
     ref: id,
   }));
@@ -20572,7 +20860,7 @@ function hostInstallStatus(): Promise<HostResult<InstalledList>> {
       resolve({ ok: true, data: { items: installedAppItems() } });
     }, STATUS_TIMEOUT_MS);
     pendingStatuses.set(requestId, {
-      // The renderer already includes the full HolaApp set — take its list as-is.
+      // The renderer already includes the full MiraApp set — take its list as-is.
       resolve: (list) => resolve({ ok: true, data: { items: list.items } }),
       timer,
     });
@@ -20594,8 +20882,8 @@ function hostEmployeesChanged(
 }
 
 
-// Resolve a HolaApp session's own Electron app-surface webContents (the view the
-// user is looking at). Tries the raw app id and the web-HolaApp surface key.
+// Resolve a MiraApp session's own Electron app-surface webContents (the view the
+// user is looking at). Tries the raw app id and the web-MiraApp surface key.
 // Returns null when the surface isn't open or has been torn down.
 function appSurfaceDriveWebContents(appId: string): Electron.WebContents | null {
   const id = (appId || "").trim();
@@ -20603,7 +20891,7 @@ function appSurfaceDriveWebContents(appId: string): Electron.WebContents | null 
     return null;
   }
   const view =
-    appSurfaceViews.get(id) ?? appSurfaceViews.get(webHolaAppSurfaceKey(id));
+    appSurfaceViews.get(id) ?? appSurfaceViews.get(webMiraAppSurfaceKey(id));
   const wc = view?.webContents;
   if (!wc || wc.isDestroyed()) {
     return null;
@@ -20801,7 +21089,7 @@ const browserHttpService: BrowserHttpService = createBrowserHttpService({
     },
   },
   // App-surface driver: same contract as profileCdp but the "profileId" is a
-  // HolaApp id, and every op runs against that app's own Electron BrowserView
+  // MiraApp id, and every op runs against that app's own Electron BrowserView
   // (the surface the user sees) via webContents — not a separate Chromium.
   appSurfaceCdp: {
     isLive: (appId) => appSurfaceDriveWebContents(appId) !== null,
@@ -23148,7 +23436,7 @@ async function ensureDefaultWorkspaceSkills(workspaceRoot: string): Promise<void
     }
     const markerPath = path.join(
       workspaceRoot,
-      ".holaboss",
+      ".miraos",
       "state",
       "default-skills-seeded.json",
     );
@@ -23988,7 +24276,7 @@ async function exportHtmlToPdf(
   let tempDirPath = "";
   try {
     tempDirPath = await fs.mkdtemp(
-      path.join(app.getPath("temp"), "holaboss-html-pdf-"),
+      path.join(app.getPath("temp"), "miraos-html-pdf-"),
     );
     const tempHtmlPath = path.join(tempDirPath, "index.html");
     await fs.writeFile(
@@ -24378,7 +24666,7 @@ function createAuthPopupHtml() {
         <div class="profileRow">
           <div id="avatar" class="avatar">H</div>
           <div class="identityWrap">
-            <div id="identityName" class="identityName">Holaboss account</div>
+            <div id="identityName" class="identityName">MiraOS account</div>
             <div id="identity" class="identity">Loading session...</div>
           </div>
           <div id="badge" class="badge idle">Checking</div>
@@ -24470,9 +24758,9 @@ function createAuthPopupHtml() {
     </div>
     <script>
       const LINKS = {
-        home: ${JSON.stringify(HOLABOSS_HOME_URL)},
-        docs: ${JSON.stringify(HOLABOSS_DOCS_URL)},
-        help: ${JSON.stringify(HOLABOSS_HELP_URL)}
+        home: ${JSON.stringify(MIRAOS_HOME_URL)},
+        docs: ${JSON.stringify(MIRAOS_DOCS_URL)},
+        help: ${JSON.stringify(MIRAOS_HELP_URL)}
       };
 
       const state = {
@@ -24559,7 +24847,7 @@ function createAuthPopupHtml() {
         const noticeText = state.authError || state.authMessage;
 
         els.avatar.textContent = sessionInitials(state.user);
-        els.identityName.textContent = isSignedIn ? (sessionDisplayName(state.user) || "Holaboss account") : "Holaboss account";
+        els.identityName.textContent = isSignedIn ? (sessionDisplayName(state.user) || "MiraOS account") : "MiraOS account";
         els.identity.textContent = isSignedIn ? (sessionEmail(state.user) || sessionUserId(state.user) || "Signed in") : "Not connected";
         els.badge.className = "badge " + badgeTone;
         els.badge.textContent = badgeLabel;
@@ -26188,25 +26476,9 @@ function toggleAuthPopup(anchorBounds: BrowserAnchorBoundsPayload) {
   showAuthPopup(anchorBounds);
 }
 
-function resolveWindowsBackgroundMaterial():
-  | "mica"
-  | "acrylic"
-  | undefined {
-  if (process.platform !== "win32") return undefined;
-  const buildNumber = Number.parseInt(
-    os.release().split(".")[2] ?? "0",
-    10,
-  );
-  // Win 11 22000+ supports Mica; Win 10 1809 (17763)+ supports Acrylic.
-  if (buildNumber >= 22000) return "mica";
-  if (buildNumber >= 17763) return "acrylic";
-  return undefined;
-}
-
 function createMainWindow() {
   const isMac = process.platform === "darwin";
   const isWindows = process.platform === "win32";
-  const winBackgroundMaterial = resolveWindowsBackgroundMaterial();
 
   const platformOptions: Electron.BrowserWindowConstructorOptions = isMac
     ? {
@@ -26215,20 +26487,14 @@ function createMainWindow() {
         // band: (40 - 12) / 2 = 14. (16 was tuned for a taller 44px bar and
         // left them sitting ~2px low against the agent name / toolbar row.)
         trafficLightPosition: { x: 14, y: 14 },
-        // 'sidebar' renders the Finder-style frosted glass — significantly
-        // more visible than 'under-window' in dark mode, where Apple's
-        // 'under-window' intentionally leans quiet/moody and is hard to
-        // perceive as glass. Both materials adapt automatically to
-        // light/dark; 'sidebar' just has more presence.
-        vibrancy: "sidebar",
-        visualEffectState: "active",
+        // Keep the native frame controls, but do not enable the old frosted
+        // material; it would blend with the renderer palette.
       }
     : isWindows
       ? {
+          // 修复旧版 Windows Mica/Acrylic 与渲染器透明层叠加，导致新调色板
+          // 被系统材质冲淡；窗口底色与 MiraOS 浅色默认主题保持一致。
           frame: false,
-          ...(winBackgroundMaterial && {
-            backgroundMaterial: winBackgroundMaterial,
-          }),
         }
       : {};
 
@@ -26241,12 +26507,9 @@ function createMainWindow() {
     minHeight: 720,
     show: false,
     center: true,
-    // On macOS we omit backgroundColor so the NSVisualEffectView (vibrancy)
-    // paints the window backdrop — setting it to a transparent value would
-    // mark the window itself as transparent and prevent vibrancy from
-    // engaging. Other platforms keep the dark fill for a flicker-free first
-    // paint.
-    ...(isMac ? {} : { backgroundColor: "#050907" }),
+    // Keep the native window fill opaque so the renderer's selected palette
+    // is not composited with an OS material during the first paint.
+    backgroundColor: "#2B2A27",
     autoHideMenuBar: true,
     icon: appIcon,
     ...platformOptions,
@@ -26437,8 +26700,8 @@ function fingerprintBrandIconPath(): string {
 
 function desktopStatusItemIconPath(): string {
   return app.isPackaged
-    ? path.join(process.resourcesPath, "holaStatusTemplate.png")
-    : path.join(__dirname, "..", "..", "resources", "holaStatusTemplate.png");
+    ? path.join(process.resourcesPath, "miraStatusTemplate.png")
+    : path.join(__dirname, "..", "..", "resources", "miraStatusTemplate.png");
 }
 
 function shouldShowNativeDesktopNotification(): boolean {
@@ -26915,7 +27178,7 @@ function readClipboardImagePayload(): ClipboardImagePayload | null {
 }
 
 const singleInstanceLock =
-  process.env.HOLABOSS_DISABLE_SINGLE_INSTANCE_LOCK?.trim() === "1"
+  process.env.MIRAOS_DISABLE_SINGLE_INSTANCE_LOCK?.trim() === "1"
     ? true
     : app.requestSingleInstanceLock();
 app.setName(
@@ -27580,9 +27843,212 @@ app.whenReady().then(async () => {
     await restartEmbeddedRuntimeSafely("manual_restart");
     return refreshRuntimeStatus();
   });
+  // ─── Remote SSH ────────────────────────────────────────────────────────
+  // SSH is the only remote transport; SFTP rides the SAME session for file
+  // transfer, so there is deliberately no separate "SFTP"/"FTP" entry.
+  // Secrets cross INTO main once per connect and are never sent back.
+  // There is intentionally no generic "exec" channel exposed to the renderer.
+  handleTrustedIpc(REMOTE_SSH_CHANNELS.listProfiles, ["main"], () =>
+    remoteSshProfileService().listProfiles(),
+  );
+  handleTrustedIpc(
+    REMOTE_SSH_CHANNELS.saveProfile,
+    ["main"],
+    async (
+      _event,
+      payload: Parameters<RemoteSshProfileStore["saveProfile"]>[0],
+    ) => remoteSshProfileService().saveProfile(payload ?? ({} as never)),
+  );
+  handleTrustedIpc(
+    REMOTE_SSH_CHANNELS.deleteProfile,
+    ["main"],
+    async (_event, id: unknown) => {
+      if (typeof id !== "string" || !id.trim()) {
+        throw new Error("A profile id is required.");
+      }
+      const disconnects = remoteSshSessions
+        .listSessions()
+        .filter((session) => session.profileId === id)
+        .map((session) => remoteSshSessions.disconnect(session.sessionId));
+      await Promise.all(
+        disconnects.map((task) => task.catch(() => undefined)),
+      );
+      return remoteSshProfileService().deleteProfile(id.trim());
+    },
+  );
+  handleTrustedIpc(
+    REMOTE_SSH_CHANNELS.connect,
+    ["main"],
+    async (_event, request: RemoteSshConnectRequest) => {
+      if (!request || typeof request !== "object") {
+        throw new Error("A connection request is required.");
+      }
+      const host = String(request.host ?? "").trim();
+      const username = String(request.username ?? "").trim();
+      if (!host) {
+        throw new Error("Host is required.");
+      }
+      if (!username) {
+        throw new Error("Username is required.");
+      }
+      const authMethod =
+        request.authMethod === "privateKey" ? "privateKey" : "password";
+      const port = Number.isInteger(request.port) ? Number(request.port) : 22;
+      const label =
+        String(request.label ?? "").trim() || `${username}@${host}`;
+      // Reuse the saved profile when one matches, so a secret held in the
+      // keychain is used instead of requiring it again every launch.
+      const profileId = `${username}@${host}:${port}`;
+      const existing = await remoteSshProfileService().getProfile(profileId);
+      const storedSecrets = existing
+        ? await remoteSshProfileService().readSecret(profileId)
+        : {};
+      const password =
+        String(request.password ?? "").trim() || storedSecrets.password;
+      const passphrase =
+        String(request.privateKeyPassphrase ?? "").trim() ||
+        storedSecrets.privateKeyPassphrase;
+
+      // Persist the profile (and, where the OS keychain is available, the
+      // secret) so the connection is reusable. A failed save must not block a
+      // connection the user can already make.
+      let secretPersisted = true;
+      if (password || passphrase || authMethod === "privateKey") {
+        await remoteSshProfileService()
+          .saveProfile({
+            id: existing?.id,
+            label,
+            host,
+            port,
+            username,
+            authMethod,
+            privateKeyPath: String(request.privateKeyPath ?? "").trim(),
+            ...(request.password ? { password: request.password } : {}),
+            ...(request.privateKeyPassphrase
+              ? { privateKeyPassphrase: request.privateKeyPassphrase }
+              : {}),
+          })
+          .then((result) => {
+            secretPersisted = result.secretPersisted;
+          })
+          .catch(() => undefined);
+      }
+
+      const info = await remoteSshSessions.connect({
+        sessionId: `${profileId}#${Date.now()}`,
+        profileId,
+        label,
+        host,
+        port,
+        username,
+        authMethod,
+        password,
+        privateKeyPath:
+          String(request.privateKeyPath ?? "").trim() ||
+          existing?.privateKeyPath,
+        privateKeyPassphrase: passphrase,
+      });
+      return { session: info, secretPersisted };
+    },
+  );
+  handleTrustedIpc(
+    REMOTE_SSH_CHANNELS.disconnect,
+    ["main"],
+    async (_event, sessionId: unknown) => {
+      if (typeof sessionId === "string" && sessionId.trim()) {
+        await remoteSshSessions.disconnect(sessionId.trim());
+      }
+      return { ok: true };
+    },
+  );
+  handleTrustedIpc(REMOTE_SSH_CHANNELS.listSessions, ["main"], () =>
+    remoteSshSessions.listSessions(),
+  );
+  handleTrustedIpc(
+    REMOTE_SSH_CHANNELS.listDirectory,
+    ["main"],
+    async (_event, payload: { sessionId?: unknown; path?: unknown }) => {
+      const sessionId = String(payload?.sessionId ?? "").trim();
+      if (!sessionId) {
+        throw new Error("An SSH session is required.");
+      }
+      const remotePath = String(payload?.path ?? "").trim() || "~";
+      // Browsing deliberately does NOT persist anything: the agent's cwd is the
+      // folder the user commits to, not whatever directory they last peeked at.
+      return remoteSshSessions.listDirectory(sessionId, remotePath);
+    },
+  );
+  handleTrustedIpc(
+    REMOTE_SSH_CHANNELS.selectWorkspacePath,
+    ["main"],
+    async (_event, payload: { sessionId?: unknown; path?: unknown }) => {
+      const sessionId = String(payload?.sessionId ?? "").trim();
+      const chosenPath = String(payload?.path ?? "").trim();
+      if (!sessionId) {
+        throw new Error("An SSH session is required.");
+      }
+      if (!chosenPath.startsWith("/")) {
+        throw new Error("Choose an absolute path on the host.");
+      }
+      const session = remoteSshSessions.getSession(sessionId);
+      if (!session) {
+        throw new Error("This SSH connection is no longer open. Connect again.");
+      }
+      await remoteSshProfileService().rememberRemotePath(
+        session.profileId,
+        chosenPath,
+      );
+      return { ok: true, path: chosenPath };
+    },
+  );
+  /**
+   * Re-open the connection a persisted binding points at.
+   *
+   * The renderer keeps the binding (host + folder + its chats) across restarts,
+   * but the socket never survives one. Without this, a workspace that lives on a
+   * host comes back "bound but disconnected", and every send is refused.
+   * Credentials come from the OS keychain, so nothing is retyped.
+   */
+  handleTrustedIpc(
+    REMOTE_SSH_CHANNELS.reconnect,
+    ["main"],
+    async (_event, payload: { profileId?: unknown }) => {
+      const profileId = String(payload?.profileId ?? "").trim();
+      if (!profileId) {
+        throw new Error("A saved connection is required to reconnect.");
+      }
+      const profile = await remoteSshProfileService().getProfile(profileId);
+      if (!profile) {
+        throw new Error("That saved connection no longer exists.");
+      }
+      const secrets = await remoteSshProfileService().readSecret(profile.id);
+      const hasSecret =
+        Boolean(secrets.password) || Boolean(secrets.privateKeyPassphrase);
+      // A password profile with nothing in the keychain cannot be re-opened
+      // silently; the renderer falls back to asking.
+      if (profile.authMethod === "password" && !hasSecret) {
+        throw new Error(
+          "The saved password is not available. Connect again to re-enter it.",
+        );
+      }
+      const info = await remoteSshSessions.connect({
+        sessionId: `${profile.id}#${Date.now()}`,
+        profileId: profile.id,
+        label: profile.label,
+        host: profile.host,
+        port: profile.port,
+        username: profile.username,
+        authMethod: profile.authMethod,
+        password: secrets.password,
+        privateKeyPath: profile.privateKeyPath,
+        privateKeyPassphrase: secrets.privateKeyPassphrase,
+      });
+      return { session: info };
+    },
+  );
   // Full app relaunch — heavier hammer than runtime:restart, used by error
   // surfaces where the renderer/main may itself be in a bad state (e.g. the
-  // "Holaboss couldn't start" blocker). Electron's app.relaunch() schedules
+  // "MiraOS couldn't start" blocker). Electron's app.relaunch() schedules
   // the next instance, then app.quit() exits the current one. Awaiting the
   // IPC roundtrip is meaningless because the process is going away — the
   // renderer just kicks it and forgets.
@@ -27590,12 +28056,34 @@ app.whenReady().then(async () => {
     app.relaunch();
     app.quit();
   });
-  handleTrustedIpc("auth:getUser", ["main", "auth-popup"], async () =>
-    getAuthenticatedUser(),
+  handleTrustedIpc("auth:getUser", ["main", "auth-popup"], async () => {
+    if (localProfile) return localAuthUser(localProfile);
+    localProfile = localProfileService().getProfile();
+    return localAuthUser(localProfile);
+  });
+  handleTrustedIpc(
+    "auth:createProfile",
+    ["main"],
+    async (_event, payload: { name: string; email: string; password: string }) => {
+      localProfile = localProfileService().createProfile(payload);
+      pendingAuthError = null;
+      emitAuthAuthenticated(localAuthUser(localProfile)!);
+      return localAuthUser(localProfile)!;
+    },
+  );
+  handleTrustedIpc(
+    "auth:signInLocal",
+    ["main"],
+    async (_event, payload: { email: string; password: string }) => {
+      localProfile = localProfileService().signIn(payload);
+      pendingAuthError = null;
+      emitAuthAuthenticated(localAuthUser(localProfile)!);
+      return localAuthUser(localProfile)!;
+    },
   );
   // Organization (tenant) context. The active org is stored server-side on the
   // Better-Auth session (`session.activeOrganizationId`); the frontend gateway
-  // reads it to inject `x-holaboss-org-id` on every proxied backend call — so
+  // reads it to inject `x-miraos-org-id` on every proxied backend call — so
   // switching the active org here re-scopes the whole app with no per-call
   // header. We go through the client (not a manual fetch) so `set-active`'s
   // session rotation is captured by the client's Set-Cookie handling; a manual
@@ -27818,13 +28306,13 @@ app.whenReady().then(async () => {
       return { ok: true };
     },
   );
-  // Renderer-side BFF clients (e.g. @holaboss/app-sdk in renderer, billing
+  // Renderer-side BFF clients (e.g. @miraos/app-sdk in renderer, billing
   // RPC calls) reach the BFF via the bff:fetch IPC bridge — main injects
   // the auth cookie there, so the renderer never sees it. The two URL
   // accessors below stay because the renderer still needs to know which
   // host to target (encoded in the SDK's baseURL).
   handleTrustedIpc("auth:getApiBaseUrl", ["main"], () => AUTH_BASE_URL ?? "");
-  // HolaApp gateway calls (/gateway/wapp/*) must target the backend/api host, NOT
+  // MiraApp gateway calls (/gateway/wapp/*) must target the backend/api host, NOT
   // the www Cloudflare-Workers SPA host (AUTH_BASE_URL): the SPA's static-asset
   // edge returns 405 for POST on /gateway/* before the Worker runs (GET falls
   // through, which is why the catalogue worked but install/uninstall didn't). The
@@ -27840,6 +28328,26 @@ app.whenReady().then(async () => {
     ["main"],
     () => marketplaceBffBaseUrl(),
   );
+  // Whether a *hosted* session exists at all. The local profile is NOT a
+  // hosted session: with no Better-Auth cookie every /rpc/* call through the
+  // BFF bridge fails (the host may not even resolve). Renderer queries must
+  // be able to tell the two apart so they don't poll a dead backend forever.
+  handleTrustedIpc(
+    "auth:getHostedSessionState",
+    ["main", "auth-popup"],
+    async () => {
+      if (!AUTH_BASE_URL) {
+        return { configured: false, hasSession: false };
+      }
+      let hasSession = false;
+      try {
+        hasSession = Boolean(await authCookieHeader());
+      } catch {
+        hasSession = false;
+      }
+      return { configured: true, hasSession };
+    },
+  );
   handleTrustedIpc("auth:requestAuth", ["main", "auth-popup"], async () => {
     appendRuntimeEventLog({
       category: "auth",
@@ -27850,20 +28358,8 @@ app.whenReady().then(async () => {
     await requireAuthClient().requestAuth();
   });
   handleTrustedIpc("auth:signOut", ["main", "auth-popup"], async () => {
-    try {
-      await requireAuthClient().signOut();
-    } finally {
-      clearPersistedAuthCookie();
-      clearPlaintextAuthCache();
-    }
-    const runtimeConfig = await readRuntimeConfigFile();
-    await clearManagedHolabossDefaultSelection("auth_sign_out");
-    if (
-      runtimeConfigIsControlPlaneManaged(runtimeConfig) &&
-      runtimeModelProxyApiKeyFromConfig(runtimeConfig)
-    ) {
-      await clearRuntimeBindingSecrets("auth_sign_out");
-    }
+    localProfileService().signOut();
+    localProfile = null;
     pendingAuthError = null;
     emitAuthUserUpdated(null);
   });
@@ -27948,6 +28444,20 @@ app.whenReady().then(async () => {
     "runtime:validateProvider",
     ["main", "auth-popup"],
     async (_event, providerId: string) => validateRuntimeProvider(providerId),
+  );
+  // Populate the model picker from the provider itself. Takes the form values
+  // rather than a provider id because Settings calls this before saving, right
+  // after the user fills in the host and key.
+  handleTrustedIpc(
+    "runtime:fetchProviderModels",
+    ["main", "auth-popup"],
+    async (_event, payload: { baseUrl?: unknown; apiKey?: unknown }) => {
+      const body = runtimeConfigObject(payload);
+      return fetchRuntimeProviderModels(
+        typeof body.baseUrl === "string" ? body.baseUrl : "",
+        typeof body.apiKey === "string" ? body.apiKey : "",
+      );
+    },
   );
   handleTrustedIpc(
     "ui:getTheme",
@@ -28163,7 +28673,7 @@ app.whenReady().then(async () => {
       const nextConfig = await writeRuntimeConfigFile({
         authToken: modelProxyApiKey,
         modelProxyApiKey,
-        userId: binding.holaboss_user_id,
+        userId: binding.miraos_user_id,
         orgId: activeOrgId,
         byoOrgId,
         sandboxId: binding.sandbox_id,
@@ -28189,7 +28699,7 @@ app.whenReady().then(async () => {
     },
   );
   handleTrustedIpc("workspace:getClientConfig", ["main"], () =>
-    getHolabossClientConfig(),
+    getMiraOSClientConfig(),
   );
   handleTrustedIpc("workspace:pickTemplateFolder", ["main"], async () =>
     pickTemplateFolder(),
@@ -28283,7 +28793,7 @@ app.whenReady().then(async () => {
       forceReload?: boolean,
       soft?: boolean,
     ) =>
-      navigateWebHolaAppSurface(
+      navigateWebMiraAppSurface(
         holaAppId,
         urlPath,
         absoluteUrl,
@@ -28294,30 +28804,30 @@ app.whenReady().then(async () => {
   handleTrustedIpc(
     "appSurface:prewarmWebApp",
     ["main"],
-    async (_event, holaAppId: string) => prewarmWebHolaAppSurface(holaAppId),
+    async (_event, holaAppId: string) => prewarmWebMiraAppSurface(holaAppId),
   );
   handleTrustedIpc(
     "appSurface:destroyWebApp",
     ["main"],
     (_event, holaAppId: string) => {
-      destroyWebHolaAppSurface(holaAppId);
+      destroyWebMiraAppSurface(holaAppId);
     },
   );
   handleTrustedIpc(
     "holaApps:install",
     ["main"],
-    async (_event, holaAppId: string) => installHolaApp(holaAppId),
+    async (_event, holaAppId: string) => installMiraApp(holaAppId),
   );
   handleTrustedIpc(
     "holaApps:uninstall",
     ["main"],
-    async (_event, holaAppId: string) => uninstallHolaApp(holaAppId),
+    async (_event, holaAppId: string) => uninstallMiraApp(holaAppId),
   );
   handleTrustedIpc(
     "holaApps:sync",
     ["main"],
     async (_event, holaAppIds: string[]) =>
-      syncInstalledHolaApps(Array.isArray(holaAppIds) ? holaAppIds : []),
+      syncInstalledMiraApps(Array.isArray(holaAppIds) ? holaAppIds : []),
   );
   // API-key install gate (OmniSocials, Publora): VALIDATE the key against the
   // app's MCP (initialize + tools/list), and only on success connect the server
@@ -28375,7 +28885,7 @@ app.whenReady().then(async () => {
   // spawns it via the given argv) through the mcp_connect capability, with a
   // scoped browser-open shim so its editor loads in-app. One-click (no key/gate);
   // also called on launch to ensure-up. Idempotent. Detach rides the generic
-  // holaApps:uninstall path (uninstallHolaApp removes the workspace.yaml entry).
+  // holaApps:uninstall path (uninstallMiraApp removes the workspace.yaml entry).
   handleTrustedIpc(
     "holaApps:attachCommandMcp",
     ["main"],
@@ -28420,7 +28930,7 @@ app.whenReady().then(async () => {
       await installMarketplaceMcp(normalized);
     },
   );
-  // Attach an APP-OWNED hosted MCP (a HolaApp's hostedMcpInstall, e.g. jianguoyun).
+  // Attach an APP-OWNED hosted MCP (a MiraApp's hostedMcpInstall, e.g. jianguoyun).
   // Tracked in installedHostedAppMcps (NOT installedMarketplaceMcps, which is
   // reconciled against the MCP-marketplace catalog and would detach app MCPs).
   // Written to app_servers (owner_app_id) and re-attached per turn for the bearer
@@ -28652,7 +29162,7 @@ app.whenReady().then(async () => {
       settleInstallStatus(requestId, msg.list);
     }
   });
-  // Shell (ChatPane) stages a desktop output to share; the HolaHub web surface
+  // Shell (ChatPane) stages a desktop output to share; the MiraHub web surface
   // pulls it once via the holahub.consume-pending-share op. Trusted (main window
   // only) — the draft carries user content the hosted surface never gets to set.
   handleTrustedIpc(
@@ -28971,6 +29481,11 @@ app.whenReady().then(async () => {
     async (event) => pickProjectFolder(event),
   );
   handleTrustedIpc(
+    "remote-ssh:pick-private-key",
+    ["main"],
+    async (event) => pickPrivateKeyFile(event),
+  );
+  handleTrustedIpc(
     "workspace:createAgentSession",
     ["main"],
     async (_event, payload: CreateAgentSessionPayload) =>
@@ -29009,37 +29524,37 @@ app.whenReady().then(async () => {
   handleTrustedIpc(
     "workspace:queueSessionInput",
     ["main"],
-    async (_event, payload: HolabossQueueSessionInputPayload) =>
+    async (_event, payload: MiraOSQueueSessionInputPayload) =>
       queueSessionInput(payload),
   );
   handleTrustedIpc(
     "workspace:pauseSessionRun",
     ["main"],
-    async (_event, payload: HolabossPauseSessionRunPayload) =>
+    async (_event, payload: MiraOSPauseSessionRunPayload) =>
       pauseSessionRun(payload),
   );
   handleTrustedIpc(
     "workspace:answerUserQuestion",
     ["main"],
-    async (_event, payload: HolabossAnswerUserQuestionPayload) =>
+    async (_event, payload: MiraOSAnswerUserQuestionPayload) =>
       answerSessionUserQuestion(payload),
   );
   handleTrustedIpc(
     "workspace:updateQueuedSessionInput",
     ["main"],
-    async (_event, payload: HolabossUpdateQueuedSessionInputPayload) =>
+    async (_event, payload: MiraOSUpdateQueuedSessionInputPayload) =>
       updateQueuedSessionInput(payload),
   );
   handleTrustedIpc(
     "workspace:cancelQueuedSessionInput",
     ["main"],
-    async (_event, payload: HolabossCancelQueuedSessionInputPayload) =>
+    async (_event, payload: MiraOSCancelQueuedSessionInputPayload) =>
       cancelQueuedSessionInput(payload),
   );
   handleTrustedIpc(
     "workspace:openSessionOutputStream",
     ["main"],
-    async (_event, payload: HolabossStreamSessionOutputsPayload) =>
+    async (_event, payload: MiraOSStreamSessionOutputsPayload) =>
       openSessionOutputStream(payload),
   );
   handleTrustedIpc(
@@ -29366,7 +29881,7 @@ app.whenReady().then(async () => {
   handleTrustedIpc(
     "workspace:resolveTemplateIntegrations",
     ["main"],
-    async (_event, payload: HolabossCreateWorkspacePayload) =>
+    async (_event, payload: MiraOSCreateWorkspacePayload) =>
       resolveTemplateIntegrations(payload),
   );
   handleTrustedIpc(
@@ -29386,7 +29901,7 @@ app.whenReady().then(async () => {
         readmeMd: string | null;
       },
     ) => {
-      const holabossUserId = await controlPlaneWorkspaceUserId();
+      const miraosUserId = await controlPlaneWorkspaceUserId();
       const client = getMarketplaceAppSdkClient();
       // author_name is accepted by the backend but not yet reflected in the
       // kubb v3 generated SDK type (default-value fields are dropped).
@@ -29399,7 +29914,7 @@ app.whenReady().then(async () => {
         apps: payload.apps,
         onboarding_md: payload.onboardingMd,
         readme_md: payload.readmeMd,
-        holaboss_user_id: holabossUserId,
+        miraos_user_id: miraosUserId,
         author_name: payload.authorName ?? "",
       };
       return await sdkCreateMarketplaceSubmission(
@@ -29531,11 +30046,11 @@ app.whenReady().then(async () => {
     "workspace:finalizeSubmission",
     ["main"],
     async (_event, submissionId: string) => {
-      const holabossUserId = await controlPlaneWorkspaceUserId();
+      const miraosUserId = await controlPlaneWorkspaceUserId();
       const client = getMarketplaceAppSdkClient();
       return await sdkFinalizeMarketplaceSubmission(
         submissionId,
-        { holaboss_user_id: holabossUserId },
+        { miraos_user_id: miraosUserId },
         { client },
       );
     },
@@ -29691,7 +30206,7 @@ app.whenReady().then(async () => {
     status: "starting",
     url: runtimeBaseUrl(),
     sandboxRoot: runtimeSandboxRoot(),
-    harness: process.env.HOLABOSS_RUNTIME_HARNESS || "pi",
+    harness: process.env.MIRAOS_RUNTIME_HARNESS || "pi",
     startupMessage: runtimeStartupMessage(),
     lastError: "",
   });
@@ -29723,7 +30238,7 @@ app.whenReady().then(async () => {
     );
     try {
       dialog.showErrorBox(
-        "holaOS couldn't finish starting",
+        "MiraOS couldn't finish starting",
         `${detail}\n\nThe log is in runtime.log; Help → Export diagnostics collects it.`,
       );
     } catch {

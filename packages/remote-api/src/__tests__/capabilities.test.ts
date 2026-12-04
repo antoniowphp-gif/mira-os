@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CapabilitiesService } from "../server";
 import { makeTestClient } from "./testContext";
 import { CapabilitiesServiceError } from "../server";
@@ -88,6 +88,25 @@ describe("remoteApiRouter.capabilities", () => {
       capabilityId: "capability_1",
     });
     expect(result.removed).toBe(true);
+  });
+
+  it("imports a plugin from a public GitHub URL", async () => {
+    const importPlugin = vi.fn(() =>
+      makeWorkspaceCapability("ws_1", "sales-pack"),
+    );
+    const client = makeClient({
+      ...makeCapabilities(),
+      importPlugin,
+    });
+
+    await expect(
+      client.capabilities.importPlugin({
+        pluginUrl: "https://github.com/acme/sales-pack.git",
+      }),
+    ).resolves.toMatchObject({ capabilityId: "sales-pack" });
+    expect(importPlugin).toHaveBeenCalledWith({
+      pluginUrl: "https://github.com/acme/sales-pack.git",
+    });
   });
 
   it("maps CapabilitiesServiceError NOT_FOUND to a typed install error", async () => {

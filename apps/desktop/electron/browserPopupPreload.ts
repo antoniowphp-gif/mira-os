@@ -1,5 +1,5 @@
-const OVERLAY_ID = "holaboss-browser-popup-loading-overlay";
-const STYLE_ID = "holaboss-browser-popup-loading-style";
+const OVERLAY_ID = "miraos-browser-popup-loading-overlay";
+const STYLE_ID = "miraos-browser-popup-loading-style";
 
 function ensureStyle() {
   if (document.getElementById(STYLE_ID)) {
@@ -55,10 +55,10 @@ function ensureStyle() {
       border-radius: 999px;
       border: 2px solid rgba(255, 255, 255, 0.18);
       border-top-color: rgba(123, 255, 194, 0.95);
-      animation: holaboss-browser-popup-spin 720ms linear infinite;
+      animation: miraos-browser-popup-spin 720ms linear infinite;
     }
 
-    @keyframes holaboss-browser-popup-spin {
+    @keyframes miraos-browser-popup-spin {
       to {
         transform: rotate(360deg);
       }

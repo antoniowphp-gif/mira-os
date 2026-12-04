@@ -16,6 +16,24 @@ test("resolveRuntimeBundleState watches shared runtime contracts", () => {
   assert.ok(runtimeBundleState.runtimeSourceInputs.includes(path.join(runtimeBundleState.repoRoot, "shared")));
 });
 
+test("runtime bundle requires the standalone worker entrypoint", () => {
+  const desktopRoot = path.resolve(__dirname, "..");
+  const runtimeBundleState = resolveRuntimeBundleState(desktopRoot);
+  const workerEntrypoint = path.join(
+    runtimeBundleState.runtimeRoot,
+    "runtime",
+    "api-server",
+    "dist",
+    "worker.mjs",
+  );
+
+  assert.ok(
+    runtimeBundleState.requiredRuntimePathGroups.some((group) =>
+      group.includes(workerEntrypoint),
+    ),
+  );
+});
+
 test("newestMtime ignores ordinary markdown but includes embedded skill assets", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "hb-runtime-bundle-state-"));
   const ordinaryDocsDir = path.join(root, "docs");

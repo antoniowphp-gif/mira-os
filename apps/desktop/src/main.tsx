@@ -1,13 +1,12 @@
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./index.css";
-import "@holaboss/editor/styles.css";
+import "@miraos/editor/styles.css";
 import { recordLaunch } from "./lib/analytics/device-id";
 import { trackUmamiEvent } from "./lib/analytics/umami";
 
-// Stamp platform on <html> so CSS can opt into translucent surfaces on
-// macOS (where the BrowserWindow has vibrancy enabled). Other platforms
-// keep solid surfaces — the OS material isn't there to show through.
+// Stamp platform on <html> for platform-specific layout rules. Theme surfaces
+// remain opaque so the selected MiraOS palette is not mixed with OS material.
 const platform = window.electronAPI?.platform;
 if (platform) {
   document.documentElement.dataset.platform = platform;

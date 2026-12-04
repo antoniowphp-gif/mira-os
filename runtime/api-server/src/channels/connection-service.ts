@@ -4,8 +4,8 @@ import {
   validateSlackTokens,
   validateTelegramToken,
   validateWecomCredentials,
-} from "@holaboss/runtime-channel-gateway";
-import type { ChannelConnectionRecord, RuntimeStateStore } from "@holaboss/runtime-state-store";
+} from "@miraos/runtime-channel-gateway";
+import type { ChannelConnectionRecord, RuntimeStateStore } from "@miraos/runtime-state-store";
 
 /** Connection as exposed to the desktop — never includes the bot token. */
 export interface ConnectionView {
@@ -19,7 +19,7 @@ export interface ConnectionView {
   status: string;
   statusDetail: string | null;
   /** Harness this channel's sessions run under; null falls back to the
-   *  workspace default (pi/Hola). Stored in the connection's config_json. */
+   *  workspace default (pi/Mira). Stored in the connection's config_json. */
   harness: string | null;
   /** Model this channel's runs use; null falls back to the harness/workspace
    *  default model. Stored in the connection's config_json. */

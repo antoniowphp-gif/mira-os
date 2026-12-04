@@ -1,0 +1,466 @@
+{
+  "schema_version": "mimosa-task-review/v2",
+  "run_id": "20261204T135909510Z-24492-1c3a044781f5",
+  "run_status": "inconclusive",
+  "errors": [
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/layout/shell/Sidebar.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "runtime/api-server/src/app.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/layout/shell/state/ui.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/layout/shell/useStartNewChat.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/layout/shell/useReferenceFileInChat.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/layout/shell/useOpenMiraAppDraftChat.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/layout/shell/useOpenMiraAppClose.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/layout/shell/useNotificationActivated.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "supply-chain-check",
+      "target": ".",
+      "reason": "stop_budget_exhausted: focused supply-chain check was not run before the gate budget"
+    }
+  ],
+  "coverage": {
+    "schema_version": "mimosa-hook-coverage/v1",
+    "status": "partial",
+    "scope": "hook_observed_diff",
+    "baseline": {
+      "complete": true,
+      "captured_files": 1459,
+      "candidate_limit": 5000,
+      "truncated": false,
+      "enumeration_error_count": 0,
+      "snapshot_error_count": 0,
+      "compensated_target_count": 9
+    },
+    "change_tracking": {
+      "touched_observed": 9,
+      "touched_retained": 9,
+      "truncated": false,
+      "bash_mutation": true,
+      "bash_discovered": 9,
+      "bash_discovery_limit": 80,
+      "bash_discovery_truncated": false
+    },
+    "candidates": {
+      "eligible_files": 9,
+      "selected_files": 9,
+      "limit": 20,
+      "truncated": false
+    },
+    "scanning": {
+      "required_files": 8,
+      "scanned_files": 0,
+      "skipped_files": 0,
+      "failed_files": 8,
+      "project_checks_required": 1,
+      "project_checks_completed": 0
+    },
+    "notification": {
+      "eligible_findings": 0,
+      "detailed_findings": 0,
+      "detail_limit": 3,
+      "truncated": false
+    },
+    "reason_counts": {
+      "scanner_failed": 8,
+      "stop_budget_exhausted": 1,
+      "project_check_failed": 9
+    },
+    "reasons": [
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/Sidebar.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "runtime/api-server/src/app.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/state/ui.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/useStartNewChat.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/useReferenceFileInChat.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/useOpenMiraAppDraftChat.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/useOpenMiraAppClose.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/useNotificationActivated.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "stop_budget_exhausted",
+        "stage": "supply-chain-check",
+        "target": ".",
+        "detail": "focused supply-chain check was not run before the gate budget",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/Sidebar.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "runtime/api-server/src/app.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/state/ui.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/useStartNewChat.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/useReferenceFileInChat.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/useOpenMiraAppDraftChat.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/useOpenMiraAppClose.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/useNotificationActivated.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "supply-chain-check",
+        "target": ".",
+        "detail": "stop_budget_exhausted: focused supply-chain check was not run before the gate budget",
+        "affects_completion": true
+      }
+    ],
+    "reasons_truncated": false
+  },
+  "generated_at": "2026-12-04T13:59:09.510Z",
+  "session_id": "sess_0573e207-6c0d-4f5d-8bcb-073807ca2228",
+  "target": ".",
+  "revision": "4684714ee133794cdbb86630e42b7d93447fb2e2",
+  "rules_version": "unavailable",
+  "diff_hash": "5744cdae32cc218c05f7b7080b69c603bad128ec7989c6ecfd8635ede390a35e",
+  "diff": {
+    "algorithm": "sha256",
+    "changed_file_count": 9,
+    "changed_files": [
+      {
+        "file": "apps/desktop/package.json",
+        "ranges": [
+          {
+            "start": 5,
+            "end": 5
+          }
+        ],
+        "before_hash": "abfe411395cb62f90571b09fd23a822a5fb215ed670caccff54b1187412c7ab1",
+        "after_hash": "045b2c9a82421b7fcab257f966f3b4fdf2f4485364697eec97e32929f08752c5"
+      },
+      {
+        "file": "apps/desktop/src/components/layout/shell/Sidebar.tsx",
+        "ranges": [
+          {
+            "start": 112,
+            "end": 112
+          },
+          {
+            "start": 325,
+            "end": 325
+          },
+          {
+            "start": 976,
+            "end": 979
+          },
+          {
+            "start": 981,
+            "end": 983
+          },
+          {
+            "start": 987,
+            "end": 988
+          },
+          {
+            "start": 1000,
+            "end": 1000
+          },
+          {
+            "start": 1002,
+            "end": 1003
+          },
+          {
+            "start": 1007,
+            "end": 1008
+          },
+          {
+            "start": 1196,
+            "end": 1196
+          },
+          {
+            "start": 1731,
+            "end": 1731
+          }
+        ],
+        "before_hash": "3babd7de3c44fff15831ad428e08b5293efed089b57455be60bfd4baf57e968e",
+        "after_hash": "94e7b9c3acb4848c24bb543f17e6bb9628d38c7c19b3971845918a264a73097e"
+      },
+      {
+        "file": "apps/desktop/src/components/layout/shell/state/ui.ts",
+        "ranges": [
+          {
+            "start": 641,
+            "end": 658
+          }
+        ],
+        "before_hash": "11cf739db7f0682cb8bbf4a8fbc96a4e59e4f3a8997f95859ac5331a7ef36726",
+        "after_hash": "64d9f8a8aa89cb25e5269d09c630398146264498bdf1d227fb6fb4275412d1af"
+      },
+      {
+        "file": "apps/desktop/src/components/layout/shell/useNotificationActivated.ts",
+        "ranges": [
+          {
+            "start": 9,
+            "end": 9
+          },
+          {
+            "start": 56,
+            "end": 56
+          }
+        ],
+        "before_hash": "4e327f50f12f3585225471a915db5781532f4eb23b7bec9e99f2c41832cf97a4",
+        "after_hash": "6fc8baba0ef0860decfdd15576806b7c94ad1c10099692d1cdf2034eaabd663a"
+      },
+      {
+        "file": "apps/desktop/src/components/layout/shell/useOpenMiraAppClose.ts",
+        "ranges": [
+          {
+            "start": 8,
+            "end": 8
+          },
+          {
+            "start": 47,
+            "end": 47
+          },
+          {
+            "start": 64,
+            "end": 64
+          }
+        ],
+        "before_hash": "aaf4d49083f2a156ad3deb02b6d8dcb8e3ae397b63d8b371c7c668e467b82674",
+        "after_hash": "27854a5cb82876d643a8977f3185ffe049b7fb3ecb4d529f5335bffb592b6a7d"
+      },
+      {
+        "file": "apps/desktop/src/components/layout/shell/useOpenMiraAppDraftChat.ts",
+        "ranges": [
+          {
+            "start": 7,
+            "end": 7
+          },
+          {
+            "start": 43,
+            "end": 43
+          },
+          {
+            "start": 57,
+            "end": 57
+          },
+          {
+            "start": 83,
+            "end": 83
+          }
+        ],
+        "before_hash": "d4943478ff69cf6c64dda198ee6f87a30e9800ff8892e16174208431acf48db9",
+        "after_hash": "c12b5fc2fe9b12e789befb3342e9af74523e6e5d995999d79b9cd1d6c2b3f7a7"
+      },
+      {
+        "file": "apps/desktop/src/components/layout/shell/useReferenceFileInChat.ts",
+        "ranges": [
+          {
+            "start": 8,
+            "end": 11
+          },
+          {
+            "start": 45,
+            "end": 45
+          }
+        ],
+        "before_hash": "98467f576affc95297fbf495c8f0e7eee865cd07b1f3b9ceee167f3c09b6f878",
+        "after_hash": "3b3c9cb8aef37d77a9a2a2304c6a4b853fc7d6e521ab812fb924d6ee49cd1dd1"
+      },
+      {
+        "file": "apps/desktop/src/components/layout/shell/useStartNewChat.ts",
+        "ranges": [
+          {
+            "start": 8,
+            "end": 8
+          },
+          {
+            "start": 50,
+            "end": 50
+          }
+        ],
+        "before_hash": "180f10babe06d53d57723d61e6d7ebc18ce40fc0313eb14306386be8a1365182",
+        "after_hash": "c167b94387b96662cc99e1bf9c36eb446f37f94fe1b11e94d8e75004c0a76673"
+      },
+      {
+        "file": "runtime/api-server/src/app.ts",
+        "ranges": [
+          {
+            "start": 1319,
+            "end": 1331
+          },
+          {
+            "start": 1333,
+            "end": 1353
+          },
+          {
+            "start": 8981,
+            "end": 8984
+          }
+        ],
+        "before_hash": "e73cb10e62c911db36bd0368c78184f810100a0861278c3914cee889599a89d8",
+        "after_hash": "79aa1da0a60c6cf639ee4670913c9fbdc17f8699607347b11eb5652fab302f0e"
+      }
+    ]
+  },
+  "timing": {
+    "started_at": "2026-12-04T13:59:05.299Z",
+    "completed_at": "2026-12-04T13:59:09.510Z",
+    "duration_ms": 4211,
+    "measurement": "hook_wall_clock"
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "model_calls": 0,
+    "measurement": "known-zero"
+  },
+  "telemetry": {
+    "schemaVersion": "mimosa-gate-telemetry/v1",
+    "profile": "gate",
+    "operation": "Stop",
+    "outcome": "partial/INCONCLUSIVE",
+    "latencyMs": 4211,
+    "peakMemoryBytes": 98119680,
+    "memoryMeasurement": "max-observed-process-rss",
+    "scannedFiles": 0,
+    "cache": {
+      "hits": 0,
+      "misses": 0,
+      "measurement": "not-applicable"
+    },
+    "denyCount": 0,
+    "tokens": {
+      "input": 0,
+      "output": 0,
+      "total": 0,
+      "modelCalls": 0,
+      "measurement": "known-zero"
+    }
+  },
+  "finding_count": 0,
+  "rewake_finding_count": 0,
+  "evidence_boundary": {
+    "scan": "candidate",
+    "static_fix_verification": "observed_static_only",
+    "runtime_verification": "not_performed"
+  },
+  "finding_events": [],
+  "findings": [],
+  "artifacts": {
+    "immutable_report": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228-20261204T135909510Z-24492-1c3a044781f5.json",
+    "latest_report": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228.json",
+    "history_summary": ".mimosa/history/run-20261204T135909510Z-24492-1c3a044781f5.json"
+  }
+}

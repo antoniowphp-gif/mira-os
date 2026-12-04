@@ -1,0 +1,682 @@
+{
+  "schema_version": "mimosa-task-review/v2",
+  "run_id": "20261203T161525388Z-3872-f9a098b6171c",
+  "run_status": "inconclusive",
+  "errors": [
+    {
+      "stage": "scan",
+      "target": "apps/desktop/shared/remote-ssh-protocol.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/electron/remote-ssh-profile-store.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/electron/remote-ssh-session.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/electron/main.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/electron/preload.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/types/electron.d.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/projects/RemoteSshConnectDialog.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/ui/icons.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/electron/remote-ssh-session.test.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/electron/remote-ssh-session.integration.test.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/lib/useRemoteSshWorkspace.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/panes/ChatPane/Composer/index.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/layout/shell/state/remoteWorkspace.ts",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    },
+    {
+      "stage": "scan",
+      "target": "apps/desktop/src/components/projects/RemoteSshWorkspaceDialog.tsx",
+      "reason": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT"
+    }
+  ],
+  "coverage": {
+    "schema_version": "mimosa-hook-coverage/v1",
+    "status": "partial",
+    "scope": "hook_observed_diff",
+    "baseline": {
+      "complete": true,
+      "captured_files": 1442,
+      "candidate_limit": 5000,
+      "truncated": false,
+      "enumeration_error_count": 0,
+      "snapshot_error_count": 0,
+      "compensated_target_count": 14
+    },
+    "change_tracking": {
+      "touched_observed": 14,
+      "touched_retained": 14,
+      "truncated": false,
+      "bash_mutation": false,
+      "bash_discovered": 0,
+      "bash_discovery_limit": 80,
+      "bash_discovery_truncated": false
+    },
+    "candidates": {
+      "eligible_files": 14,
+      "selected_files": 14,
+      "limit": 20,
+      "truncated": false
+    },
+    "scanning": {
+      "required_files": 14,
+      "scanned_files": 0,
+      "skipped_files": 0,
+      "failed_files": 14,
+      "project_checks_required": 0,
+      "project_checks_completed": 0
+    },
+    "notification": {
+      "eligible_findings": 0,
+      "detailed_findings": 0,
+      "detail_limit": 3,
+      "truncated": false
+    },
+    "reason_counts": {
+      "scanner_failed": 14,
+      "project_check_failed": 14
+    },
+    "reasons": [
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/shared/remote-ssh-protocol.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/remote-ssh-profile-store.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/remote-ssh-session.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/main.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/preload.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/types/electron.d.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/projects/RemoteSshConnectDialog.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/ui/icons.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/remote-ssh-session.test.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/remote-ssh-session.integration.test.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/lib/useRemoteSshWorkspace.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/panes/ChatPane/Composer/index.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/state/remoteWorkspace.ts",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "scanner_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/projects/RemoteSshWorkspaceDialog.tsx",
+        "detail": "spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/shared/remote-ssh-protocol.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/remote-ssh-profile-store.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/remote-ssh-session.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/main.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/preload.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/types/electron.d.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/projects/RemoteSshConnectDialog.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/ui/icons.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/remote-ssh-session.test.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/electron/remote-ssh-session.integration.test.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/lib/useRemoteSshWorkspace.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/panes/ChatPane/Composer/index.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/layout/shell/state/remoteWorkspace.ts",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "scan",
+        "target": "apps/desktop/src/components/projects/RemoteSshWorkspaceDialog.tsx",
+        "detail": "scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+        "affects_completion": true
+      }
+    ],
+    "reasons_truncated": false
+  },
+  "generated_at": "2026-12-03T16:15:25.388Z",
+  "session_id": "sess_0573e207-6c0d-4f5d-8bcb-073807ca2228",
+  "target": ".",
+  "revision": "4684714ee133794cdbb86630e42b7d93447fb2e2",
+  "rules_version": "unavailable",
+  "diff_hash": "f34c41702dcc169c13644073eb04b6f709a4974ace814b7587cbdd5a9f9db66c",
+  "diff": {
+    "algorithm": "sha256",
+    "changed_file_count": 14,
+    "changed_files": [
+      {
+        "file": "apps/desktop/electron/main.ts",
+        "ranges": [
+          {
+            "start": 130,
+            "end": 135
+          },
+          {
+            "start": 1444,
+            "end": 1455
+          },
+          {
+            "start": 12967,
+            "end": 12997
+          },
+          {
+            "start": 18153,
+            "end": 18155
+          },
+          {
+            "start": 27734,
+            "end": 27876
+          },
+          {
+            "start": 29311,
+            "end": 29315
+          }
+        ],
+        "before_hash": "142d33c059463317982217ca5ed870268666d1deec193b11b7a8c0983fbffccb",
+        "after_hash": "f320945efc80738b62fa2bad94a379a998e404f31200d267047ce16d48ea2dae"
+      },
+      {
+        "file": "apps/desktop/electron/preload.ts",
+        "ranges": [
+          {
+            "start": 24,
+            "end": 32
+          },
+          {
+            "start": 1599,
+            "end": 1639
+          }
+        ],
+        "before_hash": "abad9245f31ba9c9655a1ecc3a7794ada738a2cfdeb150d0f2c9ab9066a74338",
+        "after_hash": "518fb0d63b311490ffeb989b62fa78b01de324f64d6af146d42eb0b4c7d8357c"
+      },
+      {
+        "file": "apps/desktop/electron/remote-ssh-profile-store.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 239
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "43d4db23413dd4e6c253c7fc32d8041cfadd1c0315e6874ea1681e27443465a9"
+      },
+      {
+        "file": "apps/desktop/electron/remote-ssh-session.integration.test.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 231
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "fe4b64a23744af70ffedc5f3903aea0ba2834d449d9d2cbf990cc5ac7a57e0c2"
+      },
+      {
+        "file": "apps/desktop/electron/remote-ssh-session.test.ts",
+        "ranges": [
+          {
+            "start": 8,
+            "end": 8
+          }
+        ],
+        "before_hash": "9b6a000ccb278c476aaed9736fd4a6bb577c78ea5463431dc7eea8de0e0c62e2",
+        "after_hash": "f060ea6bccf684597c635d13cd0aae5ba32361924102046ce7e8711a7a4c92c5"
+      },
+      {
+        "file": "apps/desktop/electron/remote-ssh-session.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 456
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "af8b5d8de66b639f3a2df20f79928d2741a16186ea73e0f87672b967d85dbf75"
+      },
+      {
+        "file": "apps/desktop/shared/remote-ssh-protocol.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 119
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "ba7405483d6d19d0f1e93d0aebee88487a466f7b3108813d6a6fc2ee0cb94033"
+      },
+      {
+        "file": "apps/desktop/src/components/layout/shell/state/remoteWorkspace.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 24
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "889944a4a1588430cfd223d2802adee75963da6195163f7c95b5c2a4aec3a4f5"
+      },
+      {
+        "file": "apps/desktop/src/components/panes/ChatPane/Composer/index.tsx",
+        "ranges": [
+          {
+            "start": 15,
+            "end": 15
+          },
+          {
+            "start": 24,
+            "end": 24
+          },
+          {
+            "start": 90,
+            "end": 92
+          },
+          {
+            "start": 341,
+            "end": 344
+          },
+          {
+            "start": 879,
+            "end": 912
+          },
+          {
+            "start": 922,
+            "end": 937
+          }
+        ],
+        "before_hash": "846df677ba36ec53b8e1d604a99df5e4070aa6c028b84a9c99dbf524795d31c9",
+        "after_hash": "c5a8c70795e05e76049407e0331dedc00053f3bc6b986e7e2eab5a17250a4a9f"
+      },
+      {
+        "file": "apps/desktop/src/components/projects/RemoteSshConnectDialog.tsx",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 403
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "f90453483c741b907474c671da9bc9a8b4fae33f18aed954b1d41a91c12e80c6"
+      },
+      {
+        "file": "apps/desktop/src/components/projects/RemoteSshWorkspaceDialog.tsx",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 60
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "94f2cd6e745fb29d4a303179fc6d9a758e6f505bacb1c4ba96ac06f916bb2886"
+      },
+      {
+        "file": "apps/desktop/src/components/ui/icons.tsx",
+        "ranges": [
+          {
+            "start": 46,
+            "end": 46
+          },
+          {
+            "start": 306,
+            "end": 306
+          }
+        ],
+        "before_hash": "3109ca7a4c243c1d9a060d86000c7ea871ff13d8e9880f7780fcc0ad7626619e",
+        "after_hash": "d8140430da4f4868beef02d9306f772be0f6c6c20d5976edbd6556c61a858b74"
+      },
+      {
+        "file": "apps/desktop/src/lib/useRemoteSshWorkspace.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 134
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "7ad67c5eb61f325e52feafae1eba02520232dcde88bdb61a67fc3ec324eac9d0"
+      },
+      {
+        "file": "apps/desktop/src/types/electron.d.ts",
+        "ranges": [
+          {
+            "start": 13,
+            "end": 20
+          },
+          {
+            "start": 2389,
+            "end": 2411
+          }
+        ],
+        "before_hash": "08ad7d6b8f739911b889a93cbaf2dcffbf264859c4f8d21ca7c3dcfbbb9595c0",
+        "after_hash": "5f2be0dac41615baa40ab1a7d7bd3616d770fd0986d3d23dc622466cab606f9a"
+      }
+    ]
+  },
+  "timing": {
+    "started_at": "2026-12-03T16:15:22.470Z",
+    "completed_at": "2026-12-03T16:15:25.388Z",
+    "duration_ms": 2918,
+    "measurement": "hook_wall_clock"
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "model_calls": 0,
+    "measurement": "known-zero"
+  },
+  "telemetry": {
+    "schemaVersion": "mimosa-gate-telemetry/v1",
+    "profile": "gate",
+    "operation": "Stop",
+    "outcome": "partial/INCONCLUSIVE",
+    "latencyMs": 2918,
+    "peakMemoryBytes": 113537024,
+    "memoryMeasurement": "max-observed-process-rss",
+    "scannedFiles": 0,
+    "cache": {
+      "hits": 0,
+      "misses": 0,
+      "measurement": "not-applicable"
+    },
+    "denyCount": 0,
+    "tokens": {
+      "input": 0,
+      "output": 0,
+      "total": 0,
+      "modelCalls": 0,
+      "measurement": "known-zero"
+    }
+  },
+  "finding_count": 0,
+  "rewake_finding_count": 0,
+  "evidence_boundary": {
+    "scan": "candidate",
+    "static_fix_verification": "observed_static_only",
+    "runtime_verification": "not_performed"
+  },
+  "finding_events": [
+    {
+      "finding_id": "mimosa-7bbb997cf067b6cca5d446f0",
+      "file": "apps/desktop/electron/main.ts",
+      "line": 128,
+      "rule_id": "security",
+      "severity": "high",
+      "category": "命令注入",
+      "status": "blocked",
+      "decision": "deny",
+      "at": "2026-12-03T14:47:25.374Z",
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "source": "semgrep",
+        "evidence_hash": "db59af676a565a7bd81d6961bfaf43ae92bcf769aa5404e46f6d7de5b70751d6",
+        "runtime_oracle": false
+      }
+    },
+    {
+      "finding_id": "mimosa-7bbb997cf067b6cca5d446f0",
+      "file": "apps/desktop/electron/main.ts",
+      "line": 128,
+      "rule_id": "security",
+      "severity": "high",
+      "category": "命令注入",
+      "status": "fixed_candidate",
+      "decision": "repair_observed",
+      "at": "2026-12-03T14:49:08.453Z",
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "source": "semgrep",
+        "evidence_hash": "db59af676a565a7bd81d6961bfaf43ae92bcf769aa5404e46f6d7de5b70751d6",
+        "candidate_before_evidence_hash": "db59af676a565a7bd81d6961bfaf43ae92bcf769aa5404e46f6d7de5b70751d6",
+        "post_change_evidence_hash_at_previous_location": "7521ec4f5b126d04fdc998e4e3096c43b784c8391092d28e0d5de67402679876",
+        "runtime_oracle": false,
+        "verification": {
+          "method": "mimosa-posttool-static-rescan",
+          "finding_absent": true,
+          "runtime_oracle": false
+        }
+      }
+    },
+    {
+      "finding_id": "mimosa-7bbb997cf067b6cca5d446f0",
+      "file": "apps/desktop/electron/main.ts",
+      "line": 128,
+      "rule_id": "security",
+      "severity": "high",
+      "category": "命令注入",
+      "status": "static_verified",
+      "decision": "static_rescan_passed",
+      "at": "2026-12-03T14:49:08.453Z",
+      "evidence": {
+        "kind": "static_scan",
+        "boundary": "observed",
+        "producer": "deterministic",
+        "source": "semgrep",
+        "evidence_hash": "db59af676a565a7bd81d6961bfaf43ae92bcf769aa5404e46f6d7de5b70751d6",
+        "candidate_before_evidence_hash": "db59af676a565a7bd81d6961bfaf43ae92bcf769aa5404e46f6d7de5b70751d6",
+        "post_change_evidence_hash_at_previous_location": "7521ec4f5b126d04fdc998e4e3096c43b784c8391092d28e0d5de67402679876",
+        "runtime_oracle": false,
+        "verification": {
+          "method": "mimosa-posttool-static-rescan",
+          "finding_absent": true,
+          "runtime_oracle": false
+        }
+      }
+    },
+    {
+      "finding_id": "mimosa-45a69426360c9ba68f7ed447",
+      "file": "apps/desktop/electron/main.ts",
+      "line": 25498,
+      "rule_id": "security",
+      "severity": "high",
+      "category": "弱随机数",
+      "status": "candidate",
+      "decision": "advisory",
+      "at": "2026-12-03T14:49:09.675Z",
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "source": "semgrep",
+        "evidence_hash": "c290367821a67f6f490c8dee014a194954a93d7b8cb86fa5e5b93bf884a585ef",
+        "runtime_oracle": false
+      }
+    }
+  ],
+  "findings": [],
+  "artifacts": {
+    "immutable_report": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228-20261203T161525388Z-3872-f9a098b6171c.json",
+    "latest_report": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228.json",
+    "history_summary": ".mimosa/history/run-20261203T161525388Z-3872-f9a098b6171c.json"
+  }
+}

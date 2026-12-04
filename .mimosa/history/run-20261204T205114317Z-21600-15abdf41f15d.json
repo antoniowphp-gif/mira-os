@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "mimosa-finding-history/v1",
+  "runId": "20261204T205114317Z-21600-15abdf41f15d",
+  "runStatus": "inconclusive",
+  "errors": [
+    "scan:apps/desktop/src/components/layout/shell/Sidebar.tsx: scanner_failed: spawnSync C:\\nvm4w\\nodejs\\node.exe ETIMEDOUT",
+    "supply-chain-check:.: stop_budget_exhausted: focused supply-chain check was not run before the gate budget"
+  ],
+  "target": ".",
+  "revision": "4684714ee133794cdbb86630e42b7d93447fb2e2",
+  "diffHash": "af21b0e56d209487ff1de2faf80de545930c6842132e8e7bbc845938592f8162",
+  "rulesVersion": "unavailable",
+  "recordedAt": "2026-12-04T20:51:14.317Z",
+  "timing": {
+    "startedAt": "2026-12-04T20:51:10.960Z",
+    "completedAt": "2026-12-04T20:51:14.317Z",
+    "durationMs": 3357
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "modelCalls": 0,
+    "measurement": "known-zero"
+  },
+  "findings": {
+    "total": 0,
+    "bySeverity": {},
+    "byStatus": {}
+  },
+  "coverage": {
+    "status": "partial",
+    "reasonCounts": {
+      "scanner_failed": 1,
+      "stop_budget_exhausted": 1,
+      "project_check_failed": 2
+    }
+  },
+  "evidenceBoundary": "static_only",
+  "immutableReport": ".mimosa/reports/task-review-sess_0573e207-6c0d-4f5d-8bcb-073807ca2228-20261204T205114317Z-21600-15abdf41f15d.json"
+}

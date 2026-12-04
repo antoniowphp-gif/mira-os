@@ -12,8 +12,8 @@ import type {
   SubagentRunRecord,
   TurnResultRecord,
   WorkspaceRecord,
-} from "@holaboss/runtime-state-store";
-import { utcNowIso } from "@holaboss/runtime-state-store";
+} from "@miraos/runtime-state-store";
+import { utcNowIso } from "@miraos/runtime-state-store";
 
 import {
   buildRunCompletedEvent,
@@ -66,7 +66,7 @@ import {
 } from "./workspace-skills.js";
 import { RuntimeAgentToolsService } from "./runtime-agent-tools.js";
 
-const RETRY_CONTINUATION_PROMPT_HEADER = "[Holaboss Retry Continuation v1]";
+const RETRY_CONTINUATION_PROMPT_HEADER = "[MiraOS Retry Continuation v1]";
 const RUNTIME_EXEC_CONTEXT_KEY = "_sandbox_runtime_exec_v1";
 const RUNTIME_EXEC_MODEL_PROXY_API_KEY_KEY = "model_proxy_api_key";
 const RUNTIME_EXEC_SANDBOX_ID_KEY = "sandbox_id";
@@ -99,7 +99,7 @@ const PI_SESSION_MANAGER_MODULE_PATH = path.join(
   "core",
   "session-manager.js",
 );
-const PI_SESSION_DIR_RELATIVE = path.join(".holaboss", "pi-sessions");
+const PI_SESSION_DIR_RELATIVE = path.join(".miraos", "pi-sessions");
 /**
  * Ceiling on relay POSTs queued but not yet sent. Each has its own 2s abort
  * budget and they are serialized to preserve ordering, so an unreachable
@@ -321,7 +321,7 @@ function nonEmptyString(value: unknown): string | null {
  * that graph with require conditions and fails with
  * ERR_PACKAGE_PATH_NOT_EXPORTED -- which took out every code path below
  * (session snapshots, leaf state, provider-termination recovery) whenever the
- * runtime ran under tsx, i.e. the test suite and the `hola` CLI.
+ * runtime ran under tsx, i.e. the test suite and the `mira` CLI.
  *
  * Loaded once here as ESM so every caller can stay synchronous.
  */
@@ -346,7 +346,7 @@ function resolvePiLiveSessionDir(workspaceDir: string): string {
 /**
  * The default working directory for General (non-project) sessions: the
  * runtime's managed workspace root (`<userData>/sandbox-host/workspace`,
- * i.e. {@link RuntimeStateStore.workspaceRoot}). Every harness — Hola
+ * i.e. {@link RuntimeStateStore.workspaceRoot}). Every harness — Mira
  * included — runs from here for General chats.
  *
  * Deliberately the workspace ROOT, not the per-workspace metadata dir
@@ -721,11 +721,11 @@ async function postWorkspaceAgentRunRequest(params: {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     "X-API-Key": authToken,
-    "X-Holaboss-User-Id": userId,
+    "X-MiraOS-User-Id": userId,
   };
   const sandboxId = params.runtimeBinding.sandboxId.trim();
   if (sandboxId) {
-    headers["X-Holaboss-Sandbox-Id"] = sandboxId;
+    headers["X-MiraOS-Sandbox-Id"] = sandboxId;
   }
 
   const controller = new AbortController();
@@ -878,7 +878,7 @@ function writebackModelContext(params: {
  *      a different harness than the session runs under — a `pi` row created from
  *      the workspace default at session-create, or a pi session-file left by a
  *      checkpoint/compaction run. Letting the binding win made claude-code
- *      sessions silently run on Hola.
+ *      sessions silently run on Mira.
  *   2. binding.harness — only when the session harness is the "pi" default /
  *      unset. Channel (IM) conversations create their session WITHOUT a harness
  *      (so it defaults to pi) and stash the connection's real choice on the
@@ -1393,7 +1393,7 @@ function instructionWithInlineBackgroundUpdates(params: {
  * Fold ambient app/surface context into the turn instruction WITHOUT it ever
  * appearing in the displayed/persisted user message. The desktop sends this in
  * `payload.context.app_context_text` (the "the user currently has <app> open …"
- * block + the app's MCP tool hint) so the agent can copilot the open HolaApp,
+ * block + the app's MCP tool hint) so the agent can copilot the open MiraApp,
  * while the visible bubble stays exactly what the user typed. Mirrors how the
  * inline-background-update and platform-hint augmentations enrich the agent's
  * instruction from `payload.context` while `insertSessionMessage` persists only
@@ -1428,7 +1428,7 @@ function instructionWithIssueAssignmentContext(params: {
 const IM_SURFACE_LIMITS =
   "This chat cannot show UI cards or buttons and cannot run browser sign-in/OAuth flows. " +
   "When something requires one — like connecting an integration — say so directly and ask the user " +
-  "to do it in the Holaboss desktop app (Settings → Integrations), then continue once it's done. " +
+  "to do it in the MiraOS desktop app (Settings → Integrations), then continue once it's done. " +
   "Never promise to complete such a step from this chat.";
 
 const IM_PLAIN_TEXT_NOTE =
@@ -1440,7 +1440,7 @@ const IM_MARKDOWN_LIGHT_NOTE =
 
 function imPlatformHint(surfaceName: string, formattingNote: string): string {
   return (
-    `You are replying inside ${surfaceName}, a messaging app — not the Holaboss desktop app. ` +
+    `You are replying inside ${surfaceName}, a messaging app — not the MiraOS desktop app. ` +
     `Keep replies short and conversational. ${formattingNote} ${IM_SURFACE_LIMITS}`
   );
 }
@@ -3892,7 +3892,7 @@ export async function processClaimedInput(params: {
     //      than the session runs under — e.g. a `pi` row created from the
     //      workspace default at session-create, or a pi session-file left by a
     //      checkpoint/compaction run — so it must NOT override an explicit
-    //      session choice, or a claude-code session silently runs on Hola.
+    //      session choice, or a claude-code session silently runs on Mira.
     //   2. binding.harness — used only when the session harness is the "pi"
     //      default / unset. Channel (IM) conversations create their session
     //      WITHOUT a harness (so session.harnessId defaults to pi) and stash the
@@ -3924,11 +3924,24 @@ export async function processClaimedInput(params: {
     // separately so workspace metadata stays loadable regardless of where the
     // agent is running.
     const workspaceDir = store.workspaceDir(record.workspaceId);
-    const agentCwd = resolveSessionRunCwd({
-      store,
-      workspaceId: record.workspaceId,
-      session,
-    });
+    // A run bound to an SSH workspace takes its cwd from the queued input: that
+    // path is the working directory the user picked ON THE HOST, so resolving it
+    // from local projects would hand the agent a local path and silently edit
+    // this machine instead of the remote one.
+    const remoteTarget = isRecord(record.payload.remote_ssh)
+      ? record.payload.remote_ssh
+      : null;
+    const remoteCwd =
+      remoteTarget && nonEmptyString(record.payload.remote_agent_cwd)
+        ? nonEmptyString(record.payload.remote_agent_cwd)
+        : "";
+    const agentCwd = remoteCwd
+      ? remoteCwd
+      : resolveSessionRunCwd({
+          store,
+          workspaceId: record.workspaceId,
+          session,
+        });
     // Both General (workspace root) and Project sessions run in a controlled
     // dir → scan the whole tree for outputs. The os.homedir() check is a
     // defensive fallback for any legacy caller still running from bare HOME:
@@ -4099,7 +4112,7 @@ export async function processClaimedInput(params: {
       workspaceId: record.workspaceId,
       sessionId: record.sessionId,
     });
-    // A HolaApp-owned session confines the whole run to strictly that app's MCP.
+    // A MiraApp-owned session confines the whole run to strictly that app's MCP.
     // Stamp its owning app id so ts-runner can scope tools/servers/skills to it.
     const owningAppScope = optionalString(ownerSessionRecord?.owningAppId);
     if (owningAppScope) {
@@ -4107,7 +4120,7 @@ export async function processClaimedInput(params: {
     }
     // Org-owned sessions: the session's org (stamped at creation) bills every run
     // in it — NOT the live runtime-config org. Threaded into the exec context so
-    // resolveModelClientConfig sets X-Holaboss-Org-Id from the session, so a
+    // resolveModelClientConfig sets X-MiraOS-Org-Id from the session, so a
     // mid-work org switch (or a second session in another org) attributes
     // correctly. Null org → resolveModelClientConfig falls back to the config.
     const sessionOrgId = optionalString(ownerSessionRecord?.orgId);
@@ -4241,6 +4254,7 @@ export async function processClaimedInput(params: {
       // The runner derives workspace_dir from workspace_id itself (it's the
       // workspace's metadata root), but only the api-server knows the
       // session's project_id and therefore the agent's actual cwd.
+      // For a remote_ssh run this path names a directory ON THE HOST.
       agent_cwd: agentCwd,
       session_id: record.sessionId,
       session_kind: sessionKind,
@@ -4253,6 +4267,13 @@ export async function processClaimedInput(params: {
       thinking_value: record.payload.thinking_value ?? null,
       harness_timeout_seconds: harnessTimeoutSeconds,
       debug: false,
+      // Present only when the conversation is bound to an SSH workspace. The
+      // harness then runs every coding tool on that host, with agent_cwd as a
+      // path there. Forwarded from the queued input so credentials live only
+      // for the duration of this run.
+      ...(record.payload.remote_ssh
+        ? { remote_ssh: record.payload.remote_ssh }
+        : {}),
     };
     const baseRunnerInstruction = instruction;
     const synthesizedRequestSnapshotFingerprint =

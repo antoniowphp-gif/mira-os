@@ -21,11 +21,11 @@ import {
   piMcpToolCachePath,
 } from "./pi-mcp-tool-cache-path.js";
 
-test("piMcpToolCachePath lands under <workspace>/.holaboss/state", () => {
+test("piMcpToolCachePath lands under <workspace>/.miraos/state", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "hb-mcp-cache-path-"));
   assert.equal(
     piMcpToolCachePath(dir),
-    path.join(dir, ".holaboss", "state", PI_MCP_TOOL_CACHE_FILE),
+    path.join(dir, ".miraos", "state", PI_MCP_TOOL_CACHE_FILE),
   );
 });
 

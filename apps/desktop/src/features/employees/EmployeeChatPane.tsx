@@ -109,8 +109,8 @@ export function EmployeeChatPane({
     stop,
   } = useEmployeeChat(employeeId, threadId, isNew);
 
-  // The employee's identity avatar (bg color + emoji, or the Holaboss brand mark for
-  // the preset "Hola") — brands every assistant turn instead of the harness/workspace-
+  // The employee's identity avatar (bg color + emoji, or the MiraOS brand mark for
+  // the preset "Mira") — brands every assistant turn instead of the harness/workspace-
   // seeded face the local agent uses.
   const { data: roster } = useHolaEmployees();
   const assistantEmployee = useMemo(

@@ -7,7 +7,7 @@ import type { AutomationExample } from "@/components/panes/automationExamples";
 /**
  * Example preview — shows what the automation would produce before anything
  * is created or a chat turn is spent. "Set up" hands off to the prefilled
- * manual create dialog; "Customize with Hola" is the conversational path.
+ * manual create dialog; "Customize with Mira" is the conversational path.
  */
 export function AutomationExamplePreviewDialog({
   example,
@@ -80,7 +80,7 @@ export function AutomationExamplePreviewDialog({
                   onClick={() => onCustomizeWithHola(example)}
                 >
                   <MessageCircle className="size-3.5" />
-                  Customize with Hola
+                  Customize with Mira
                 </Button>
                 <div className="flex items-center gap-2">
                   <Button

@@ -6,6 +6,7 @@ import {
   Feather,
   FileText,
   FolderOpen,
+  GitBranch,
   Info,
   MoreHorizontal,
   Plus,
@@ -15,6 +16,7 @@ import {
   Store,
   Trash2,
 } from "@/components/ui/icons";
+import { GithubSkillImportDialog } from "@/components/panes/GithubSkillImportDialog";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
@@ -104,6 +106,7 @@ export function SkillsPane({
   const [pendingDelete, setPendingDelete] =
     useState<WorkspaceSkillRecordPayload | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [githubImportOpen, setGithubImportOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const skills = data?.skills ?? [];
@@ -354,6 +357,7 @@ export function SkillsPane({
   }
 
   return (
+    <>
     <div className="flex h-full min-h-0">
       {/* Left rail — skill index */}
       <aside className="flex w-72 shrink-0 flex-col border-r border-border bg-background">
@@ -401,7 +405,7 @@ export function SkillsPane({
               ) : null}
             </>
           )}
-          {onCreateSkill || onBrowse ? (
+          {onCreateSkill || onBrowse || workspaceId ? (
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label="Add a skill"
@@ -420,6 +424,12 @@ export function SkillsPane({
                   <DropdownMenuItem onClick={onCreateSkill}>
                     <Sparkles className="text-muted-foreground" />
                     Create with agent
+                  </DropdownMenuItem>
+                ) : null}
+                {workspaceId ? (
+                  <DropdownMenuItem onClick={() => setGithubImportOpen(true)}>
+                    <GitBranch className="text-muted-foreground" />
+                    Import from GitHub
                   </DropdownMenuItem>
                 ) : null}
               </DropdownMenuContent>
@@ -555,6 +565,15 @@ export function SkillsPane({
         onConfirm={() => void handleConfirmDelete()}
       />
     </div>
+    <GithubSkillImportDialog
+      open={githubImportOpen}
+      onOpenChange={setGithubImportOpen}
+      onImported={async () => {
+        setActionError(null);
+        await handleRefresh();
+      }}
+    />
+    </>
   );
 }
 

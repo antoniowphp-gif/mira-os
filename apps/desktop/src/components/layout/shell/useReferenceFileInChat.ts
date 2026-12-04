@@ -5,7 +5,10 @@ import {
   resolveExplorerAttachmentKind,
 } from "@/lib/attachmentDrag";
 import { fileNameFromPath } from "./state/internalTabs";
-import { chatExplorerAttachmentRequestAtom } from "./state/ui";
+import {
+  chatExplorerAttachmentRequestAtom,
+  nextSessionOpenRequestKey,
+} from "./state/ui";
 
 /**
  * Drop a workspace file into the chat composer as a removable reference
@@ -39,7 +42,7 @@ export function useReferenceFileInChat() {
       // ChatPane's last-handled key, silently dropping the reference.
       setExplorerAttachmentRequest({
         files: [payload],
-        requestKey: Date.now(),
+        requestKey: nextSessionOpenRequestKey(),
       });
     },
     [setExplorerAttachmentRequest],

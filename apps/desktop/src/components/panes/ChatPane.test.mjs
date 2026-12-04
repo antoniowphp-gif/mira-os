@@ -44,16 +44,16 @@ test("chat pane surfaces workspace activation errors before generic app-starting
   );
 });
 
-test("chat model picker hides holaboss models while signed out and only marks them pending after sign-in", async () => {
+test("chat model picker hides miraos models while signed out and only marks them pending after sign-in", async () => {
   const source = await readFile(sourcePath, "utf8");
 
   assert.match(
     source,
-    /filter\(\s*\(providerGroup\) =>\s*isSignedIn \|\| !isHolabossProviderId\(providerGroup\.providerId\),?\s*\)/,
+    /filter\(\s*\(providerGroup\) =>\s*isSignedIn \|\| !isMiraOSProviderId\(providerGroup\.providerId\),?\s*\)/,
   );
   assert.match(
     source,
-    /pending:\s*isSignedIn &&\s*isHolabossProviderId\(providerGroup\.providerId\)\s*&&\s*!holabossProxyModelsAvailable/,
+    /pending:\s*isSignedIn &&\s*isMiraOSProviderId\(providerGroup\.providerId\)\s*&&\s*!miraosProxyModelsAvailable/,
   );
   assert.match(source, /disabled: providerGroup\.pending/);
   assert.match(
@@ -66,7 +66,7 @@ test("chat model picker hides holaboss models while signed out and only marks th
   );
 });
 
-test("chat model picker still renders pending signed-in holaboss options without collapsing back to provider setup", async () => {
+test("chat model picker still renders pending signed-in miraos options without collapsing back to provider setup", async () => {
   const source = await readFile(sourcePath, "utf8");
 
   assert.match(await readSourceFile("components/panes/ChatPane/Composer/ModelCombobox.tsx"), /const displayLabel =[\s\S]*selectedModelLabel \|\| "Select model"/);
@@ -85,7 +85,7 @@ test("chat pane shows provider setup CTA when no chat models are available", asy
   assert.match(source, /No models available\. Configure a provider to start chatting\./);
   assert.match(
     source,
-    /const requiresModelProviderSetup =\s*!hasConfiguredProviderCatalog && !holabossProxyModelsAvailable;/,
+    /const requiresModelProviderSetup =\s*!hasConfiguredProviderCatalog && !miraosProxyModelsAvailable;/,
   );
   assert.match(
     source,
@@ -114,7 +114,7 @@ test("chat pane shows provider setup CTA when no chat models are available", asy
   assert.doesNotMatch(source, /if \(!resolvedUserId\) \{/);
 });
 
-test("chat pane falls back to provider setup instead of holaboss pending state when signed out", async () => {
+test("chat pane falls back to provider setup instead of miraos pending state when signed out", async () => {
   const source = await readFile(sourcePath, "utf8");
 
   assert.match(
@@ -127,7 +127,7 @@ test("chat pane falls back to provider setup instead of holaboss pending state w
   );
   assert.match(
     source,
-    /const requiresModelProviderSetup =\s*!hasConfiguredProviderCatalog && !holabossProxyModelsAvailable;/,
+    /const requiresModelProviderSetup =\s*!hasConfiguredProviderCatalog && !miraosProxyModelsAvailable;/,
   );
 });
 
@@ -140,7 +140,10 @@ test("chat pane preserves the Auto model preference when configured providers ar
   );
   assert.match(
     source,
-    /const resolvedChatModel = hasConfiguredProviderCatalog[\s\S]*effectiveChatModelPreference === CHAT_MODEL_USE_RUNTIME_DEFAULT[\s\S]*runtimeDefaultModelAvailable[\s\S]*runtimeDefaultModel/,
+    // The direct resolution is `resolvedChatModelDirect`; `resolvedChatModel`
+    // then falls back to the last good token when a catalog refresh is briefly
+    // empty. Assert the direct branch so the Auto-preference semantics stay put.
+    /const resolvedChatModelDirect = hasConfiguredProviderCatalog[\s\S]*effectiveChatModelPreference === CHAT_MODEL_USE_RUNTIME_DEFAULT[\s\S]*runtimeDefaultModelAvailable[\s\S]*runtimeDefaultModel/,
   );
 });
 
@@ -652,42 +655,47 @@ test("chat pane groups configured models under provider headings", async () => {
     /modelOptionGroups\.length > 0[\s\S]*\? modelOptionGroups[\s\S]*: \[\{ label: "", options: modelOptions }\]/,
   );
   assert.match(await readSourceFile("components/panes/ChatPane/Composer/ModelCombobox.tsx"), /group\.label \? \(/);
-  assert.match(source, /text-\[10px\] font-medium uppercase text-muted-foreground/);
+  assert.match(
+    await readSourceFile("components/panes/ChatPane/Composer/ModelCombobox.tsx"),
+    /text-\[10px\] font-medium uppercase text-foreground\/40/,
+  );
   assert.doesNotMatch(source, /filteredOptions\.map/);
 });
 
-test("chat pane does not suppress claude options for the holaboss proxy fallback path", async () => {
+test("the model picker advertises only what the configured provider reports", async () => {
   const source = await readFile(sourcePath, "utf8");
-  // CHAT_MODEL_PRESETS lives in ChatPane/constants.ts (re-exported into
-  // index.tsx). Read it from there so the regex isn't silently matching
-  // the empty string when the constant block isn't inlined here.
   const constantsSource = await readFile(
     path.join(__dirname, "ChatPane", "constants.ts"),
     "utf8",
   );
-  const presetBlock =
-    constantsSource.match(/const CHAT_MODEL_PRESETS = \[[\s\S]*?\] as const;/)
-      ?.[0] ?? "";
 
-  // Claude IS expected in CHAT_MODEL_PRESETS now — the fallback list should
-  // surface both GPT and Claude families so users without a working holaboss
-  // proxy still see their full provider options. The original "don't
-  // suppress claude" intent (no isClaudeChatModel filter) is still enforced
-  // by the !isClaudeChatModel doesNotMatch assertions below.
-  assert.match(presetBlock, /anthropic\/claude-/);
-  assert.match(presetBlock, /openai\/gpt-/);
+  // A hard-coded GPT/Claude fallback made the picker list models the user could
+  // not dispatch — a self-hosted gateway with 4 models showed a dozen foreign
+  // ones. The preset list is now intentionally empty so the selector can only
+  // show the configured provider's catalog.
+  assert.match(constantsSource, /export const CHAT_MODEL_PRESETS = \[\] as const;/);
+  assert.doesNotMatch(constantsSource, /anthropic\/claude-opus|openai\/gpt-5\.5/);
+
+  // Label helpers still know about these families (existing saved preferences
+  // must render a readable label), and the miraos-proxy suppression stays.
   assert.match(source, /normalized\.startsWith\("google\/"\)/);
   assert.match(source, /normalized\.startsWith\("gemini-"\)/);
   assert.match(
     source,
-    /const runtimeDefaultModelAvailable =[\s\S]*hasConfiguredProviderCatalog[\s\S]*visibleConfiguredProviderModelGroups\.some\([\s\S]*model\.token\.trim\(\) === runtimeDefaultModel[\s\S]*\)[\s\S]*: holabossProxyModelsAvailable \|\|[\s\S]*!isHolabossProxyModel\(runtimeDefaultModel\)\);/,
+    /miraosProxyModelsAvailable \|\| !isMiraOSProxyModel\(model\)/,
+  );
+  assert.doesNotMatch(source, /function isClaudeChatModel\(model: string\)/);
+  assert.doesNotMatch(source, /isUnsupportedMiraOSProxyModel\(/);
+  assert.match(
+    source,
+    /const runtimeDefaultModelAvailable =[\s\S]*hasConfiguredProviderCatalog[\s\S]*visibleConfiguredProviderModelGroups\.some\([\s\S]*model\.token\.trim\(\) === runtimeDefaultModel[\s\S]*\)[\s\S]*: miraosProxyModelsAvailable \|\|[\s\S]*!isMiraOSProxyModel\(runtimeDefaultModel\)\);/,
   );
   assert.match(
     source,
-    /holabossProxyModelsAvailable \|\| !isHolabossProxyModel\(model\)/,
+    /miraosProxyModelsAvailable \|\| !isMiraOSProxyModel\(model\)/,
   );
   assert.doesNotMatch(source, /function isClaudeChatModel\(model: string\)/);
-  assert.doesNotMatch(source, /isUnsupportedHolabossProxyModel\(/);
+  assert.doesNotMatch(source, /isUnsupportedMiraOSProxyModel\(/);
   assert.doesNotMatch(source, /!isClaudeChatModel\(runtimeDefaultModel\)/);
   assert.doesNotMatch(source, /!isClaudeChatModel\(model\) &&/);
 });
@@ -891,7 +899,7 @@ test("chat pane keeps main-session controls without a sessions button", async ()
   assert.match(source, /const \[localSessionOpenRequest, setLocalSessionOpenRequest\] =\s*useState<ChatPaneSessionOpenRequest \| null>\(null\);/);
   assert.match(
     source,
-    /const \[input, setInput\] = useState\(\(\) => composerDraftText\);/,
+    /const \[input, setInput\] = useState\(\s*\(\) =>\s*composerDraftCache\.get\(\(selectedWorkspaceId \|\| ""\)\.trim\(\)\)\s*\?\?\s*composerDraftText,\s*\);/,
   );
   assert.match(
     source,
@@ -912,7 +920,7 @@ test("chat pane keeps main-session controls without a sessions button", async ()
   );
   assert.match(
     source,
-    /useEffect\(\(\) => \{[\s\S]*const normalizedWorkspaceId = \(selectedWorkspaceId \|\| ""\)\.trim\(\);[\s\S]*if \(draftHydrationWorkspaceIdRef\.current === normalizedWorkspaceId\) \{\s*return;\s*\}[\s\S]*draftHydrationWorkspaceIdRef\.current = normalizedWorkspaceId;[\s\S]*skipNextComposerDraftPublishRef\.current = true;[\s\S]*setInput\(\(current\) =>[\s\S]*current === composerDraftText \? current : composerDraftText,[\s\S]*\);[\s\S]*\}, \[composerDraftText, selectedWorkspaceId\]\);/,
+    /useEffect\(\(\) => \{[\s\S]*const normalizedWorkspaceId = \(selectedWorkspaceId \|\| ""\)\.trim\(\);[\s\S]*if \(draftHydrationWorkspaceIdRef\.current === normalizedWorkspaceId\) \{\s*return;\s*\}[\s\S]*draftHydrationWorkspaceIdRef\.current = normalizedWorkspaceId;[\s\S]*skipNextComposerDraftPublishRef\.current = true;[\s\S]*const nextDraft =[\s\S]*composerDraftCache\.get\(normalizedWorkspaceId\) \?\? composerDraftText;[\s\S]*setInput\(\(current\) => \(current === nextDraft \? current : nextDraft\)\);[\s\S]*\}, \[composerDraftText, selectedWorkspaceId\]\);/,
   );
   assert.match(
     source,
@@ -986,9 +994,13 @@ test("chat pane keeps local picker session requests from overriding a newer shel
     source,
     /const lastHandledSessionOpenRequestKeyRef = isExternalSessionOpenRequest\s*\?\s*lastHandledExternalSessionOpenRequestKeyRef\s*:\s*lastHandledLocalSessionOpenRequestKeyRef;/,
   );
+  // The skeleton is ended UNCONDITIONALLY (a cancelled run must still release
+  // the composer gate; `endHistoryLoadSkeleton` is generation-guarded, so it
+  // cannot clear a newer run's skeleton). Consuming the request key stays inside
+  // the cancellation guard — the newer request owns that key.
   assert.match(
     source,
-    /if \(!cancelled\) \{\s*if \(!historyLoaded\) \{\s*cancelHistoryViewportRestore\(\);\s*\}\s*endHistoryLoadSkeleton\(skeletonGeneration\);\s*consumeSessionOpenRequest\(requestKey\);\s*\}/,
+    /if \(!historyLoaded && !cancelled\) \{\s*cancelHistoryViewportRestore\(\);\s*\}\s*endHistoryLoadSkeleton\(skeletonGeneration\);\s*if \(!cancelled\) \{\s*consumeSessionOpenRequest\(requestKey\);\s*\}/,
   );
 });
 
@@ -1044,7 +1056,7 @@ test("chat pane mirrors composer draft text from shell state", async () => {
   );
   assert.match(
     source,
-    /const \[input, setInput\] = useState\(\(\) => composerDraftText\);/,
+    /const \[input, setInput\] = useState\(\s*\(\) =>\s*composerDraftCache\.get\(\(selectedWorkspaceId \|\| ""\)\.trim\(\)\)\s*\?\?\s*composerDraftText,\s*\);/,
   );
   assert.match(
     source,
@@ -1056,7 +1068,7 @@ test("chat pane mirrors composer draft text from shell state", async () => {
   );
   assert.match(
     source,
-    /useEffect\(\(\) => \{[\s\S]*const normalizedWorkspaceId = \(selectedWorkspaceId \|\| ""\)\.trim\(\);[\s\S]*if \(draftHydrationWorkspaceIdRef\.current === normalizedWorkspaceId\) \{\s*return;\s*\}[\s\S]*draftHydrationWorkspaceIdRef\.current = normalizedWorkspaceId;[\s\S]*skipNextComposerDraftPublishRef\.current = true;[\s\S]*setInput\(\(current\) =>[\s\S]*current === composerDraftText \? current : composerDraftText,[\s\S]*\);[\s\S]*\}, \[composerDraftText, selectedWorkspaceId\]\);/,
+    /useEffect\(\(\) => \{[\s\S]*const normalizedWorkspaceId = \(selectedWorkspaceId \|\| ""\)\.trim\(\);[\s\S]*if \(draftHydrationWorkspaceIdRef\.current === normalizedWorkspaceId\) \{\s*return;\s*\}[\s\S]*draftHydrationWorkspaceIdRef\.current = normalizedWorkspaceId;[\s\S]*skipNextComposerDraftPublishRef\.current = true;[\s\S]*const nextDraft =[\s\S]*composerDraftCache\.get\(normalizedWorkspaceId\) \?\? composerDraftText;[\s\S]*setInput\(\(current\) => \(current === nextDraft \? current : nextDraft\)\);[\s\S]*\}, \[composerDraftText, selectedWorkspaceId\]\);/,
   );
   assert.match(
     source,
@@ -1073,9 +1085,12 @@ test("chat pane clears session-open requests only after the history restore flow
     source,
     /let historyLoaded = false;\s*beginHistoryViewportRestore\(\);\s*const skeletonGeneration = beginHistoryLoadSkeleton\(\);/,
   );
+  // The request key is consumed only once the history restore flow settles, and
+  // only by the run that still owns it. The skeleton teardown is unconditional
+  // so a cancelled run cannot leave the composer disabled.
   assert.match(
     source,
-    /finally \{[\s\S]*if \(!cancelled\) \{[\s\S]*if \(!historyLoaded\) \{[\s\S]*cancelHistoryViewportRestore\(\);[\s\S]*\}[\s\S]*endHistoryLoadSkeleton\(skeletonGeneration\);[\s\S]*consumeSessionOpenRequest\(requestKey\);[\s\S]*\}[\s\S]*\}/,
+    /finally \{[\s\S]*endHistoryLoadSkeleton\(skeletonGeneration\);[\s\S]*if \(!cancelled\) \{[\s\S]*consumeSessionOpenRequest\(requestKey\);[\s\S]*\}[\s\S]*\}/,
   );
 });
 
@@ -1118,19 +1133,11 @@ test("chat pane hides restored history until the viewport snaps to the latest me
   assert.match(source, /showHistoryRestoreScreen \? "invisible" : ""/);
 });
 
-test("chat pane shows hosted billing warnings and blocks managed sends when credits are exhausted", async () => {
+test("chat pane does not gate local sends on hosted billing credits", async () => {
   const source = await readFile(sourcePath, "utf8");
 
-  assert.match(source, /useDesktopBilling/);
-  assert.match(source, /selectedManagedProviderGroup\?\.kind === "holaboss_proxy"/);
-  assert.match(source, /hasHostedBillingAccount/);
-  assert.match(source, /Credits are running low\. Add more on web to avoid interruptions\./);
-  assert.match(source, /You're out of credits for managed usage\./);
-  assert.match(source, /Add credits/);
-  assert.match(source, /Manage on web/);
-  assert.match(source, /if \(isOutOfCredits\) \{/);
-  assert.match(source, /void refreshBillingState\(\)\.catch\(\(\) => undefined\);/);
-  assert.doesNotMatch(source, /await window\.electronAPI\.billing\.getOverview\(\)/);
+  assert.doesNotMatch(source, /useDesktopBilling|hasHostedBillingAccount|isOutOfCredits/);
+  assert.doesNotMatch(source, /Credits are running low|out of credits for managed usage/i);
 });
 
 test("chat composer does not submit on enter while IME composition is active", async () => {
@@ -1470,12 +1477,12 @@ test("live assistant turn keeps a plain status placeholder before any trace or o
   assert.match(assistantTurnSource, /\{turnStatusAnchor\}/);
 });
 
-test("main-session assistant turns are labeled as Hola", async () => {
+test("main-session assistant turns are labeled as Mira", async () => {
   const source = await readFile(sourcePath, "utf8");
 
   assert.match(
     source,
-    /const assistantLabel = activeIssue\s*\? "Background agent"\s*: isViewingBoundMainSession\s*\? "Hola"\s*: activeSessionTitle;/,
+    /const assistantLabel = activeIssue\s*\? "Background agent"\s*: isViewingBoundMainSession\s*\? "Mira"\s*: activeSessionTitle;/,
   );
   assert.doesNotMatch(
     source,
@@ -1601,13 +1608,13 @@ test("chat pane exposes a queued message preview hook for dev console inspection
 
   assert.match(
     await readSourceFile("components/panes/ChatPane/constants.ts"),
-    /const QUEUED_MESSAGES_PREVIEW_EVENT =\s*"holaboss:queued-messages-preview-change";/,
+    /const QUEUED_MESSAGES_PREVIEW_EVENT =\s*"miraos:queued-messages-preview-change";/,
   );
-  assert.match(await readSourceFile("components/panes/ChatPane/types.ts"), /__holabossQueuedMessagesPreviewState\?: QueuedSessionInputPreviewDescriptor\[\];/);
-  assert.match(await readSourceFile("components/panes/ChatPane/types.ts"), /__holabossDevQueuedMessagesPreview\?: \{/);
+  assert.match(await readSourceFile("components/panes/ChatPane/types.ts"), /__miraosQueuedMessagesPreviewState\?: QueuedSessionInputPreviewDescriptor\[\];/);
+  assert.match(await readSourceFile("components/panes/ChatPane/types.ts"), /__miraosDevQueuedMessagesPreview\?: \{/);
   assert.match(source, /window\.dispatchEvent\(new CustomEvent\(QUEUED_MESSAGES_PREVIEW_EVENT\)\);/);
   assert.match(source, /function useQueuedSessionInputPreview\(params:/);
-  assert.match(source, /window\.__holabossDevQueuedMessagesPreview = \{/);
+  assert.match(source, /window\.__miraosDevQueuedMessagesPreview = \{/);
   assert.match(
     source,
     /single:\s*\([\s\S]*Draft a concise follow-up after the current run finishes\.[\s\S]*=>/,
@@ -1765,7 +1772,7 @@ test("chat pane suppresses empty synthetic background follow-up failures and kee
 
   assert.match(
     await readSourceFile("components/panes/ChatPane/constants.ts"),
-    /const MAIN_SESSION_EVENT_BATCH_HEADER =\s*"\[Holaboss Main Session Event Batch v1\]";/,
+    /const MAIN_SESSION_EVENT_BATCH_HEADER =\s*"\[MiraOS Main Session Event Batch v1\]";/,
   );
   assert.match(
     await readSourceFile("components/panes/ChatPane/constants.ts"),
@@ -1957,4 +1964,76 @@ test("a failed send restores the composer without overwriting a newer draft", as
   assert.match(source, /let queueAccepted = false;/);
   assert.match(source, /queueAccepted = true;/);
   assert.match(source, /if \(!queueAccepted\) \{/);
+});
+
+test("a transiently empty model catalog never locks the composer or blocks sends", async () => {
+  const source = await readFile(sourcePath, "utf8");
+
+  // Regression: the composer used to gate on model resolution. When a runtime
+  // config refresh briefly reported no provider groups (it is re-read after
+  // every turn), `resolvedChatModel` became "", the input locked, and the user
+  // could type exactly once per page load — the "second message blocked" bug.
+  // Anchor on the declaration and read to the following comment block, since
+  // the initialiser spans several `||` lines that each contain a `;`.
+  const declStart = source.indexOf("const composerBaseDisabledReason =");
+  assert.ok(declStart >= 0, "composerBaseDisabledReason must exist");
+  const declEnd = source.indexOf("// True when no model could be resolved", declStart);
+  const disabledBlock = source.slice(
+    declStart,
+    declEnd > declStart ? declEnd : declStart + 600,
+  );
+  assert.doesNotMatch(
+    disabledBlock,
+    /modelSelectionUnavailableReason/,
+    "model resolution must not disable the composer",
+  );
+
+  // The send path must also allow a turn while a provider is configured: the
+  // runtime knows the provider on disk and resolves the model itself.
+  assert.match(
+    source,
+    /!resolvedChatModel &&\s*\n\s*!hasConfiguredProviderCatalog/,
+  );
+
+  // The last good model is remembered so a momentary empty catalog keeps the
+  // conversation on the model it was already using.
+  assert.match(source, /const lastResolvedModelRef = useRef<string>\(""\)/);
+  assert.match(source, /lastResolvedModelRef\.current = resolvedChatModelDirect/);
+});
+
+test("cancelling a history load releases the composer instead of locking it", async () => {
+  const source = await readFile(sourcePath, "utf8");
+
+  // The bug: `endHistoryLoadSkeleton` was called only `if (!cancelled)`. A newer
+  // run bumps the generation, so the cancelled run's own call is a no-op — and
+  // because the newer run may never start a skeleton, nothing cleared
+  // `isLoadingHistory`. That pinned the composer's disabled reason to
+  // "Loading workspace context…" until the user left the conversation and
+  // re-entered (or opened a brand-new chat, which never loads history).
+  assert.match(
+    source,
+    /function abandonHistoryLoadSkeleton\(\)/,
+  );
+  assert.match(
+    source,
+    /skeletonGenerationRef\.current \+= 1;\s*\n\s*setIsLoadingHistory\(false\);/,
+  );
+
+  // Both history loaders must release the gate from their cleanup. The window is
+  // generous because each cleanup carries an explanatory comment.
+  const cleanups = source.match(
+    /return \(\) => \{\s*\n\s*cancelled = true;[\s\S]{0,600}?abandonHistoryLoadSkeleton\(\);/g,
+  );
+  assert.ok(
+    Array.isArray(cleanups) && cleanups.length >= 2,
+    `both history loaders must abandon their skeleton on cancel (found ${cleanups?.length ?? 0})`,
+  );
+
+  // `endHistoryLoadSkeleton` must be reachable even when cancelled. It is
+  // generation-guarded, so an extra call from a superseded run cannot clear a
+  // newer run's skeleton.
+  assert.match(
+    source,
+    /if \(!historyLoaded && !cancelled\) \{\s*\n\s*cancelHistoryViewportRestore\(\);\s*\n\s*\}\s*\n\s*endHistoryLoadSkeleton\(skeletonGeneration\);/,
+  );
 });

@@ -9,7 +9,7 @@ const RUNTIME_PLATFORM_MAP = new Map([
 ]);
 
 export function resolveRuntimePlatform(options = {}) {
-  const explicitValue = options.explicitPlatform ?? process.env.HOLABOSS_RUNTIME_PLATFORM ?? "";
+  const explicitValue = options.explicitPlatform ?? process.env.MIRAOS_RUNTIME_PLATFORM ?? "";
   const explicitPlatform = String(explicitValue).trim().toLowerCase();
   if (explicitPlatform) {
     const resolved = RUNTIME_PLATFORM_MAP.get(explicitPlatform);
@@ -90,7 +90,8 @@ export function runtimeBundleRequiredPathGroups(runtimePlatform = resolveRuntime
     runtimeBundleNpmRelativePaths(runtimePlatform),
     runtimeBundlePythonRelativePaths(runtimePlatform),
     [path.join("runtime", "metadata.json")],
-    [path.join("runtime", "api-server", "dist", "index.mjs")]
+    [path.join("runtime", "api-server", "dist", "index.mjs")],
+    [path.join("runtime", "api-server", "dist", "worker.mjs")]
   ];
 }
 

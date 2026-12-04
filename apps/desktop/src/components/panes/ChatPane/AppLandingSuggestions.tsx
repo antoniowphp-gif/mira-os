@@ -1,4 +1,4 @@
-import { HolaAppIcon } from "@/components/layout/shell/HolaAppIcon";
+import { MiraAppIcon } from "@/components/layout/shell/MiraAppIcon";
 import { ArrowRight } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import { motion } from "motion/react";
@@ -17,7 +17,7 @@ interface AppLandingSuggestionsProps {
 
 /**
  * The app-tailored counterpart to PersonalizedSuggestions: for a session opened
- * UNDER a HolaApp, the empty state suggests things to do IN that app instead of
+ * UNDER a MiraApp, the empty state suggests things to do IN that app instead of
  * the generic workspace prompts. Content is backend-managed (catalogue
  * `landing.prompts`), so this component is purely presentational.
  */
@@ -62,7 +62,7 @@ export function AppLandingSuggestions({
             whileTap={{ scale: 0.997 }}
           >
             <span className="grid size-5 shrink-0 place-items-center">
-              <HolaAppIcon iconUrl={appIconUrl} sizeClass="size-3.5" title={appTitle} />
+              <MiraAppIcon iconUrl={appIconUrl} sizeClass="size-3.5" title={appTitle} />
             </span>
             <span className="min-w-0 flex-1 truncate text-[13px] text-foreground/85 group-hover:text-foreground">
               {prompt}

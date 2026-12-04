@@ -5,7 +5,7 @@ import type {
   IntegrationTreeRecord,
   RuntimeStateStore,
   SemanticMemoryNodeRecord,
-} from "@holaboss/runtime-state-store";
+} from "@miraos/runtime-state-store";
 
 import {
   ensureWorkspaceIntegrationRootsMigrated,

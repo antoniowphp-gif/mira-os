@@ -1,7 +1,7 @@
-// Hosts a web HolaApp (need-review et al.) as its own center-column pane. The
+// Hosts a web MiraApp (need-review et al.) as its own center-column pane. The
 // page is a remote web app served from `<WEB_APP_BASE_URL>/apps/<holaAppId>`,
 // rendered in a native Electron BrowserView managed by the main process — NOT
-// an iframe — so the host bridge (window.__holabossHost) is available to it.
+// an iframe — so the host bridge (window.__miraosHost) is available to it.
 //
 // This pane is the renderer half: a thin header (title + close) plus a viewport
 // the native surface is positioned over (mirroring BrowserPane). The native
@@ -51,7 +51,7 @@ interface WebAppSurfacePaneProps {
   onClose: () => void;
   /** Drop the surface header (title + refresh + close). Used by first-class
    * native overlays like Home that keep the sidebar as their exit — the
-   * app-chrome header is reserved for HolaApps opened in the center. */
+   * app-chrome header is reserved for MiraApps opened in the center. */
   chromeless?: boolean;
   /** The page reads its `?query`/`#hash` client-side (React Router
    * useSearchParams). When only `path` changes (same holaAppId + url), switch
@@ -94,7 +94,7 @@ export function WebAppSurfacePane({
   // is ready — avoiding a blank/white flash and any stale prior content.
   const [loading, setLoading] = useState(true);
 
-  // Refresh = re-navigate the surface to the same URL. The web HolaApp view is
+  // Refresh = re-navigate the surface to the same URL. The web MiraApp view is
   // keyed by a namespaced surface key (not the raw holaAppId), so the generic
   // appSurface.reload(appId) would miss it — navigateWebApp targets it correctly
   // and reloads the page.
@@ -190,7 +190,7 @@ export function WebAppSurfacePane({
       .catch((err: unknown) => {
         setLoading(false);
         setError(
-          err instanceof Error ? err.message : "Failed to refresh this HolaApp."
+          err instanceof Error ? err.message : "Failed to refresh this MiraApp."
         );
       });
   };
@@ -238,7 +238,7 @@ export function WebAppSurfacePane({
         if (!cancelled) {
           setLoading(false);
           setError(
-            err instanceof Error ? err.message : "Failed to open this HolaApp."
+            err instanceof Error ? err.message : "Failed to open this MiraApp."
           );
         }
       });
@@ -375,7 +375,7 @@ export function WebAppSurfacePane({
           style={{
             // Clear the macOS stoplights + the floating sidebar-expand button that
             // sit at the window's top-left while the sidebar is collapsed (opening a
-            // HolaApp collapses it) — otherwise the app name hides behind them.
+            // MiraApp collapses it) — otherwise the app name hides behind them.
             // Mirrors TopChrome's gutter math.
             paddingLeft: centerFullscreen
               ? reserveStoplightGutter
@@ -400,7 +400,7 @@ export function WebAppSurfacePane({
             </span>
           ) : null}
           <button
-            aria-label="Refresh HolaApp"
+            aria-label="Refresh MiraApp"
             className="window-no-drag ml-auto grid size-6 place-items-center rounded text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
             onClick={handleRefresh}
             type="button"
@@ -408,10 +408,10 @@ export function WebAppSurfacePane({
             <RefreshCw className="size-4" />
           </button>
           {/* Close returns to the chat/workspace view. Without it — now that
-              opening a HolaApp also hides the chat toolbar toggle and collapses
+              opening a MiraApp also hides the chat toolbar toggle and collapses
               the sidebar — the surface has no on-screen exit back to chat. */}
           <button
-            aria-label="Close HolaApp"
+            aria-label="Close MiraApp"
             className="window-no-drag grid size-6 place-items-center rounded text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
             onClick={onClose}
             title="Close"

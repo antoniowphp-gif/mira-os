@@ -1,0 +1,83 @@
+/* MiraOS — the brand-native theme using the chatbot's warm parchment and
+   terracotta palette. The visual change is token-only; theme selection and
+   persistence remain owned by the existing shell settings flow. */
+
+/* Light mode */
+[data-theme="miraos-light"] {
+  --background: #F0ECE0;
+  --foreground: #1A1A18;
+  --card: #F7F3E8;
+  --card-foreground: #1A1A18;
+  --popover: #EAE4D3;
+  --popover-foreground: #1A1A18;
+  --primary: #C96442;
+  --primary-foreground: #FFFFFF;
+  --secondary: #E5DECD;
+  --secondary-foreground: #3D3A35;
+  --muted: #E5E0D6;
+  --muted-foreground: #8A8780;
+  --accent: #EAE4D3;
+  --accent-foreground: #1A1A18;
+  --destructive: #B42318;
+  --destructive-foreground: #FFFFFF;
+  --border: #DCD4C2;
+  --input: #DCD4C2;
+  --ring: #C96442;
+  --chart-1: #C96442;
+  --chart-2: #3F7D4E;
+  --chart-3: #5B5950;
+  --chart-4: #9A9893;
+  --chart-5: #B4563A;
+  --radius: 0.675rem;
+  --sidebar: #EAE4D3;
+  --sidebar-foreground: #1A1A18;
+  --sidebar-primary: #C96442;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #E5DECD;
+  --sidebar-accent-foreground: #3D3A35;
+  --sidebar-border: #DCD4C2;
+  --sidebar-ring: #C96442;
+  --font-serif: Source Serif 4, serif;
+  --font-mono: JetBrains Mono, monospace;
+  --spacing: 0.25rem;
+}
+
+/* Dark mode */
+[data-theme="miraos-dark"] {
+  --background: #2B2A27;
+  --foreground: #EEEEEE;
+  --card: #252420;
+  --card-foreground: #EEEEEE;
+  --popover: #252420;
+  --popover-foreground: #EEEEEE;
+  --primary: #C96442;
+  --primary-foreground: #FFFFFF;
+  --secondary: #2A2A2A;
+  --secondary-foreground: #EEEEEE;
+  --muted: #393937;
+  --muted-foreground: #A3A098;
+  --accent: #2A2A2A;
+  --accent-foreground: #EEEEEE;
+  --destructive: #FFB4A8;
+  --destructive-foreground: #1A1A18;
+  --border: #3B3934;
+  --input: #1E1D1A;
+  --ring: #C96442;
+  --chart-1: #C96442;
+  --chart-2: #8FD19E;
+  --chart-3: #A3A098;
+  --chart-4: #CDC9BE;
+  --chart-5: #B4563A;
+  --radius: 0.675rem;
+  --sidebar: #252420;
+  --sidebar-foreground: #EEEEEE;
+  --sidebar-primary: #C96442;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #2A2A2A;
+  --sidebar-accent-foreground: #EEEEEE;
+  --sidebar-border: #3B3934;
+  --sidebar-ring: #C96442;
+  --font-serif: Source Serif 4, serif;
+  --font-mono: JetBrains Mono, monospace;
+  --spacing: 0.25rem;
+}

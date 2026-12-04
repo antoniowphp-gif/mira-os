@@ -12,6 +12,7 @@ import {
 import {
   ArrowUp,
   Check,
+  ComputerTerminal,
   Feather,
   Folder,
   Image,
@@ -20,6 +21,7 @@ import {
   Play,
   Plug,
   Plus,
+  Server,
   Sparkles,
   Square,
   Store,
@@ -85,6 +87,9 @@ import type {
 import { ModelCombobox } from "./ModelCombobox";
 import { ThinkingValueSelect } from "./ThinkingValueSelect";
 import { HarnessModelPicker } from "@/components/harness/HarnessModelPicker";
+import { RemoteSshConnectDialog } from "@/components/projects/RemoteSshConnectDialog";
+import { RemoteSshWorkspaceDialog } from "@/components/projects/RemoteSshWorkspaceDialog";
+import { useRemoteSshWorkspace } from "@/lib/useRemoteSshWorkspace";
 
 interface ComposerProps {
   input: string;
@@ -112,7 +117,7 @@ interface ComposerProps {
   showModelSelector: boolean;
   /** When the active session is bound to a non-pi harness (claude-code,
    *  codex), the composer renders these instead of ModelCombobox in the
-   *  same toolbar slot. Empty list means pi/Hola mode and the regular
+   *  same toolbar slot. Empty list means pi/Mira mode and the regular
    *  ModelCombobox + provider catalogue takes over. */
   harnessSupportedModels?: HarnessSupportedModelPayload[];
   harnessSelectedModel?: string | null;
@@ -149,6 +154,12 @@ interface ComposerProps {
   /** When provided (a HolaEmployee chat), the Connections submenu lists exactly
    *  these equipped toolkits instead of the global connected-integrations browser. */
   employeeIntegrations?: { slug: string; name: string }[] | null;
+  /**
+   * Called once the user commits a remote working directory, so the shell can
+   * open a fresh chat bound to it. Optional: a composer outside the chat shell
+   * has nowhere to navigate.
+   */
+  onStartRemoteChat?: () => void;
   onRemoveAttachment: (attachmentId: string) => void;
   onPreviewAttachment: (attachment: AttachmentListItem) => void;
   composerEditorRef: RefObject<ComposerEditorHandle | null>;
@@ -308,6 +319,7 @@ export function Composer({
   onRemoveQuotedIntegration,
   onSelectIntegration,
   employeeIntegrations = null,
+  onStartRemoteChat,
   onRemoveAttachment,
   onPreviewAttachment,
   composerEditorRef,
@@ -333,6 +345,10 @@ export function Composer({
   const setImageMode = useSetAtom(imageComposerModeAtom);
   const videoMode = useAtomValue(videoComposerModeAtom);
   const setVideoMode = useSetAtom(videoComposerModeAtom);
+  // SSH remote workspace. SFTP is how files move over the session, not a
+  // separate connection type — so there is no SFTP/FTP entry next to this one.
+  const remoteSsh = useRemoteSshWorkspace();
+  const [remoteSshOpen, setRemoteSshOpen] = useState(false);
   const composerFooterRef = useRef<HTMLDivElement | null>(null);
   const composerActionsRef = useRef<HTMLDivElement | null>(null);
   const composerFooterLayoutSyncFrameRef = useRef<number | null>(null);
@@ -867,6 +883,40 @@ export function Composer({
                   )}
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger className="gap-2.5 rounded-lg px-2.5 py-2 text-[13px]">
+                  <Server className="size-4" />
+                  Remote
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="min-w-[268px] p-1.5">
+                  <DropdownMenuItem
+                    className="gap-2.5 rounded-lg px-2.5 py-2 text-[13px]"
+                    onClick={() => setRemoteSshOpen(true)}
+                  >
+                    <ComputerTerminal className="size-4 text-muted-foreground" />
+                    <span className="flex-1 truncate">
+                      {remoteSsh.session
+                        ? remoteSsh.session.label
+                        : "Connect over SSH…"}
+                    </span>
+                    {remoteSsh.session ? (
+                      <span className="text-[11px] text-muted-foreground">
+                        {remoteSsh.session.username}@
+                        {remoteSsh.session.host}
+                      </span>
+                    ) : null}
+                  </DropdownMenuItem>
+                  {remoteSsh.session ? (
+                    <DropdownMenuItem
+                      className="gap-2.5 rounded-lg px-2.5 py-2 text-[13px]"
+                      onClick={() => void remoteSsh.disconnect()}
+                    >
+                      <X className="size-4 text-muted-foreground" />
+                      Disconnect
+                    </DropdownMenuItem>
+                  ) : null}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
               <DropdownMenuItem
                 className="gap-2.5 rounded-lg px-2.5 py-2 text-[13px]"
                 onClick={() => fileInputRef.current?.click()}
@@ -876,6 +926,29 @@ export function Composer({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <RemoteSshConnectDialog
+            open={remoteSshOpen}
+            onOpenChange={setRemoteSshOpen}
+            boundProfileId={remoteSsh.binding?.profileKey ?? null}
+            onProfileDeleted={remoteSsh.clearBindingForProfile}
+            onConnected={(session, secretPersisted) => {
+              remoteSsh.onConnected(session, secretPersisted);
+            }}
+          />
+          {remoteSsh.session && !remoteSsh.workspacePath ? (
+            <RemoteSshWorkspaceDialog
+              open
+              session={remoteSsh.session}
+              listDirectory={remoteSsh.listDirectory}
+              onSelect={async (path) => {
+                await remoteSsh.selectWorkspacePath(path);
+                // A chosen folder starts the remote conversation: a draft left
+                // over from the local workspace would send the first message to
+                // the wrong machine.
+                onStartRemoteChat?.();
+              }}              onCancel={() => void remoteSsh.disconnect()}
+            />
+          ) : null}
           {imageMode ? <ImageComposerControls /> : null}
           {videoMode ? <VideoComposerControls /> : null}
           </>

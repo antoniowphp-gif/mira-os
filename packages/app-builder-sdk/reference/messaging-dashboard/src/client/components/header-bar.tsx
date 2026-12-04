@@ -1,4 +1,4 @@
-import { Button, StatusDot } from "@holaboss/ui"
+import { Button, StatusDot } from "@miraos/ui"
 import { Plus } from "lucide-react"
 import type { ReactNode } from "react"
 

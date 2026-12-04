@@ -4,7 +4,7 @@ import test from "node:test";
 
 const MAIN_PATH = new URL("./main.ts", import.meta.url);
 
-test("desktop main process installs a macOS status item for Holaboss", async () => {
+test("desktop main process installs a macOS status item for MiraOS", async () => {
   const source = await readFile(MAIN_PATH, "utf8");
 
   assert.match(source, /Tray,/);
@@ -29,8 +29,8 @@ test("desktop main process installs a macOS status item for Holaboss", async () 
 test("desktop packaging bundles the macOS status item template assets", async () => {
   const source = await readFile(new URL("../electron-builder.config.cjs", import.meta.url), "utf8");
 
-  assert.match(source, /from: "resources\/holaStatusTemplate\.png"/);
-  assert.match(source, /to: "holaStatusTemplate\.png"/);
-  assert.match(source, /from: "resources\/holaStatusTemplate@2x\.png"/);
-  assert.match(source, /to: "holaStatusTemplate@2x\.png"/);
+  assert.match(source, /from: "resources\/miraStatusTemplate\.png"/);
+  assert.match(source, /to: "miraStatusTemplate\.png"/);
+  assert.match(source, /from: "resources\/miraStatusTemplate@2x\.png"/);
+  assert.match(source, /to: "miraStatusTemplate@2x\.png"/);
 });

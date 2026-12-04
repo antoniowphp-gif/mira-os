@@ -23,6 +23,14 @@ function run(command, args, options = {}) {
 // Native modules rebuilt against the Electron ABI. node-mac-permissions backs
 // the macOS privacy-permission triggers (CGRequestScreenCaptureAccess etc.) in
 // the main process; better-sqlite3 backs the runtime DB.
+//
+// This must be an EXACT allowlist (`--only`), not `--which-module`. The latter
+// still walks optional dependencies, which drags in every native addon reached
+// transitively — notably `cpu-features` from `ssh2`, whose buildcheck.gypi is
+// missing from the published tarball, so `gyp` fails and the whole predev step
+// aborts before the app can start. `cpu-features` is optional for ssh2 (it
+// requires it inside a try/catch purely to tune cipher throughput), so leaving
+// it unbuilt is correct: ssh2 falls back to pure-JS behaviour.
 const NATIVE_MODULES = ["better-sqlite3", "node-mac-permissions"];
 
 function resignNativeBindings() {
@@ -51,7 +59,7 @@ function resignNativeBindings() {
 run("node", [
   "./node_modules/@electron/rebuild/lib/cli.js",
   "-f",
-  "-w",
+  "-o",
   NATIVE_MODULES.join(","),
 ]);
 resignNativeBindings();

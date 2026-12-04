@@ -1,14 +1,14 @@
-# Releasing Holaboss SDK Packages
+# Releasing MiraOS SDK Packages
 
-This document covers the release process for all `@holaboss/*` npm packages under `sdk/`.
+This document covers the release process for all `@miraos/*` npm packages under `sdk/`.
 
 Currently released from this repo:
-- [`@holaboss/app-sdk`](./app-sdk) — generated TypeScript client, TanStack Query hooks, and Zod schemas for the Holaboss product API
-- [`@holaboss/ui`](./ui) — shared UI primitives used across Holaboss surfaces
+- [`@miraos/app-sdk`](./app-sdk) — generated TypeScript client, TanStack Query hooks, and Zod schemas for the MiraOS product API
+- [`@miraos/ui`](./ui) — shared UI primitives used across MiraOS surfaces
 
 ## Prerequisites
 
-- npm org `@holaboss` registered at [npmjs.com](https://www.npmjs.com)
+- npm org `@miraos` registered at [npmjs.com](https://www.npmjs.com)
 - GitHub repository secret `NPM_TOKEN` configured (see [Setup](#setup) below)
 - GitHub environment `npm-publish` created with required reviewers (recommended)
 
@@ -19,9 +19,9 @@ Currently released from this repo:
 1. Log in to [npmjs.com](https://www.npmjs.com)
 2. Go to **Access Tokens** → **Generate New Token** → **Granular Access Token**
 3. Configure:
-   - **Token name**: `holaboss-oss-github-actions`
+   - **Token name**: `miraos-oss-github-actions`
    - **Expiration**: 365 days (set a calendar reminder to rotate)
-   - **Packages and scopes**: Read and write, scoped to `@holaboss`
+   - **Packages and scopes**: Read and write, scoped to `@miraos`
    - **Organizations**: No access (unless needed)
 4. Copy the token
 
@@ -69,14 +69,14 @@ git push origin main --tags
 We override the default tag format so the workflow can identify which package the tag belongs to. Each package's `.npmrc` carries its own prefix, e.g. `sdk/app-sdk/.npmrc`:
 
 ```
-tag-version-prefix = @holaboss/app-sdk@
+tag-version-prefix = @miraos/app-sdk@
 ```
 
-This makes `npm version patch` produce a tag like `@holaboss/app-sdk@0.1.1` instead of `v0.1.1`.
+This makes `npm version patch` produce a tag like `@miraos/app-sdk@0.1.1` instead of `v0.1.1`.
 
-The `publish-sdk` workflow triggers automatically on tags matching the patterns listed in `.github/workflows/publish-sdk.yml` (e.g. `@holaboss/app-sdk@*`, `@holaboss/ui@*`).
+The `publish-sdk` workflow triggers automatically on tags matching the patterns listed in `.github/workflows/publish-sdk.yml` (e.g. `@miraos/app-sdk@*`, `@miraos/ui@*`).
 
-**Tag format**: `@holaboss/<package>@<semver>` — e.g. `@holaboss/app-sdk@0.1.0`, `@holaboss/ui@0.2.0`
+**Tag format**: `@miraos/<package>@<semver>` — e.g. `@miraos/app-sdk@0.1.0`, `@miraos/ui@0.2.0`
 
 ### Manual release
 
@@ -114,7 +114,7 @@ Tag push or manual trigger
 
 ## Adding a new SDK package
 
-When adding a new package (e.g. `@holaboss/mcp`):
+When adding a new package (e.g. `@miraos/mcp`):
 
 1. Create the package under `sdk/mcp/` following the same structure as one of the existing packages (`sdk/app-sdk/` or `sdk/ui/`)
 2. Add the package name as a new option in `.github/workflows/publish-sdk.yml`:
@@ -131,7 +131,7 @@ When adding a new package (e.g. `@holaboss/mcp`):
    "sdk:mcp:build": "bun --cwd sdk/mcp run build",
    "sdk:mcp:test": "bun --cwd sdk/mcp test"
    ```
-5. Tag and release: `git tag @holaboss/mcp@0.1.0`
+5. Tag and release: `git tag @miraos/mcp@0.1.0`
 
 ## Versioning policy
 
@@ -145,8 +145,8 @@ When adding a new package (e.g. `@holaboss/mcp`):
 ### `npm ERR! 403 Forbidden`
 
 - Verify `NPM_TOKEN` secret is set and not expired
-- Verify the token has write access to the `@holaboss` scope
-- Verify the `@holaboss` npm org exists and your account is an owner
+- Verify the token has write access to the `@miraos` scope
+- Verify the `@miraos` npm org exists and your account is an owner
 
 ### `npm ERR! 402 Payment Required`
 

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { holabossLogoUrl } from "@/lib/assetPaths";
+import { miraosLogoUrl } from "@/lib/assetPaths";
 import { cn } from "@/lib/utils";
 
 /**
@@ -27,7 +27,7 @@ export function WelcomeHero() {
           alt=""
           aria-hidden
           className="size-12 object-contain"
-          src={holabossLogoUrl}
+          src={miraosLogoUrl}
         />
       </div>
     </div>

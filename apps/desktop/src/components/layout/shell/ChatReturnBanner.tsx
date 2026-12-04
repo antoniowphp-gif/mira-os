@@ -16,9 +16,8 @@ const LABELS: Record<WorkspaceOverlay, string> = {
   apps: "Apps",
   members: "Members",
   holaemployee: "HolaEmployee",
-  rewards: "Rewards",
-  holahub: "Discover",
-  "holahub-share": "Share to HolaHub",
+  holahub: "MiraHub",
+  "holahub-share": "Share to MiraHub",
 };
 
 /**

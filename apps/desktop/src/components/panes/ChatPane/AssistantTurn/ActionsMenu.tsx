@@ -8,6 +8,7 @@ import {
   Upload,
 } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
+import { HUB_FEATURES_ENABLED } from "@/lib/hubFeatures";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -77,12 +78,12 @@ export function AssistantTurnActionsMenu({
           )}
         </Button>
       ) : null}
-      {canShare ? (
+      {HUB_FEATURES_ENABLED && canShare ? (
         <Tooltip>
           <TooltipTrigger
             render={
               <Button
-                aria-label="Share to HolaHub"
+                aria-label="Share to MiraHub"
                 className="size-6 rounded-lg text-muted-foreground hover:bg-fg-6 hover:text-foreground"
                 onClick={onShareToHolahub}
                 size="icon-xs"
@@ -93,7 +94,7 @@ export function AssistantTurnActionsMenu({
           >
             <Upload className="size-3.5" strokeWidth={1.9} />
           </TooltipTrigger>
-          <TooltipContent>Share to HolaHub</TooltipContent>
+          <TooltipContent>Share to MiraHub</TooltipContent>
         </Tooltip>
       ) : null}
       {hasOverflowItems ? (

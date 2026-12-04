@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Model picker for CLI harnesses that ship with their own model namespace
- * (claude-code, codex). Same visual language as the Hola ModelCombobox —
+ * (claude-code, codex). Same visual language as the Mira ModelCombobox —
  * brand icon + label rows in the glassy popover — minus search and provider
  * grouping, which a 4-8 entry homogeneous list doesn't need. The raw model
  * id (what the host runner dispatches) lives in the row tooltip.
