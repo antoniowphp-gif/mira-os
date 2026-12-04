@@ -441,7 +441,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.MIRAOS_RELEASES_REPO_TOKEN }}
           RELEASE_TAG: ${{ steps.release_meta.outputs.release_tag }}
-          RELEASE_GH_REPO: ${{ env.MIRAOS_RELEASES_REPO }}
+          RELEASE_GH_REPO: ${{ vars.MIRAOS_RELEASES_REPO || github.repository }}
         run: |
           if [ -z "${GH_TOKEN}" ]; then
             echo "manual release publishing to ${RELEASE_GH_REPO} requires MIRAOS_RELEASES_REPO_TOKEN" >&2
@@ -1003,7 +1003,7 @@ jobs:
       - name: Write packaged config
         env:
           MIRAOS_ENABLE_APP_UPDATES: "1"
-          MIRAOS_RELEASES_REPO: ${{ env.MIRAOS_RELEASES_REPO }}
+          MIRAOS_RELEASES_REPO: ${{ vars.MIRAOS_RELEASES_REPO || github.repository }}
         run: npm --prefix apps/desktop run prepare:packaged-config
 
       - name: Build desktop bundles
@@ -1436,7 +1436,7 @@ jobs:
       MIRAOS_RELEASE_CHANNEL: ${{ needs.ensure-release.outputs.release_channel }}
       PRERELEASE: ${{ inputs.prerelease }}
       SOURCE_GH_REPO: ${{ github.repository }}
-      RELEASE_GH_REPO: ${{ env.MIRAOS_RELEASES_REPO }}
+      RELEASE_GH_REPO: ${{ vars.MIRAOS_RELEASES_REPO || github.repository }}
     steps:
       - name: Checkout release repository helpers
         uses: actions/checkout@v7
