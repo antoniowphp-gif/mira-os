@@ -318,10 +318,11 @@ module.exports = {
     // (the CI copies this to the stable name for publishing, like Windows).
     artifactName: "MiraOS-${version}-${arch}.AppImage",
     desktop: {
-      // `StartupWMClass` lets the window group under the launcher icon instead of
-      // showing a second, unnamed entry in the dock/taskbar.
-      StartupWMClass: "miraos-local",
-      MimeType: "x-scheme-handler/ai.miraos.app;"
+      // `entry` is the .desktop file's key/value map. `StartupWMClass` groups the
+      // window under the launcher icon instead of a second unnamed dock entry.
+      entry: {
+        StartupWMClass: "miraos-local"
+      }
     }
   },
   beforePack: async () => {
