@@ -950,6 +950,105 @@ jobs:
       artifact_only: true
     secrets: inherit
 
+  # Linux desktop. Publishes its AppImage straight onto the release instead of
+  # feeding the combined `publish-release` job: that job's contract is built
+  # around the upstream mac/windows matrix plus a separate Linux *runtime*
+  # bundle, and threading a desktop AppImage through it would mean touching every
+  # asset assertion. A self-contained job gets a Linux build to testers without
+  # risking the existing release path.
+  release-linux-desktop:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    needs: ensure-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ needs.ensure-release.outputs.release_tag }}
+      RELEASE_CHANNEL: ${{ needs.ensure-release.outputs.release_channel }}
+      MIRAOS_RELEASE_CHANNEL: ${{ needs.ensure-release.outputs.release_channel }}
+      # Stable asset name: the updater manifest must point at a name that does
+      # not change between versions, or every release breaks auto-update.
+      STABLE_ASSET_NAME: MiraOS-linux-x64.AppImage
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.ensure-release.outputs.release_ref }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Setup Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Install workspace dependencies
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+        run: bun install --frozen-lockfile
+
+      - name: Install AppImage toolchain
+        # electron-builder shells out to these when wrapping the AppImage.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rpm fakeroot
+
+      - name: Stage the Linux runtime
+        timeout-minutes: 25
+        run: npm --prefix apps/desktop run prepare:runtime:local:linux
+
+      - name: Write packaged config
+        env:
+          MIRAOS_ENABLE_APP_UPDATES: "1"
+          MIRAOS_RELEASES_REPO: ${{ env.MIRAOS_RELEASES_REPO }}
+        run: npm --prefix apps/desktop run prepare:packaged-config
+
+      - name: Build desktop bundles
+        run: npm --prefix apps/desktop run build
+
+      - name: Build the AppImage
+        timeout-minutes: 25
+        run: |
+          set -euo pipefail
+          node apps/desktop/scripts/run-electron-builder.mjs --linux AppImage --x64
+
+      - name: Stage the release asset under its stable name
+        id: stage
+        run: |
+          set -euo pipefail
+          # electron-builder writes into a timestamped dir; find the AppImage
+          # rather than reconstructing the path.
+          built="$(find apps/desktop/out -maxdepth 3 -name '*.AppImage' ! -name '*.tar.gz' -print -quit)"
+          if [ -z "${built}" ]; then
+            echo "no AppImage was produced" >&2
+            find apps/desktop/out -maxdepth 3 -type f -name '*' | head -50 >&2
+            exit 1
+          fi
+          mkdir -p release-assets
+          cp "${built}" "release-assets/${STABLE_ASSET_NAME}"
+          # Keep the versioned name too, so a tester can tell builds apart.
+          cp "${built}" "release-assets/$(basename "${built}")"
+          chmod +x "release-assets/${STABLE_ASSET_NAME}"
+          echo "asset=release-assets/${STABLE_ASSET_NAME}" >> "$GITHUB_OUTPUT"
+          ls -lh release-assets
+
+      - name: Publish the AppImage to the release
+        env:
+          GH_TOKEN: ${{ secrets.MIRAOS_RELEASES_REPO_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          repo="${MIRAOS_RELEASES_REPO}"
+          tag="${RELEASE_TAG}"
+          # `--clobber` so a re-run replaces the asset instead of failing on a
+          # name that already exists.
+          gh release upload "${tag}" \
+            "${{ steps.stage.outputs.asset }}" \
+            --repo "${repo}" --clobber
+          echo "published ${{ steps.stage.outputs.asset }} to ${repo}@${tag}"
+
   release-windows-desktop:
     if: ${{ github.event_name == 'workflow_dispatch' }}
     needs: ensure-release

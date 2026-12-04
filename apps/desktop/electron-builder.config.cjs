@@ -301,6 +301,29 @@ module.exports = {
     oneClick: false,
     allowToChangeInstallationDirectory: true
   },
+  linux: {
+    icon: "resources/icon.png",
+    category: "Development",
+    // AppImage only: it runs on any distro without a package manager, which is
+    // what a tester can actually download and launch. .deb/.rpm would need a
+    // per-distro matrix for no extra reach here.
+    target: [
+      {
+        target: "AppImage",
+        arch: ["x64"]
+      }
+    ],
+    // AppImage keeps the version in the filename so testers can tell builds
+    // apart; the update manifest expects a STABLE name, so both are produced
+    // (the CI copies this to the stable name for publishing, like Windows).
+    artifactName: "MiraOS-${version}-${arch}.AppImage",
+    desktop: {
+      // `StartupWMClass` lets the window group under the launcher icon instead of
+      // showing a second, unnamed entry in the dock/taskbar.
+      StartupWMClass: "miraos-local",
+      MimeType: "x-scheme-handler/ai.miraos.app;"
+    }
+  },
   beforePack: async () => {
     if (!fs.existsSync(runtimeBundlePath)) {
       throw new Error(

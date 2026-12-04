@@ -58,7 +58,8 @@
     "packaged:run:dev:verbose": "cross-env MIRAOS_INTERNAL_DEV=1 MIRAOS_VERBOSE_TELEMETRY=1 MIRAOS_DESKTOP_USER_DATA_DIR=miraos-local-packaged npm run packaged:run",
     "packaged:run:prod": "npm run packaged:run",
     "packaged:run:prod:verbose": "cross-env MIRAOS_VERBOSE_TELEMETRY=1 npm run packaged:run",
-    "sync:runtime:bundles": "node scripts/sync-runtime-bundles.mjs"
+    "sync:runtime:bundles": "node scripts/sync-runtime-bundles.mjs",
+    "dist:linux": "npm run prepare:runtime:local:linux && npm run prepare:packaged-config && npm run build && node scripts/run-electron-builder.mjs --linux AppImage --x64"
   },
   "dependencies": {
     "@aiden0z/pptx-renderer": "^1.1.0",
