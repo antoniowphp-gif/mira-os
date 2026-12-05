@@ -610,8 +610,7 @@ jobs:
           retention-days: 1
 
       - name: Prepare release notes
-        if: steps.mac_creds.outputs.skip != 'true'
-        if: ${{ !inputs.artifact_only }}
+        if: ${{ steps.mac_creds.outputs.skip != 'true' && !inputs.artifact_only }}
         id: release_notes
         shell: bash
         run: |
@@ -628,8 +627,7 @@ jobs:
           echo "notes_path=${notes_path}" >> "${GITHUB_OUTPUT}"
 
       - name: Ensure GitHub release exists
-        if: steps.mac_creds.outputs.skip != 'true'
-        if: ${{ !inputs.artifact_only }}
+        if: ${{ steps.mac_creds.outputs.skip != 'true' && !inputs.artifact_only }}
         env:
           GH_TOKEN: ${{ secrets.MIRAOS_RELEASES_REPO_TOKEN }}
         shell: bash
@@ -645,8 +643,7 @@ jobs:
           fi
 
       - name: Download shared macOS updater manifests
-        if: steps.mac_creds.outputs.skip != 'true'
-        if: ${{ !inputs.artifact_only }}
+        if: ${{ steps.mac_creds.outputs.skip != 'true' && !inputs.artifact_only }}
         id: download_shared_manifests
         env:
           GH_TOKEN: ${{ secrets.MIRAOS_RELEASES_REPO_TOKEN }}
@@ -667,8 +664,7 @@ jobs:
           echo "manifest_dir=${manifest_dir}" >> "${GITHUB_OUTPUT}"
 
       - name: Merge Intel macOS updater manifests with existing release manifests
-        if: steps.mac_creds.outputs.skip != 'true'
-        if: ${{ !inputs.artifact_only }}
+        if: ${{ steps.mac_creds.outputs.skip != 'true' && !inputs.artifact_only }}
         shell: bash
         run: |
           set -euo pipefail
@@ -697,8 +693,7 @@ jobs:
           fi
 
       - name: Upload Intel macOS release assets
-        if: steps.mac_creds.outputs.skip != 'true'
-        if: ${{ !inputs.artifact_only }}
+        if: ${{ steps.mac_creds.outputs.skip != 'true' && !inputs.artifact_only }}
         env:
           GH_TOKEN: ${{ secrets.MIRAOS_RELEASES_REPO_TOKEN }}
         shell: bash
