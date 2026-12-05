@@ -158,6 +158,7 @@ jobs:
         run: bun --filter=@miraos/app-sdk run build
 
       - name: Require mac signing and notarization credentials
+        id: mac_creds
         run: |
           missing=()
           [ -n "${MAC_CERTIFICATE}" ] || missing+=("MAC_CERTIFICATE")
@@ -166,11 +167,18 @@ jobs:
           [ -n "${APPLE_APP_SPECIFIC_PASSWORD}" ] || missing+=("APPLE_APP_SPECIFIC_PASSWORD")
           [ -n "${APPLE_TEAM_ID}" ] || missing+=("APPLE_TEAM_ID")
           if [ "${#missing[@]}" -gt 0 ]; then
+            # Missing signing secrets must not fail the release: the Linux and
+            # Windows jobs publish independently. Skip macOS (built automatically
+            # once the secrets are added) and keep the run green.
             echo "missing required mac release secrets: ${missing[*]}" >&2
-            exit 1
+            echo "skipping Intel macOS build; add the secrets to enable it" >&2
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Prepare mac signing certificate
+        if: steps.mac_creds.outputs.skip != 'true'
         id: prepare_mac_certificate
         shell: bash
         run: |
@@ -220,6 +228,7 @@ jobs:
           fi
 
       - name: Build desktop code for Intel macOS release
+        if: steps.mac_creds.outputs.skip != 'true'
         working-directory: apps/desktop
         shell: bash
         env:
@@ -255,6 +264,7 @@ jobs:
           npm run build
 
       - name: Build signed Intel macOS app bundle
+        if: steps.mac_creds.outputs.skip != 'true'
         id: build_signed_app
         working-directory: apps/desktop
         shell: bash
@@ -288,6 +298,7 @@ jobs:
           echo "app_path=${packaged_app}" >> "${GITHUB_OUTPUT}"
 
       - name: Validate signed Intel macOS app bundle
+        if: steps.mac_creds.outputs.skip != 'true'
         shell: bash
         run: |
           app_path="${{ steps.build_signed_app.outputs.app_path }}"
@@ -311,6 +322,7 @@ jobs:
           done
 
       - name: Notarize signed Intel macOS app bundle
+        if: steps.mac_creds.outputs.skip != 'true'
         working-directory: apps/desktop
         shell: bash
         run: |
@@ -354,6 +366,7 @@ jobs:
           done
 
       - name: Validate notarized Intel macOS app bundle
+        if: steps.mac_creds.outputs.skip != 'true'
         shell: bash
         run: |
           app_path="${{ steps.build_signed_app.outputs.app_path }}"
@@ -393,6 +406,7 @@ jobs:
           xcrun stapler validate "${app_path}"
 
       - name: Build Intel macOS desktop release artifacts from notarized app bundle
+        if: steps.mac_creds.outputs.skip != 'true'
         working-directory: apps/desktop
         shell: bash
         env:
@@ -416,6 +430,7 @@ jobs:
           bash scripts/build-mac-release-artifacts.sh "${app_path}" --x64
 
       - name: Validate Intel macOS auto-update artifacts
+        if: steps.mac_creds.outputs.skip != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -506,6 +521,7 @@ jobs:
           xcrun stapler validate "${extracted_app}"
 
       - name: Validate Intel macOS DMG bundle signing
+        if: steps.mac_creds.outputs.skip != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -565,6 +581,7 @@ jobs:
           xcrun stapler validate "${mounted_app}"
 
       - name: Normalize Intel macOS release asset name
+        if: steps.mac_creds.outputs.skip != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -579,6 +596,7 @@ jobs:
           fi
 
       - name: Upload Intel macOS release artifacts
+        if: steps.mac_creds.outputs.skip != 'true'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ env.DESKTOP_ASSET_PREFIX }}-${{ inputs.release_tag }}
@@ -592,6 +610,7 @@ jobs:
           retention-days: 1
 
       - name: Prepare release notes
+        if: steps.mac_creds.outputs.skip != 'true'
         if: ${{ !inputs.artifact_only }}
         id: release_notes
         shell: bash
@@ -609,6 +628,7 @@ jobs:
           echo "notes_path=${notes_path}" >> "${GITHUB_OUTPUT}"
 
       - name: Ensure GitHub release exists
+        if: steps.mac_creds.outputs.skip != 'true'
         if: ${{ !inputs.artifact_only }}
         env:
           GH_TOKEN: ${{ secrets.MIRAOS_RELEASES_REPO_TOKEN }}
@@ -625,6 +645,7 @@ jobs:
           fi
 
       - name: Download shared macOS updater manifests
+        if: steps.mac_creds.outputs.skip != 'true'
         if: ${{ !inputs.artifact_only }}
         id: download_shared_manifests
         env:
@@ -646,6 +667,7 @@ jobs:
           echo "manifest_dir=${manifest_dir}" >> "${GITHUB_OUTPUT}"
 
       - name: Merge Intel macOS updater manifests with existing release manifests
+        if: steps.mac_creds.outputs.skip != 'true'
         if: ${{ !inputs.artifact_only }}
         shell: bash
         run: |
@@ -675,6 +697,7 @@ jobs:
           fi
 
       - name: Upload Intel macOS release assets
+        if: steps.mac_creds.outputs.skip != 'true'
         if: ${{ !inputs.artifact_only }}
         env:
           GH_TOKEN: ${{ secrets.MIRAOS_RELEASES_REPO_TOKEN }}
