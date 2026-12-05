@@ -1450,13 +1450,23 @@ jobs:
           set -euo pipefail
           repo="${MIRAOS_RELEASES_REPO}"
           tag="${RELEASE_TAG}"
+          # Only the manifest for the channel actually being released exists:
+          # electron-builder writes beta.yml for a beta build and latest.yml for a
+          # stable one, so listing both unconditionally fails the upload with
+          # "no matches found".
+          assets=(
+            "apps/desktop/out/release/${DESKTOP_RELEASE_ASSET_NAME}"
+            "apps/desktop/out/release/${DESKTOP_RELEASE_ASSET_NAME}.blockmap"
+          )
+          for manifest in latest.yml beta.yml; do
+            manifest_path="apps/desktop/out/release/${manifest}"
+            if [ -f "${manifest_path}" ]; then
+              assets+=("${manifest_path}")
+            fi
+          done
           # `--clobber` so a re-run replaces the asset instead of failing on a
           # name that already exists.
-          gh release upload "${tag}" \
-            "apps/desktop/out/release/${DESKTOP_RELEASE_ASSET_NAME}" \
-            "apps/desktop/out/release/${DESKTOP_RELEASE_ASSET_NAME}.blockmap" \
-            "apps/desktop/out/release/latest.yml" \
-            "apps/desktop/out/release/beta.yml" \
+          gh release upload "${tag}" "${assets[@]}" \
             --repo "${repo}" --clobber
           echo "published ${DESKTOP_RELEASE_ASSET_NAME} to ${repo}@${tag}"
 
