@@ -219,10 +219,24 @@ module.exports = {
   directories: {
     output: "out/release"
   },
-  files: [
-    "out/dist/**/*",
-    "out/dist-electron/**/*",
-    "package.json"
+  // NOTE: production node_modules are deliberately NOT listed here. tsup leaves
+  // package.json dependencies external, so main.cjs requires them at runtime
+  // (dotenv, archiver, yaml, better-sqlite3, ...); electron-builder copies that
+  // dependency tree itself, but ONLY while `areNodeModulesHandledExternally` is
+  // false. Returning false from `beforeBuild` flips that flag and silently drops
+  // node_modules altogether — a `files` entry cannot bring them back, because
+  // the main walk always injects `!**/node_modules/**`. That is what shipped
+  // builds dying on first launch with `Cannot find module 'dotenv'`. So: never
+  // use beforeBuild here; skip electron-builder's rebuild with `npmRebuild` and
+  // do the allowlisted native rebuild in `beforePack` (before files are copied).
+  files: ["out/dist/**/*", "out/dist-electron/**/*", "package.json"],
+  npmRebuild: false,
+  // Native addons cannot be loaded from inside an asar archive.
+  asarUnpack: [
+    "node_modules/**/*.node",
+    "node_modules/better-sqlite3/**",
+    "node_modules/sharp/**",
+    "node_modules/@img/**"
   ],
   extraResources,
   asar: true,
@@ -325,16 +339,18 @@ module.exports = {
       }
     }
   },
-  // electron-builder's default rebuild walks EVERY native addon it can reach,
-  // including optional ones. That drags in `cpu-features`, a purely optional
-  // ssh2 dependency (required inside a try/catch to tune cipher throughput)
-  // whose published tarball is missing `buildcheck.gypi` — so `gyp` aborts with
-  // "buildcheck.gypi not found" and the whole packaging step dies before the
-  // AppImage is even started. Leaving it unbuilt is correct: ssh2 falls back to
-  // pure JS. Returning false from beforeBuild tells electron-builder the
-  // node_modules are handled outside of it, which is true — scripts/rebuild-native.mjs
-  // rebuilds the exact allowlist below against the Electron ABI.
-  beforeBuild: async () => {
+  // electron-builder's own rebuild (skipped via `npmRebuild: false`) walks EVERY
+  // native addon it can reach, including optional ones. That drags in
+  // `cpu-features`, a purely optional ssh2 dependency (required inside a
+  // try/catch to tune cipher throughput) whose published tarball is missing
+  // `buildcheck.gypi` — so `gyp` aborts with "buildcheck.gypi not found" and the
+  // whole packaging step dies. Leaving it unbuilt is correct: ssh2 falls back to
+  // pure JS. This allowlist (mirrors scripts/rebuild-native.mjs) rebuilds only
+  // what actually needs the Electron ABI. It runs in `beforePack`, which is
+  // still ahead of the file copy, so the copied .node files are the rebuilt
+  // ones — and unlike `beforeBuild` it does not mark node_modules as externally
+  // handled (see the `files` note above).
+  async beforePack(context) {
     const { rebuild } = await import("@electron/rebuild");
     const packageDirNames = ["better-sqlite3", "node-mac-permissions"];
     const nativeModules = packageDirNames.filter((name) => {
@@ -345,19 +361,15 @@ module.exports = {
         return false;
       }
     });
-    if (nativeModules.length === 0) {
-      return false;
+    if (nativeModules.length > 0) {
+      await rebuild({
+        buildPath: __dirname,
+        electronVersion: require("electron/package.json").version,
+        arch: context.arch === 1 ? "x64" : context.arch === 4 ? "arm64" : process.arch,
+        onlyModules: nativeModules,
+        force: true
+      });
     }
-    await rebuild({
-      buildPath: __dirname,
-      electronVersion: require("electron/package.json").version,
-      arch: process.arch,
-      onlyModules: nativeModules,
-      force: true
-    });
-    return false;
-  },
-  beforePack: async () => {
     if (!fs.existsSync(runtimeBundlePath)) {
       throw new Error(
         `Missing staged runtime bundle at ${runtimeBundlePath}. Run the matching prepare:runtime command before packaging.`

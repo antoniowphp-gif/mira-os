@@ -2,7 +2,7 @@
   "name": "miraos-local",
   "productName": "MiraOS",
   "private": true,
-  "version": "0.1.7-beta",
+  "version": "0.1.9-beta",
   "repository": {
     "type": "git",
     "url": "https://github.com/miraos-ai/MiraOS.git"
