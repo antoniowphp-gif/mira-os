@@ -1865,6 +1865,7 @@ declare global {
 
 	interface MiraOSQueueSessionInputPayload {
 		text: string;
+		response_locale?: string | null;
 		/** Ambient context about the open MiraApp/surface (the "user currently has
 		 * <app> open …" block + the app's MCP tool hint). Sent to the AGENT only —
 		 * the runtime folds it into the turn instruction and never persists it as

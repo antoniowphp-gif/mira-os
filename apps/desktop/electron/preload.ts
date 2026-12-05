@@ -1017,6 +1017,7 @@ interface WorkspaceRuntimeFolderSelectionPayload {
 
 interface MiraOSQueueSessionInputPayload {
 	text: string;
+	response_locale?: string | null;
 	/** Ambient open-app context for the AGENT only — folded into the turn
 	 * instruction by the runtime, never persisted as the user message. */
 	app_context_text?: string | null;

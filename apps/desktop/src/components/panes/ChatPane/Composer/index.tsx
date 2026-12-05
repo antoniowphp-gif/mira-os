@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useI18n } from "@/i18n";
 import {
   ArrowUp,
   Check,
@@ -329,16 +330,17 @@ export function Composer({
   onRecallLatest,
   onCancelDraft,
 }: ComposerProps) {
+  const { t } = useI18n();
   const selectedProjectName = useMemo(() => {
     if (!selectedProjectId) {
-      return "Work in a project";
+      return t("chat.workInProject");
     }
     return (
       projectOptions.find(
         (project) => project.project_id === selectedProjectId,
-      )?.name ?? "Work in a project"
+      )?.name ?? t("chat.workInProject")
     );
-  }, [projectOptions, selectedProjectId]);
+  }, [projectOptions, selectedProjectId, t]);
   const [isDragActive, setIsDragActive] = useState(false);
   const openDiscover = useOpenDiscover();
   const imageMode = useAtomValue(imageComposerModeAtom);
@@ -624,7 +626,9 @@ export function Composer({
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-2xl border border-dashed border-primary/50 bg-background/85 backdrop-blur-sm">
             <div className="flex flex-col items-center gap-1.5 text-primary">
               <Paperclip className="size-5" />
-              <span className="text-xs font-medium">Drop files to attach</span>
+              <span className="text-xs font-medium">
+                {t("chat.dropFilesToAttach")}
+              </span>
             </div>
           </div>
         ) : null}
@@ -664,7 +668,9 @@ export function Composer({
                         onRemoveQuotedIntegration(integration.slug)
                       }
                       className="grid size-3.5 place-items-center rounded-sm text-muted-foreground transition hover:bg-fg-8 hover:text-foreground"
-                      aria-label={`Remove connection ${integration.name}`}
+                      aria-label={t("chat.removeConnection", {
+                        name: integration.name,
+                      })}
                     >
                       <X className="size-2.5" />
                     </button>
@@ -681,8 +687,8 @@ export function Composer({
             disabled={inputDisabled}
             placeholder={
               inputDisabled
-                ? disabledReason || "Chat unavailable right now"
-                : placeholder
+                ? disabledReason || t("chat.unavailableNow")
+                : placeholder || t("chat.placeholder")
             }
             slashCommands={slashCommands}
             mentionItems={mentionableItems ?? []}
@@ -711,7 +717,7 @@ export function Composer({
             <DropdownMenuTrigger
               render={
                 <ComposerIconButton
-                  aria-label="Add attachment or connection"
+                  aria-label={t("chat.addAttachmentOrConnection")}
                   disabled={inputDisabled}
                   className="rounded ring-1 ring-border/50"
                 />
@@ -738,7 +744,7 @@ export function Composer({
                 }}
               >
                 <Image className="size-4" />
-                Create image
+                {t("chat.createImage")}
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="gap-2.5 rounded-lg px-2.5 py-2 text-[13px]"
@@ -753,7 +759,7 @@ export function Composer({
                 }}
               >
                 <Play className="size-4" />
-                Create video
+                {t("chat.createVideo")}
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="gap-2.5 rounded-lg px-2.5 py-2 text-[13px]"
@@ -763,12 +769,12 @@ export function Composer({
                 }}
               >
                 <Sparkles className="size-4" />
-                Create slides
+                {t("chat.createSlides")}
               </DropdownMenuItem>
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger className="gap-2.5 rounded-lg px-2.5 py-2 text-[13px]">
                   <Feather className="size-4" />
-                  Skills
+                  {t("chat.skills")}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="max-h-[340px] min-w-[268px] overflow-y-auto p-1.5">
                   {/* First, not last: the list scrolls, and an entry below two
@@ -778,7 +784,7 @@ export function Composer({
                     onClick={() => openDiscover("/marketplace?type=skill")}
                   >
                     <Store className="size-4" />
-                    Browse skills
+                    {t("chat.browseSkills")}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   {plusMenuSkillCommands.length > 0 ? (
@@ -802,7 +808,7 @@ export function Composer({
                       className="gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-muted-foreground"
                       disabled
                     >
-                      No skills installed
+                      {t("chat.noSkillsInstalled")}
                     </DropdownMenuItem>
                   )}
                 </DropdownMenuSubContent>
@@ -810,7 +816,7 @@ export function Composer({
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger className="gap-2.5 rounded-lg px-2.5 py-2 text-[13px]">
                   <IconifyIcon className="size-4" icon={getCapabilityIcon("")} />
-                  Combos
+                  {t("chat.combos")}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="max-h-[340px] min-w-[268px] overflow-y-auto p-1.5">
                   <DropdownMenuItem
@@ -818,7 +824,7 @@ export function Composer({
                     onClick={() => openDiscover("/marketplace?type=capability")}
                   >
                     <Store className="size-4" />
-                    Browse combos
+                    {t("chat.browseCombos")}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   {plusMenuCapabilityCommands.length > 0 ? (
@@ -845,7 +851,7 @@ export function Composer({
                       className="gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-muted-foreground"
                       disabled
                     >
-                      No combos installed
+                      {t("chat.noCombosInstalled")}
                     </DropdownMenuItem>
                   )}
                 </DropdownMenuSubContent>
@@ -853,7 +859,7 @@ export function Composer({
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger className="gap-2.5 rounded-lg px-2.5 py-2 text-[13px]">
                   <Plug className="size-4" />
-                  Connections
+                  {t("chat.connections")}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="min-w-[268px] p-1.5">
                   {employeeIntegrations ? (
@@ -873,7 +879,7 @@ export function Composer({
                         className="gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-muted-foreground"
                         disabled
                       >
-                        No connections yet
+                        {t("chat.noConnectionsYet")}
                       </DropdownMenuItem>
                     )
                   ) : (
@@ -886,7 +892,7 @@ export function Composer({
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger className="gap-2.5 rounded-lg px-2.5 py-2 text-[13px]">
                   <Server className="size-4" />
-                  Remote
+                  {t("chat.remote")}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="min-w-[268px] p-1.5">
                   <DropdownMenuItem
@@ -897,7 +903,7 @@ export function Composer({
                     <span className="flex-1 truncate">
                       {remoteSsh.session
                         ? remoteSsh.session.label
-                        : "Connect over SSH…"}
+                        : t("chat.connectOverSsh")}
                     </span>
                     {remoteSsh.session ? (
                       <span className="text-[11px] text-muted-foreground">
@@ -912,7 +918,7 @@ export function Composer({
                       onClick={() => void remoteSsh.disconnect()}
                     >
                       <X className="size-4 text-muted-foreground" />
-                      Disconnect
+                      {t("chat.disconnect")}
                     </DropdownMenuItem>
                   ) : null}
                 </DropdownMenuSubContent>
@@ -922,7 +928,7 @@ export function Composer({
                 onClick={() => fileInputRef.current?.click()}
               >
                 <Upload className="size-4" />
-                Add files or photos
+                {t("chat.addFilesOrPhotos")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -963,7 +969,7 @@ export function Composer({
                 render={
                   <button
                     type="button"
-                    aria-label="Bind chat to a project"
+                    aria-label={t("chat.bindChatToProject")}
                     className="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground ring-1 ring-border/50 transition-colors hover:bg-accent"
                   />
                 }
@@ -983,7 +989,7 @@ export function Composer({
                   ) : (
                     <span className="size-4" />
                   )}
-                  No project
+                  {t("chat.noProject")}
                 </DropdownMenuItem>
                 {projectOptions.map((project) => (
                   <DropdownMenuItem
@@ -1038,13 +1044,13 @@ export function Composer({
                       size="sm"
                       onClick={onOpenModelProviders}
                       className="shrink-0 gap-1.5 rounded-md text-xs font-medium hover:border-primary"
-                      aria-label="Configure model providers"
+                      aria-label={t("chat.configureModelProviders")}
                     >
                       <Wand2 className="size-3.5 text-muted-foreground" />
                       <span className="truncate">
                         {compactComposerControls
-                          ? "Providers"
-                          : "Set up providers"}
+                          ? t("chat.providers")
+                          : t("chat.setUpProviders")}
                       </span>
                     </Button>
                   ) : (
@@ -1091,7 +1097,7 @@ export function Composer({
             {isResponding ? (
               <button
                 type="button"
-                aria-label="Pause"
+                aria-label={t("chat.pause")}
                 disabled={pausePending || pauseDisabled || disabled}
                 onClick={onPause}
                 className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:cursor-not-allowed disabled:opacity-45"
@@ -1105,7 +1111,7 @@ export function Composer({
             ) : (
               <button
                 type="submit"
-                aria-label="Send message"
+                aria-label={t("chat.sendMessage")}
                 disabled={
                   (!input.trim() &&
                     attachments.length === 0 &&

@@ -1,5 +1,6 @@
 import { Check, ChevronRight, CircleAlert, RotateCw } from "@/components/ui/icons";
 import { useState } from "react";
+import { useI18n } from "@/i18n";
 import { OAuthWaitIndicator } from "@/components/integration/OAuthWaitIndicator";
 import {
   type IntegrationErrorCopy,
@@ -30,9 +31,10 @@ function AssistantTurnSkeleton({ widths }: { widths: string[] }) {
 }
 
 export function HistoryRestoreSkeleton() {
+  const { t } = useI18n();
   return (
     <div
-      aria-label="Loading conversation"
+      aria-label={t("chat.loadingConversation")}
       className="absolute inset-0 z-30 flex flex-col overflow-hidden bg-card"
       role="status"
     >
@@ -100,7 +102,8 @@ export function hasIntegrationMarker(details: string[]): boolean {
 }
 
 function GenericToolFailureBanner({ details }: { details: string[] }) {
-  const summary = (details[0] ?? "Tool failed").trim();
+  const { t } = useI18n();
+  const summary = (details[0] ?? t("chat.toolFailed")).trim();
   const rawDetails = details.slice(1).join("\n").trim();
   return (
     <div className="mt-2 rounded-lg border border-destructive/30 bg-destructive/[0.04] px-3 py-2.5">
@@ -111,7 +114,7 @@ function GenericToolFailureBanner({ details }: { details: string[] }) {
         />
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="font-medium leading-tight text-foreground">
-            Tool failed
+            {t("chat.toolFailed")}
           </div>
           {summary ? (
             <div className="line-clamp-2 leading-relaxed text-muted-foreground">
@@ -127,7 +130,7 @@ function GenericToolFailureBanner({ details }: { details: string[] }) {
               className="size-2.5 transition-transform group-open:rotate-90"
               strokeWidth={2.5}
             />
-            Technical details
+            {t("chat.technicalDetails")}
           </summary>
           <div className="mt-1.5 max-h-40 overflow-auto rounded-md border border-border/60 bg-muted/40 px-2.5 py-1.5 font-mono text-[10.5px] leading-[1.5] whitespace-pre-wrap break-words text-muted-foreground">
             {rawDetails}
@@ -145,6 +148,7 @@ function IntegrationErrorBannerBody({
   errorText: string;
   parsed: ParsedIntegrationError;
 }) {
+  const { t } = useI18n();
   const displayName = toolkitDisplayName(parsed.slug);
   const copy = resolveIntegrationError({
     provider: displayName,
@@ -221,8 +225,7 @@ function IntegrationErrorBannerBody({
           <Check className="size-2.5" strokeWidth={3} />
         </span>
         <span className="text-foreground">
-          <span className="font-medium">{displayName}</span> reconnected — send
-          your next message to retry.
+          {t("chat.reconnectedNextMessage", { name: displayName })}
         </span>
       </div>
     );
@@ -263,7 +266,7 @@ function IntegrationErrorBannerBody({
           type="button"
         >
           <RotateCw className="size-3" strokeWidth={2} />
-          Try again
+          {t("chat.tryAgain")}
         </button>
       </div>
     );
@@ -291,7 +294,7 @@ function IntegrationErrorBannerBody({
           onClick={() => void startReconnect()}
           type="button"
         >
-          Reconnect
+          {t("chat.reconnect")}
         </button>
       ) : null}
     </div>

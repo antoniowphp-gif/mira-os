@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useI18n } from "@/i18n";
 import { ChevronDown, Search } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { ModelCatalogRefreshButton } from "@/components/model/ModelCatalogRefreshButton";
@@ -33,6 +34,7 @@ export function ModelCombobox({
   compact?: boolean;
   onModelChange: (value: string) => void;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -41,10 +43,10 @@ export function ModelCombobox({
       runtimeDefaultModelAvailable
         ? ({
             value: CHAT_MODEL_USE_RUNTIME_DEFAULT,
-            label: `Auto (${runtimeDefaultModelLabel})`,
+            label: `${t("chat.auto")} (${runtimeDefaultModelLabel})`,
           } satisfies ChatModelOption)
         : null,
-    [runtimeDefaultModelAvailable, runtimeDefaultModelLabel],
+    [runtimeDefaultModelAvailable, runtimeDefaultModelLabel, t],
   );
 
   const filteredAutoOption = useMemo(() => {
@@ -91,8 +93,8 @@ export function ModelCombobox({
 
   const displayLabel =
     selectedModel === CHAT_MODEL_USE_RUNTIME_DEFAULT
-      ? `Auto (${runtimeDefaultModelLabel})`
-      : selectedModelLabel || "Select model";
+      ? `${t("chat.auto")} (${runtimeDefaultModelLabel})`
+      : selectedModelLabel || t("chat.selectModel");
   const compactLabel = compactComposerModelLabel(displayLabel);
 
   const hasFilteredOptions =
@@ -205,7 +207,7 @@ export function ModelCombobox({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search models…"
+              placeholder={t("chat.searchModels")}
               className="embedded-input h-6 w-full min-w-0 bg-transparent text-sm text-foreground outline-none placeholder:text-foreground/35"
             />
             <ModelCatalogRefreshButton />
@@ -214,7 +216,7 @@ export function ModelCombobox({
         <div className="chat-scrollbar-thin max-h-[280px] overflow-y-auto p-1">
           {!hasFilteredOptions ? (
             <div className="px-3 py-6 text-center text-xs text-foreground/55">
-              No models found
+              {t("chat.noModelsFound")}
             </div>
           ) : (
             <>

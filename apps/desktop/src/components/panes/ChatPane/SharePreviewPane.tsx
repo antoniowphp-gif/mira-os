@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Check, Square, X } from "@/components/ui/icons";
 import { FileTypeIcon } from "@/lib/fileIcon";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/i18n";
 import { AssistantTurn } from "./AssistantTurn";
 import {
   gatherSessionSnapshot,
@@ -70,6 +71,7 @@ function ToggleBadge({ checked }: { checked: boolean }) {
  * the assembled draft is handed to the hub composer to caption + attach + publish.
  */
 export function SharePreviewPane() {
+  const { t } = useI18n();
   const [payload] = useAtom(shareSessionPayloadAtom);
   const setOverlay = useSetAtom(workspaceOverlayAtom);
   const shareToHolahub = useShareToMiraHub();
@@ -204,8 +206,8 @@ export function SharePreviewPane() {
     ]);
     if (images.length === 0 && videos.length === 0 && files.length === 0) {
       setShareError(
-        describeSkipped(skipped) ||
-          "Nothing in this selection could be shared."
+        describeSkipped(skipped, t) ||
+          t("chat.nothingInSelectionCouldBeShared")
       );
       return;
     }
@@ -263,7 +265,7 @@ export function SharePreviewPane() {
     <div className="flex h-full flex-col">
       <header className="flex shrink-0 items-center gap-3 border-border border-b px-4 py-2.5">
         <button
-          aria-label="Cancel"
+          aria-label={t("chat.cancel")}
           className="flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-fg-6 hover:text-foreground"
           onClick={close}
           type="button"
@@ -271,7 +273,7 @@ export function SharePreviewPane() {
           <X className="size-4" />
         </button>
         <span className="font-semibold text-foreground text-sm">
-          Share to MiraHub
+          {t("chat.shareToMiraHub")}
         </span>
         {shareableOutputs.length > 0 ? (
           <div className="flex items-center gap-0.5 rounded-lg bg-fg-6 p-0.5">
@@ -287,15 +289,21 @@ export function SharePreviewPane() {
                 onClick={() => setMode(m)}
                 type="button"
               >
-                {m === "conversation" ? "Conversation" : "Outputs"}
+                {m === "conversation" ? t("chat.conversation") : t("chat.outputs")}
               </button>
             ))}
           </div>
         ) : null}
         <span className="text-muted-foreground text-xs">
           {effectiveMode === "outputs"
-            ? `${chosenOutputs.length}/${shareableOutputs.length} outputs`
-            : `${selectedTurns.length}/${turns.length} turns`}
+            ? t("chat.shareOutputSelectionCount", {
+                selected: chosenOutputs.length,
+                total: shareableOutputs.length,
+              })
+            : t("chat.shareTurnCount", {
+                selected: selectedTurns.length,
+                total: turns.length,
+              })}
         </span>
         <div className="ml-auto flex items-center gap-2">
           {/* Beside the button that did nothing, which is where someone looks. */}
@@ -312,7 +320,7 @@ export function SharePreviewPane() {
               variant={includeModel ? "secondary" : "outline"}
             >
               <ToggleBadge checked={includeModel} />
-              Show model
+              {t("chat.showModel")}
             </Button>
           ) : null}
           <Button
@@ -321,7 +329,7 @@ export function SharePreviewPane() {
             size="sm"
             type="button"
           >
-            {posting ? "Sharing…" : "Continue"}
+            {posting ? t("chat.sharing") : t("chat.continue")}
           </Button>
         </div>
       </header>
@@ -331,7 +339,7 @@ export function SharePreviewPane() {
           <textarea
             className="w-full resize-none rounded-xl border border-border bg-card px-3.5 py-2.5 text-[15px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-primary/50"
             onChange={(e) => setCaption(e.target.value)}
-            placeholder="Add a caption… (optional — you can also let AI draft it next)"
+            placeholder={t("chat.shareCaptionPlaceholder")}
             rows={2}
             value={caption}
           />
@@ -342,7 +350,7 @@ export function SharePreviewPane() {
                 const selected = selectedOutputs.has(output.id);
                 const name = output.file_path
                   ? fileNameFromPath(output.file_path)
-                  : "Output";
+                  : t("chat.outputLabel");
                 return (
                   <button
                     className={cn(
@@ -377,7 +385,9 @@ export function SharePreviewPane() {
                 return (
                   <div className="flex items-start gap-2.5" key={turn.id}>
                     <button
-                      aria-label={excluded ? "Include turn" : "Exclude turn"}
+                      aria-label={
+                        excluded ? t("chat.includeTurn") : t("chat.excludeTurn")
+                      }
                       className="mt-2 shrink-0"
                       onClick={() => toggleTurn(turn.id)}
                       type="button"

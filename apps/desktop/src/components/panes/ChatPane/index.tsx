@@ -57,6 +57,7 @@ import {
   X,
 } from "@/components/ui/icons";
 import { toast } from "sonner";
+import { useI18n } from "@/i18n";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DotmSquare3 } from "@/components/ui/dotm-square-3";
@@ -207,7 +208,6 @@ import {
   attachmentLooksLikeImage,
   pendingAttachmentIsImage,
   supportsImageInput,
-  imageInputUnsupportedMessage,
   parseSerializedQuotedSkillPrompt,
   appendComposerPrefillText,
   buildComposerSlashCommandOptions,
@@ -236,7 +236,10 @@ import { HistoryRestoreSkeleton } from "./skeletons";
 import { ApiKeyInstallGate } from "./ApiKeyInstallGate";
 import { AttachmentList, formatAttachmentSize } from "./AttachmentList";
 import { ImageAttachmentPreviewModal } from "./ImageAttachmentPreviewModal";
-import { IssueThreadControls } from "./IssueThreadControls";
+import {
+  IssueThreadControls,
+  issueStatusLabel,
+} from "./IssueThreadControls";
 import {
   OutputArtifactIcon,
   outputKindLabel,
@@ -821,11 +824,13 @@ function syntheticAssistantMessageFromSessionTurn(params: {
   outputs: WorkspaceOutputRecordPayload[];
   fallbackCreatedAt?: string;
   showBootstrapPhaseTrace?: boolean;
+  translate?: ReturnType<typeof useI18n>["t"];
 }): ChatMessage {
   const restoredAssistantState = assistantHistoryStateFromOutputEvents(
     params.outputEvents,
     {
       showBootstrapPhaseTrace: params.showBootstrapPhaseTrace,
+      translate: params.translate,
     },
   );
   const turnOutputs = sortOutputs(params.outputs);
@@ -872,6 +877,7 @@ export function chatMessagesFromSessionState(params: {
   showExecutionInternals: boolean;
   showBootstrapPhaseTrace?: boolean;
   showContextBudgetDiagnostics?: boolean;
+  translate?: ReturnType<typeof useI18n>["t"];
 }): ChatMessage[] {
   const outputEventsByInputId = new Map<string, SessionOutputEventPayload[]>();
   const outputsByInputId = new Map<string, WorkspaceOutputRecordPayload[]>();
@@ -938,6 +944,7 @@ export function chatMessagesFromSessionState(params: {
             outputEventsByInputId.get(inputId) ?? [],
             {
               showBootstrapPhaseTrace: params.showBootstrapPhaseTrace,
+              translate: params.translate,
               showContextBudgetDiagnostics: params.showContextBudgetDiagnostics,
             },
           );
@@ -997,6 +1004,7 @@ export function chatMessagesFromSessionState(params: {
           {
             showBootstrapPhaseTrace: params.showBootstrapPhaseTrace,
             showContextBudgetDiagnostics: params.showContextBudgetDiagnostics,
+            translate: params.translate,
           },
         );
         const turnOutputs = sortOutputs(
@@ -1050,6 +1058,7 @@ export function chatMessagesFromSessionState(params: {
             inputId,
             outputEvents: outputEventsByInputId.get(inputId) ?? [],
             outputs: outputsByInputId.get(inputId) ?? [],
+            translate: params.translate,
             showBootstrapPhaseTrace: params.showBootstrapPhaseTrace,
           }),
         ),
@@ -1087,11 +1096,12 @@ export function chatMessagesFromSessionState(params: {
 
 function attachmentUploadPayload(
   file: File,
+  readErrorMessage: string,
 ): Promise<StageSessionAttachmentFilePayload> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () =>
-      reject(reader.error ?? new Error(`Failed to read ${file.name}`));
+      reject(reader.error ?? new Error(readErrorMessage));
     reader.onload = () => {
       const result = typeof reader.result === "string" ? reader.result : "";
       const separator = result.indexOf(",");
@@ -1195,15 +1205,18 @@ function playMainSessionCompletionChime() {
 function defaultWorkspaceSessionTitle(
   kind: string | null | undefined,
   sessionId: string,
+  translate: ReturnType<typeof useI18n>["t"],
 ): string {
   const normalizedKind = (kind || "").trim().toLowerCase();
   if (normalizedKind === "cronjob") {
-    return "Cronjob run";
+    return translate("chat.cronjobRun");
   }
   if (normalizedKind === "subagent") {
-    return "Subagent run";
+    return translate("chat.subagentRun");
   }
-  return `Session ${sessionId.slice(0, 8)}`;
+  return translate("chat.defaultWorkspaceSessionTitle", {
+    id: sessionId.slice(0, 8),
+  });
 }
 
 type InspectableSessionCategory = "subagent" | "cronjob" | "session";
@@ -1250,15 +1263,16 @@ function inspectableSessionLabel(
       >
     | null
     | undefined,
+  translate: ReturnType<typeof useI18n>["t"],
 ): string {
   const category = inspectableSessionCategory(session);
   if (category === "cronjob") {
-    return "Cronjob run";
+    return translate("chat.cronjobRun");
   }
   if (category === "subagent") {
-    return "Subagent run";
+    return translate("chat.subagentRun");
   }
-  return "Session";
+  return translate("chat.session");
 }
 
 function startCase(value: string) {
@@ -1756,16 +1770,29 @@ function hashlineEditSyncTargetFromToolArgs(value: unknown): string | null {
   return hashlineSectionPathsFromEditInput(input)[0] ?? null;
 }
 
-function summarizeWorkspacePathList(paths: string[]): string {
+function summarizeWorkspacePathList(
+  paths: string[],
+  translate?: ReturnType<typeof useI18n>["t"],
+): string {
   if (paths.length === 0) {
     return "";
   }
   if (paths.length === 1) {
-    return `File: ${paths[0]}`;
+    return translate
+      ? translate("chat.oneFilePathSummary", { path: paths[0] ?? "" })
+      : `File: ${paths[0]}`;
   }
   const preview = paths.slice(0, 3).join(", ");
-  return paths.length > 3
-    ? `Files: ${preview}, +${paths.length - 3} more`
+  if (paths.length > 3) {
+    return translate
+      ? translate("chat.manyFilePathsSummaryWithMore", {
+          paths: preview,
+          count: paths.length - 3,
+        })
+      : `Files: ${preview}, +${paths.length - 3} more`;
+  }
+  return translate
+    ? translate("chat.manyFilePathsSummary", { paths: preview })
     : `Files: ${preview}`;
 }
 
@@ -1903,10 +1930,11 @@ function editToolWorkspacePathsFromPayload(
 function extractToolTraceArgsSummary(
   toolName: string,
   payload: Record<string, unknown>,
+  translate?: ReturnType<typeof useI18n>["t"],
 ): string {
   if (toolName.toLowerCase() === "edit") {
     const editPaths = editToolWorkspacePathsFromPayload(payload);
-    const pathSummary = summarizeWorkspacePathList(editPaths);
+    const pathSummary = summarizeWorkspacePathList(editPaths, translate);
     if (pathSummary) {
       return pathSummary;
     }
@@ -1917,6 +1945,7 @@ function extractToolTraceArgsSummary(
 function toolTraceStepFromPayload(
   payload: Record<string, unknown>,
   order: number,
+  translate?: ReturnType<typeof useI18n>["t"],
 ): ChatTraceStep | null {
   const stepId = toolTraceStepId(payload);
   const toolName =
@@ -1932,7 +1961,7 @@ function toolTraceStepFromPayload(
 
   const isError = payload.error === true || phase === "error";
   const details: string[] = [];
-  const argsSummary = extractToolTraceArgsSummary(toolName, payload);
+  const argsSummary = extractToolTraceArgsSummary(toolName, payload, translate);
   const resultSummary = summarizeUnknown(payload.result);
   const errorSummary = summarizeUnknown(payload.error);
   const toolErrorText = extractToolErrorText(payload);
@@ -1948,7 +1977,7 @@ function toolTraceStepFromPayload(
       if (errorSummary && errorSummary !== "true" && errorSummary !== "false") {
         details.push(errorSummary);
       } else {
-        details.push("Error");
+        details.push(translate ? translate("chat.toolTraceErrorFallback") : "Error");
       }
     } else if (argsSummary) {
       details.push(argsSummary);
@@ -2043,6 +2072,7 @@ export function toolTraceStepFromEvent(
   eventType: string,
   payload: Record<string, unknown>,
   order: number,
+  translate?: ReturnType<typeof useI18n>["t"],
 ): ChatTraceStep | null {
   if (
     eventType !== "tool_call" &&
@@ -2067,6 +2097,7 @@ export function toolTraceStepFromEvent(
                 : payload.phase,
         },
     order,
+        translate,
   );
 }
 
@@ -2889,6 +2920,7 @@ function assistantHistoryStateFromOutputEvents(
   options?: {
     showBootstrapPhaseTrace?: boolean;
     showContextBudgetDiagnostics?: boolean;
+    translate?: ReturnType<typeof useI18n>["t"];
   },
 ) {
   const orderedEvents = [...outputEvents].sort(
@@ -3020,6 +3052,7 @@ function assistantHistoryStateFromOutputEvents(
       event.event_type,
       eventPayload,
       event.sequence,
+      options?.translate,
     );
     if (toolStep) {
       flushOutputSegment();
@@ -3221,20 +3254,24 @@ function ChatScheduleEditContextCard({
   job: CronjobRecordPayload;
   onDismiss?: () => void;
 }) {
-  const title = job.name?.trim() || job.description?.trim() || "Schedule";
+  const { t } = useI18n();
+  const title =
+    job.name?.trim() || job.description?.trim() || t("chat.schedule");
   const instruction = job.instruction?.trim() ?? "";
   return (
     <div className="flex items-start gap-2 rounded-xl bg-fg-2/60 px-3 py-2 text-sm">
       <Clock3 className="mt-1 size-3.5 shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-1.5">
-          <span className="text-xs text-muted-foreground">Editing</span>
+          <span className="text-xs text-muted-foreground">
+            {t("chat.editingSchedule")}
+          </span>
           <span className="truncate text-sm font-medium text-foreground">
             {title}
           </span>
           {!job.enabled ? (
             <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
-              · paused
+              · {t("chat.paused")}
             </span>
           ) : null}
         </div>
@@ -3249,7 +3286,7 @@ function ChatScheduleEditContextCard({
           type="button"
           variant="ghost"
           size="icon-xs"
-          aria-label="Dismiss schedule context"
+          aria-label={t("chat.dismissScheduleContext")}
           onClick={onDismiss}
           className="-mr-1 -mt-0.5 size-5 text-muted-foreground/60 hover:text-foreground"
         >
@@ -3470,6 +3507,7 @@ export function ChatPane({
   contextSlot = null,
   headerStoplightGutter,
 }: ChatPaneProps) {
+  const { locale, t } = useI18n();
   const {
     selectedWorkspaceId,
     setSelectedSessionForWorkspace,
@@ -4537,6 +4575,7 @@ export function ChatPane({
       showBootstrapPhaseTrace:
         shouldShowBootstrapPhaseTraceForSession(sessionId),
       showContextBudgetDiagnostics: verboseTelemetryEnabled,
+      translate: t,
     });
   }
 
@@ -6015,6 +6054,25 @@ export function ChatPane({
       return;
     }
 
+    // A session is already loaded (e.g. just opened from the sidebar, or
+    // restored after a MiraApp surface closed). The main-session fallback must
+    // NOT replace it with the workspace main session: this effect re-runs when
+    // an open request is consumed (isExternalSessionOpenRequest flips back to
+    // false), and without this guard its `ensureMainSession` result overwrote
+    // the row the user just clicked. After a "New chat" draft — which never
+    // activates a main pointer — that resolved to null and snapped the view
+    // back to the blank draft, i.e. the selection got "stuck" on the new
+    // conversation and clicking an existing one did nothing. An explicit
+    // session-jump request still needs to load, so it is exempt.
+    const requestedSessionId = (sessionJumpSessionId || "").trim();
+    const hasSessionJumpRequest =
+      Boolean(requestedSessionId) &&
+      sessionJumpRequestKey > 0 &&
+      sessionJumpRequestKey !== lastHandledSessionJumpRequestKeyRef.current;
+    if (activeSessionIdRef.current && !hasSessionJumpRequest) {
+      return;
+    }
+
     let cancelled = false;
 
     async function loadHistory() {
@@ -6024,11 +6082,6 @@ export function ChatPane({
       setChatErrorMessage("");
 
       try {
-        const requestedSessionId = (sessionJumpSessionId || "").trim();
-        const hasSessionJumpRequest =
-          Boolean(requestedSessionId) &&
-          sessionJumpRequestKey > 0 &&
-          sessionJumpRequestKey !== lastHandledSessionJumpRequestKeyRef.current;
         if (hasSessionJumpRequest) {
           lastHandledSessionJumpRequestKeyRef.current = sessionJumpRequestKey;
           pendingInputIdRef.current = null;
@@ -6519,9 +6572,11 @@ export function ChatPane({
             });
             return;
           }
-          setChatErrorMessage(payload.error || "The agent stream failed.");
+          const refreshSessionId = activeSessionIdRef.current;
+          finalizeLiveTraceSteps("error");
+          const committedAssistantMessage = commitLiveAssistantMessage();
+          setChatErrorMessage(payload.error || t("chat.agentStreamFailed"));
           setIsResponding(false);
-          activeAssistantMessageIdRef.current = null;
           activeStreamIdRef.current = null;
           pendingInputIdRef.current = null;
           appendStreamTelemetry({
@@ -6534,6 +6589,13 @@ export function ChatPane({
             action: "applied_error",
             detail: payload.error || "stream error",
           });
+          if (refreshSessionId && selectedWorkspaceId) {
+            scheduleConversationRefresh(
+              refreshSessionId,
+              selectedWorkspaceId,
+              { awaitAssistantMessageId: committedAssistantMessage },
+            );
+          }
           return;
         }
 
@@ -6725,6 +6787,7 @@ export function ChatPane({
           eventType,
           eventPayload,
           eventSequence,
+          t,
         );
         if (toolStep) {
           upsertLiveTraceStep(toolStep);
@@ -7063,6 +7126,7 @@ export function ChatPane({
     onSyncFileDisplayFromAgentOperation,
     refreshWorkspaceData,
     selectedWorkspaceId,
+    t,
     verboseTelemetryEnabled,
   ]);
 
@@ -7292,7 +7356,7 @@ export function ChatPane({
       detail: `chars=${trimmed.length}`,
     });
     if (!selectedWorkspace) {
-      setChatErrorMessage("Create or select a workspace first.");
+      setChatErrorMessage(t("chat.createOrSelectWorkspace"));
       return;
     }
     // App readiness never blocks chat: the agent is how a stuck or failing app
@@ -7309,7 +7373,7 @@ export function ChatPane({
       !hasConfiguredProviderCatalog
     ) {
       setChatErrorMessage(
-        modelSelectionUnavailableReason || "No models available.",
+        modelSelectionUnavailableReason || t("chat.noModels"),
       );
       return;
     }
@@ -7482,7 +7546,7 @@ export function ChatPane({
       }
     }
     if (!targetSessionId) {
-      setChatErrorMessage("No active session found for this workspace.");
+      setChatErrorMessage(t("chat.noActiveSession"));
       settlePendingSessionSwap();
       return;
     }
@@ -7552,7 +7616,9 @@ export function ChatPane({
       );
       if (missingQuotedSkillIds.length > 0) {
         throw new Error(
-          `Quoted skills are no longer available: ${missingQuotedSkillIds.join(", ")}`,
+          t("chat.quotedSkillsUnavailable", {
+            skills: missingQuotedSkillIds.join(", "),
+          }),
         );
       }
 
@@ -7573,7 +7639,12 @@ export function ChatPane({
                 workspace_id: selectedWorkspace.id,
                 files: await Promise.all(
                   localFiles.map((entry) =>
-                    attachmentUploadPayload(entry.file),
+                    attachmentUploadPayload(
+                      entry.file,
+                      t("chat.failedToReadAttachment", {
+                        name: entry.file.name,
+                      }),
+                    ),
                   ),
                 ),
               })
@@ -7607,7 +7678,7 @@ export function ChatPane({
             stagedLocalAttachments.attachments[localAttachmentIndex];
           localAttachmentIndex += 1;
           if (!attachment) {
-            throw new Error("Failed to stage a dropped file attachment.");
+            throw new Error(t("chat.failedToStageDroppedAttachment"));
           }
           return attachment;
         }
@@ -7616,7 +7687,7 @@ export function ChatPane({
           stagedExplorerAttachments.attachments[explorerAttachmentIndex];
         explorerAttachmentIndex += 1;
         if (!attachment) {
-          throw new Error("Failed to stage an explorer attachment.");
+          throw new Error(t("chat.failedToStageExplorerAttachment"));
         }
         return attachment;
       });
@@ -7776,6 +7847,7 @@ export function ChatPane({
 
       const queued = await window.electronAPI.workspace.queueSessionInput({
         text: serializedPrompt,
+        response_locale: locale,
         app_context_text: appContextText || null,
         workspace_id: selectedWorkspace.id,
         image_urls: null,
@@ -8092,6 +8164,7 @@ export function ChatPane({
         workspace_id: selectedWorkspaceId,
         session_id: sessionId,
         text: "continue",
+        response_locale: locale,
         image_urls: null,
         attachments: [],
         priority: 0,
@@ -8122,6 +8195,7 @@ export function ChatPane({
         workspace_id: selectedWorkspaceId,
         session_id: sessionId,
         text: `[system] ${toolkitSlug} is now connected. You can call its tools.`,
+        response_locale: locale,
         image_urls: null,
         attachments: [],
         priority: 0,
@@ -8149,6 +8223,7 @@ export function ChatPane({
         workspace_id: selectedWorkspaceId,
         session_id: sessionId,
         text: `[system] The '${serverId}' MCP server is now authorized and its tools are available — you can call them now.`,
+        response_locale: locale,
         image_urls: null,
         attachments: [],
         priority: 0,
@@ -8198,7 +8273,7 @@ export function ChatPane({
         ? item.text.trim()
         : serializeQuotedPrompt(nextText, parsedQuotedSkills.skillIds);
     if (!serializedText.trim() && item.attachments.length === 0) {
-      throw new Error("Queued message can't be empty.");
+      throw new Error(t("chat.queuedMessageEmpty"));
     }
 
     if (queuedSessionInputPreview.length > 0) {
@@ -8209,7 +8284,7 @@ export function ChatPane({
         ) - 1;
       const currentEntries = window.__miraosQueuedMessagesPreviewState ?? [];
       if (previewIndex < 0 || previewIndex >= currentEntries.length) {
-        throw new Error("Queued preview item not found.");
+        throw new Error(t("chat.queuedPreviewNotFound"));
       }
       const updatedEntries = currentEntries.map((entry, index) => {
         if (index !== previewIndex) {
@@ -8232,7 +8307,7 @@ export function ChatPane({
     }
 
     if (item.status !== "queued") {
-      throw new Error("Only queued messages can be edited.");
+      throw new Error(t("chat.onlyQueuedMessagesCanEdit"));
     }
 
     const updated = await window.electronAPI.workspace.updateQueuedSessionInput(
@@ -8267,7 +8342,7 @@ export function ChatPane({
         ) - 1;
       const currentEntries = window.__miraosQueuedMessagesPreviewState ?? [];
       if (previewIndex < 0 || previewIndex >= currentEntries.length) {
-        throw new Error("Queued preview item not found.");
+        throw new Error(t("chat.queuedPreviewNotFound"));
       }
       const updatedEntries = currentEntries.filter(
         (_entry, index) => index !== previewIndex,
@@ -8277,7 +8352,7 @@ export function ChatPane({
     }
 
     if (item.status !== "queued") {
-      throw new Error("Only queued messages can be cancelled.");
+      throw new Error(t("chat.onlyQueuedMessagesCanCancel"));
     }
 
     await window.electronAPI.workspace.cancelQueuedSessionInput({
@@ -8297,6 +8372,17 @@ export function ChatPane({
       ),
     );
   }
+
+  const localizedImageInputUnsupportedMessage = (modelLabel: string) => {
+    const normalizedModelLabel = modelLabel.trim();
+    return normalizedModelLabel
+      ? t("chat.modelCannotReadImages", { model: normalizedModelLabel })
+      : t("chat.selectedModelCannotReadImages");
+  };
+  const skippedImageAttachmentsMessage = (count: number) =>
+    count === 1
+      ? t("chat.skippedOneImageAttachment")
+      : t("chat.skippedManyImageAttachments", { count });
 
   function appendPendingLocalFiles(files: File[]) {
     if (files.length === 0) {
@@ -8333,17 +8419,25 @@ export function ChatPane({
     const gateParts: string[] = [];
     if (rejectedImageCount > 0) {
       gateParts.push(
-        `${imageInputUnsupportedMessage(selectedModelDisplayLabel)} Skipped ${rejectedImageCount} image attachment${rejectedImageCount === 1 ? "" : "s"}.`,
+        `${localizedImageInputUnsupportedMessage(selectedModelDisplayLabel)} ${skippedImageAttachmentsMessage(rejectedImageCount)}`,
       );
     }
     if (oversizedCount > 0) {
       gateParts.push(
-        `Skipped ${oversizedCount} file${oversizedCount === 1 ? "" : "s"} over 100MB.`,
+        oversizedCount === 1
+          ? t("chat.skippedOneFileOverLimit", { limit: "100 MB" })
+          : t("chat.skippedManyFilesOverLimit", {
+              count: oversizedCount,
+              limit: "100 MB",
+            }),
       );
     }
     if (overflowCount > 0) {
       gateParts.push(
-        `Limit ${maxAttachmentCount} attachments — skipped ${overflowCount}.`,
+        t("chat.attachmentLimitExceeded", {
+          limit: maxAttachmentCount,
+          count: overflowCount,
+        }),
       );
     }
     setAttachmentGateMessage(gateParts.join(" "));
@@ -8385,7 +8479,7 @@ export function ChatPane({
     }
     setAttachmentGateMessage(
       rejectedImageCount > 0
-        ? `${imageInputUnsupportedMessage(selectedModelDisplayLabel)} Skipped ${rejectedImageCount} image attachment${rejectedImageCount === 1 ? "" : "s"}.`
+        ? `${localizedImageInputUnsupportedMessage(selectedModelDisplayLabel)} ${skippedImageAttachmentsMessage(rejectedImageCount)}`
         : "",
     );
     if (acceptedFiles.length === 0) {
@@ -8929,7 +9023,7 @@ export function ChatPane({
         if (preview.kind !== "image" || !preview.dataUrl) {
           throw new Error(
             preview.unsupportedReason ||
-              "Image preview is not available for this attachment.",
+            t("chat.imagePreviewUnavailable"),
           );
         }
         return { status: "fulfilled" as const, dataUrl: preview.dataUrl };
@@ -8970,7 +9064,7 @@ export function ChatPane({
           imageDataResult.error instanceof Error &&
           imageDataResult.error.message.trim()
             ? imageDataResult.error.message
-            : "Failed to load image preview.",
+            : t("chat.failedToLoadImagePreview"),
       });
       return;
     }
@@ -9139,20 +9233,24 @@ export function ChatPane({
   const activeSessionTitle = isViewingBoundMainSession
     ? desktopMainSession?.title?.trim() ||
       selectedWorkspace?.name?.trim() ||
-      "Main session"
+      t("chat.mainSession")
     : activeSessionRecord?.title?.trim() ||
-      defaultWorkspaceSessionTitle(activeSessionRecord?.kind, activeSessionId);
+      defaultWorkspaceSessionTitle(activeSessionRecord?.kind, activeSessionId, t);
   const assistantLabel = activeIssue
-    ? "Background agent"
+    ? t("chat.backgroundAgent")
     : isViewingBoundMainSession
       ? "Mira"
       : activeSessionTitle;
   const activeSessionDetail = isViewingBoundMainSession
-    ? "Main session"
+    ? t("chat.mainSession")
     : activeIssue
-      ? `${activeIssue.status.replace(/_/g, " ")} issue thread`
+      ? t("chat.issueThread", {
+          status: issueStatusLabel(activeIssue.status, t),
+        })
       : isReadOnlyInspectionSession
-        ? `${inspectableSessionLabel(activeSessionRecord)} · Read-only inspection`
+        ? t("chat.readOnlyInspection", {
+            sessionLabel: inspectableSessionLabel(activeSessionRecord, t),
+          })
         : undefined;
   // The header identity block answers "who am I talking to". For the bound main
   // session AND a live conversation inside a MiraApp (its own resumed session),
@@ -9226,12 +9324,12 @@ export function ChatPane({
       : workspaceBlockingReason ||
         workspaceErrorMessage ||
         (isActivatingWorkspace
-          ? "Preparing workspace apps..."
-          : "Workspace apps are still starting.");
+          ? t("chat.workspaceAppsPreparing")
+          : t("chat.workspaceAppsStarting"));
   const baseComposerDisabledReason = !selectedWorkspace
-    ? "Select a workspace to start chatting."
+    ? t("chat.selectWorkspace")
     : isLoadingBootstrap || isLoadingHistory
-      ? "Loading workspace context..."
+      ? t("chat.loadingWorkspaceContext")
       : "";
   const isSignedIn = Boolean(sessionUserId(authSessionState.data));
   const miraosProxyModelsAvailable =
@@ -9295,7 +9393,7 @@ export function ChatPane({
               selectedLabel: modelLabel,
               searchText: `${providerGroup.providerLabel} ${modelLabel} ${model.token}`,
               disabled: providerGroup.pending,
-              statusLabel: providerGroup.pending ? "Pending" : undefined,
+              statusLabel: providerGroup.pending ? t("chat.pending") : undefined,
             };
           }),
         }))
@@ -9563,7 +9661,7 @@ export function ChatPane({
     const record = activeSessionRecord;
     const sessionId = (record?.session_id || activeSessionId || "").trim();
     if (!workspaceId || !sessionId) {
-      throw new Error("The session isn't ready yet — please try again.");
+      throw new Error(t("chat.sessionNotReady"));
     }
     const response = await window.electronAPI.workspace.answerUserQuestion({
       workspace_id: workspaceId,
@@ -9652,10 +9750,10 @@ export function ChatPane({
     availableChatModelOptions.length > 0
       ? ""
       : hasPendingConfiguredProviderCatalog
-        ? "Managed models are finishing setup. Refresh runtime binding or use another provider."
-        : "No models available. Configure a provider to start chatting.";
+        ? t("chat.managedModelsSettingUp")
+        : t("chat.noModels");
   const readOnlyInspectionDisabledReason = isReadOnlyInspectionSession
-    ? "Inspection sessions are read-only. Return to the main session to continue the conversation."
+    ? t("chat.inspectionReadOnly")
     : "";
   // API-key install gate (OmniSocials, Publora): SURFACE-based. The chat is
   // blocked whenever an API-key app's surface is open and its key isn't
@@ -9671,19 +9769,23 @@ export function ChatPane({
         }
       : null;
   const apiKeyGateDisabledReason = apiKeyGate
-    ? `Enter your ${apiKeyGate.title} API key above to start chatting.`
+    ? t("chat.apiKeyRequired", { appTitle: apiKeyGate.title })
     : "";
   const issueComposerDisabledReason = !activeIssue
     ? ""
     : activeIssue.status === "backlog"
-      ? "Move this issue to Todo before replying in the issue thread."
+      ? t("chat.issueNeedsTodo")
       : isResponding
-        ? "This issue is actively running. Wait for the current run to finish before replying."
+        ? t("chat.issueAlreadyRunning")
         : "";
   const integrationConnectingDisabledReason = isIntegrationConnectInFlight
     ? inFlightIntegrationProviderNames.length === 1
-      ? `Finish connecting ${inFlightIntegrationProviderNames[0]} in your browser before sending another message.`
-      : `Finish connecting ${inFlightIntegrationProviderNames.join(", ")} in your browser before sending another message.`
+      ? t("chat.connectIntegrationBeforeSending", {
+          name: inFlightIntegrationProviderNames[0] ?? "",
+        })
+      : t("chat.connectIntegrationsBeforeSending", {
+          names: inFlightIntegrationProviderNames.join(", "),
+        })
     : "";
   // Model resolution must NOT gate the composer. It used to: when the catalog
   // briefly emptied (a runtime config refresh that dropped providerModelGroups
@@ -9837,7 +9939,7 @@ export function ChatPane({
       let blockerReason: string | null | undefined = undefined;
       if (nextStatus === "blocked") {
         const response = window.prompt(
-          "Why is this issue blocked?",
+          t("chat.issueBlockedReasonPlaceholder"),
           activeIssue.blocker_reason ?? "",
         );
         if (response == null) {
@@ -9845,7 +9947,7 @@ export function ChatPane({
         }
         const trimmed = response.trim();
         if (!trimmed) {
-          setIssueMutationErrorMessage("Waiting issues need a blocker reason.");
+          setIssueMutationErrorMessage(t("chat.waitingIssuesNeedBlockerReason"));
           return;
         }
         blockerReason = trimmed;
@@ -9863,10 +9965,10 @@ export function ChatPane({
               blocker_reason: blockerReason,
             },
           ),
-        "Failed to update issue status",
+        t("chat.failedToUpdateIssueStatus"),
       );
     },
-    [activeIssue, runIssueMutation, selectedWorkspaceId],
+    [activeIssue, runIssueMutation, selectedWorkspaceId, t],
   );
   const handleIssuePriorityChange = useCallback(
     async (priority: IssuePriorityPayload | null) => {
@@ -9886,10 +9988,10 @@ export function ChatPane({
               priority,
             },
           ),
-        "Failed to update issue priority",
+        t("chat.failedToUpdateIssuePriority"),
       );
     },
-    [activeIssue, runIssueMutation, selectedWorkspaceId],
+    [activeIssue, runIssueMutation, selectedWorkspaceId, t],
   );
   const handleIssueDetailsSave = useCallback(
     async (fields: {
@@ -9912,16 +10014,20 @@ export function ChatPane({
               blocker_reason: fields.blockerReason,
             },
           ),
-        "Failed to update issue details",
+        t("chat.failedToUpdateIssueDetails"),
       );
     },
-    [activeIssue, runIssueMutation, selectedWorkspaceId],
+    [activeIssue, runIssueMutation, selectedWorkspaceId, t],
   );
   const handleStopActiveIssueRun = useCallback(async () => {
     if (!selectedWorkspaceId || !activeIssue?.active_subagent_id) {
       return;
     }
-    if (!window.confirm(`Stop ${activeIssue.issue_id}?`)) {
+    if (
+      !window.confirm(
+        t("chat.confirmStopIssueRun", { issueId: activeIssue.issue_id }),
+      )
+    ) {
       return;
     }
     await runIssueMutation(
@@ -9930,22 +10036,22 @@ export function ChatPane({
           selectedWorkspaceId,
           activeIssue.issue_id,
         ),
-      "Failed to stop issue run",
+      t("chat.failedToStopIssueRun"),
     );
-  }, [activeIssue, runIssueMutation, selectedWorkspaceId]);
+  }, [activeIssue, runIssueMutation, selectedWorkspaceId, t]);
   useEffect(() => {
     setIssueMutationErrorMessage("");
     setIsIssueMutationPending(false);
   }, [activeIssue?.issue_id]);
   const composerDisabledReason =
     composerBaseDisabledReason ||
-    (isSubmittingMessage ? "Submitting message..." : "");
+    (isSubmittingMessage ? t("chat.submittingMessage") : "");
   const composerDisabled = Boolean(composerDisabledReason);
   const pendingImageInputUnsupportedMessage =
     pendingAttachments.some((attachment) =>
       pendingAttachmentIsImage(attachment),
     ) && !selectedModelSupportsImageInput
-      ? `${imageInputUnsupportedMessage(selectedModelDisplayLabel)} Remove the attached image or switch models.`
+      ? `${localizedImageInputUnsupportedMessage(selectedModelDisplayLabel)} ${t("chat.removeImageOrSwitchModels")}`
       : "";
   // Composer-scoped, non-blocking feedback (a model that can't read an image).
   // A quiet amber strip that hugs the composer in both empty and thread views
@@ -9967,7 +10073,7 @@ export function ChatPane({
           <button
             type="button"
             onClick={() => setAttachmentGateMessage("")}
-            aria-label="Dismiss"
+            aria-label={t("chat.dismiss")}
             className="-mr-0.5 shrink-0 rounded p-0.5 text-amber-700/60 transition-colors hover:bg-amber-500/15 hover:text-amber-700 dark:text-amber-300/60 dark:hover:text-amber-300"
           >
             <X className="size-3.5" />
@@ -10021,8 +10127,8 @@ export function ChatPane({
     } else {
       // Falling back silently would let someone believe they reproduced
       // something on the model it was made with.
-      toast.info(`Original used ${displayModelLabel(wanted)}`, {
-        description: "You don't have that model — using your default instead.",
+      toast.info(t("chat.originalUsed", { model: displayModelLabel(wanted) }), {
+        description: t("chat.noModelUseDefault"),
       });
     }
     onChatModelRequestConsumed?.(chatModelRequest.requestKey);
@@ -10031,6 +10137,7 @@ export function ChatPane({
     availableChatModelOptions,
     applyComposerModelSelection,
     onChatModelRequestConsumed,
+    t,
   ]);
   const handleSwitchModelFromError = useCallback(
     (modelToken: string) => {
@@ -10049,7 +10156,8 @@ export function ChatPane({
           await window.electronAPI.workspace.queueSessionInput({
             workspace_id: selectedWorkspaceId,
             session_id: sessionId,
-            text: "Retry the previous task with the newly selected model.",
+            text: t("chat.retryWithSelectedModel"),
+            response_locale: locale,
             image_urls: null,
             attachments: [],
             priority: 0,
@@ -10065,6 +10173,8 @@ export function ChatPane({
     [
       activeSessionId,
       selectedWorkspaceId,
+      locale,
+      t,
       effectiveThinkingValue,
       latestModelError,
       applyComposerModelSelection,
@@ -10119,13 +10229,29 @@ export function ChatPane({
     setAttachmentGateMessage("");
   }, [resolvedChatModel]);
 
-  let textareaPlaceholder = "Ask anything";
+  let textareaPlaceholder = t("chat.placeholder");
   if (imageComposerMode) {
-    textareaPlaceholder = "Describe an image";
+    textareaPlaceholder = t("chat.describeImage");
   } else if (videoComposerMode) {
-    textareaPlaceholder = "Describe a video";
+    textareaPlaceholder = t("chat.describeVideo");
   }
   const showHistoryRestoreScreen = isLoadingHistory || isHistoryViewportPending;
+  const localizedLiveAgentStatus = (() => {
+    switch (liveAgentStatus) {
+      case "Working":
+        return t("chat.working");
+      case "Queued":
+        return t("chat.queued");
+      case "Pausing":
+        return t("chat.pausing");
+      case "Preparing first question":
+        return t("chat.preparingFirstQuestion");
+      case "Checking workspace context":
+        return t("chat.checkingWorkspaceContext");
+      default:
+        return liveAgentStatus ?? "";
+    }
+  })();
 
   // Sample the current column width synchronously when the outer pane
   // starts animating, hold that value as inline width while the
@@ -10245,7 +10371,7 @@ export function ChatPane({
         <div className="pointer-events-none absolute inset-2 z-30 flex items-center justify-center rounded-2xl border border-dashed border-primary/45 bg-background/80 backdrop-blur-sm">
           <div className="flex flex-col items-center gap-1.5 text-primary">
             <Paperclip className="size-5" strokeWidth={1.75} />
-            <span className="text-xs font-medium">Drop to attach</span>
+            <span className="text-xs font-medium">{t("chat.dropToAttach")}</span>
           </div>
         </div>
       ) : null}
@@ -10343,7 +10469,7 @@ export function ChatPane({
         <div className="shrink-0 px-4 pt-2 sm:px-5">
           <div className="flex items-center justify-between gap-2 rounded-md bg-fg-4 px-3 py-1.5 text-xs">
             <span className="min-w-0 truncate text-muted-foreground">
-              Inspecting{" "}
+              {t("chat.inspecting")}{" "}
               <span className="font-medium text-foreground">
                 {activeSessionTitle}
               </span>
@@ -10358,7 +10484,7 @@ export function ChatPane({
               className="shrink-0 text-muted-foreground hover:text-foreground"
             >
               <ArrowLeft className="size-3" />
-              Main session
+              {t("chat.mainSession")}
             </Button>
           </div>
         </div>
@@ -10381,11 +10507,13 @@ export function ChatPane({
           {pendingIntegrationsWait ? (
             <div className="theme-chat-system-bubble mt-3 flex items-start justify-between gap-3 rounded-xl border px-3 py-2 text-xs">
               <div className="min-w-0">
-                <span className="font-medium">Waiting for you to connect:</span>{" "}
+                <span className="font-medium">
+                  {t("chat.waitingForYouToConnect")}
+                </span>{" "}
                 {pendingIntegrationsWait.unresolvedSlugs.length > 0
                   ? pendingIntegrationsWait.unresolvedSlugs.join(", ")
-                  : "the connections the agent proposed above"}
-                . The next message resumes automatically once all are connected.
+                  : t("chat.proposedConnectionsAbove")}
+                . {t("chat.resumeAfterConnections")}
               </div>
               {pendingIntegrationsWait.unresolvedSlugs.length > 0 ? (
                 <button
@@ -10393,7 +10521,7 @@ export function ChatPane({
                   onClick={handleSkipPendingIntegrations}
                   type="button"
                 >
-                  Skip
+                  {t("chat.skip")}
                 </button>
               ) : null}
             </div>
@@ -10413,7 +10541,9 @@ export function ChatPane({
             <div className="bg-muted mt-3 rounded-xl border border-border px-3 py-2">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <div className="text-[10px] text-muted-foreground">
-                  Stream telemetry ({streamTelemetry.length})
+                  {t("chat.streamTelemetry", {
+                    count: streamTelemetry.length,
+                  })}
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Button
@@ -10423,7 +10553,9 @@ export function ChatPane({
                     onClick={() => setStreamTelemetryRawView((raw) => !raw)}
                     className="text-[10px]"
                   >
-                    {streamTelemetryRawView ? "Grouped" : "Raw"}
+                    {streamTelemetryRawView
+                      ? t("chat.grouped")
+                      : t("chat.raw")}
                   </Button>
                   <Button
                     type="button"
@@ -10432,7 +10564,7 @@ export function ChatPane({
                     onClick={() => setStreamTelemetry([])}
                     className="text-[10px]"
                   >
-                    Clear
+                    {t("chat.clear")}
                   </Button>
                 </div>
               </div>
@@ -10636,8 +10768,8 @@ export function ChatPane({
                       <div className="flex justify-center">
                         <div className="rounded-full border border-border bg-muted px-3 py-1 text-xs text-muted-foreground">
                           {isLoadingOlderHistory
-                            ? "Loading earlier messages..."
-                            : "Scroll up for earlier messages"}
+                            ? t("chat.loadingEarlierMessages")
+                            : t("chat.scrollUpForEarlierMessages")}
                         </div>
                       </div>
                     ) : null}
@@ -10673,7 +10805,8 @@ export function ChatPane({
                             segments: renderedLiveAssistantSegments,
                             executionItems: liveExecutionItems,
                             status:
-                              liveAgentStatus || (isResponding ? "Working" : ""),
+                              localizedLiveAgentStatus ||
+                                (isResponding ? t("chat.working") : ""),
                           }
                         : null
                     }
@@ -10712,19 +10845,21 @@ export function ChatPane({
                     <div className="mx-auto mb-8 flex max-w-[520px] flex-col items-center text-center">
                       <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
                         {isLoadingBootstrap || isLoadingHistory
-                          ? "Loading workspace context"
+                          ? t("chat.loadingWorkspaceContext")
                           : isOnboardingVariant
-                            ? "Complete workspace onboarding"
+                            ? t("chat.completeWorkspaceOnboarding")
                             : activeWebAppSurface
                               ? (activeAppLanding?.greeting ??
-                                `What can I help with in ${activeWebAppSurface.title}?`)
-                              : "What can I help with?"}
+                                t("chat.whatCanIHelpWithInApp", {
+                                  appTitle: activeWebAppSurface.title,
+                                }))
+                              : t("chat.whatCanIHelpWith")}
                       </h2>
                       {(() => {
                         const hint = !selectedWorkspace
-                          ? "Pick a template, create a workspace, then send the first instruction."
+                          ? t("chat.pickTemplateHint")
                           : isOnboardingVariant
-                            ? "I'll ask a few setup questions and remember your answers."
+                            ? t("chat.onboardingHint")
                             : activeWebAppSurface
                               ? (activeAppLanding?.subtitle ?? null)
                               : readinessMessage;
@@ -10954,8 +11089,8 @@ export function ChatPane({
                   type="button"
                   aria-label={
                     isResponding
-                      ? "Resume following live response"
-                      : "Jump to latest message"
+                      ? t("chat.resumeFollowingLiveResponse")
+                      : t("chat.jumpToLatestMessage")
                   }
                   onClick={() => {
                     const container = messagesRef.current;

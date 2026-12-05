@@ -4,6 +4,7 @@ import { Loader2, X } from "@/components/ui/icons";
 
 import { Button } from "@/components/ui/button";
 import { PreviewVideo } from "@/components/ui/preview-video";
+import { useI18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 interface FileQuickPreviewProps {
@@ -17,6 +18,7 @@ export function FileQuickPreview({
   relativePath,
   onClose,
 }: FileQuickPreviewProps) {
+  const { t } = useI18n();
   const [preview, setPreview] = useState<FilePreviewPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -70,7 +72,7 @@ export function FileQuickPreview({
         <header className="flex items-center gap-3 border-b border-border bg-fg-4 px-5 py-3">
           <div className="min-w-0 flex-1">
             <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              File preview
+              {t("chat.filePreview")}
             </div>
             <div className="mt-0.5 truncate font-mono text-sm text-foreground">
               {relativePath}
@@ -86,7 +88,7 @@ export function FileQuickPreview({
             variant="ghost"
             size="icon"
             onClick={onClose}
-            aria-label="Close preview"
+            aria-label={t("chat.closePreview")}
           >
             <X className="size-4" />
           </Button>
@@ -111,6 +113,7 @@ export function FileQuickPreview({
 }
 
 function PreviewBody({ payload }: { payload: FilePreviewPayload }) {
+  const { t } = useI18n();
   if (payload.unsupportedReason) {
     return (
       <div className="flex h-full min-h-[200px] items-center justify-center px-6 text-center text-sm text-muted-foreground">
@@ -129,7 +132,7 @@ function PreviewBody({ payload }: { payload: FilePreviewPayload }) {
           />
         </div>
       ) : (
-        <UnavailablePreview reason="Image data not available." />
+        <UnavailablePreview reason={t("chat.imageDataUnavailable")} />
       );
 
     case "video":
@@ -141,12 +144,12 @@ function PreviewBody({ payload }: { payload: FilePreviewPayload }) {
           />
         </div>
       ) : (
-        <UnavailablePreview reason="Video data not available." />
+        <UnavailablePreview reason={t("chat.videoDataUnavailable")} />
       );
 
     case "text":
       if (typeof payload.content !== "string") {
-        return <UnavailablePreview reason="Text content not available." />;
+        return <UnavailablePreview reason={t("chat.textContentUnavailable")} />;
       }
       return (
         <pre className="m-0 whitespace-pre-wrap break-words p-5 font-mono text-[12.5px] leading-6 text-fg-92">
@@ -162,19 +165,19 @@ function PreviewBody({ payload }: { payload: FilePreviewPayload }) {
           className="h-[70vh] w-full"
         />
       ) : (
-        <UnavailablePreview reason="PDF data not available." />
+        <UnavailablePreview reason={t("chat.pdfDataUnavailable")} />
       );
 
     case "table":
     case "presentation":
       return (
-        <UnavailablePreview reason="This preview type opens fully in the workspace shell after onboarding." />
+        <UnavailablePreview reason={t("chat.previewTypeRequiresOnboarding")} />
       );
 
     case "unsupported":
     default:
       return (
-        <UnavailablePreview reason="No quick preview available for this file type." />
+        <UnavailablePreview reason={t("chat.noQuickPreviewForFileType")} />
       );
   }
 }

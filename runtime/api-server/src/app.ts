@@ -10848,6 +10848,11 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
 
     const workspaceDir = store.workspaceDir(executionWorkspaceId);
     const trimmedText = (optionalString(request.body.text) ?? "").trim();
+    const responseLocale = optionalString(request.body.response_locale);
+    const supportedResponseLocale =
+      responseLocale === "en-US" || responseLocale === "pt-BR"
+        ? responseLocale
+        : null;
     // Ambient context about the open MiraApp/surface. Folded into the agent's
     // turn instruction (instructionWithAppContext) but never persisted as the
     // user message — the displayed bubble stays exactly what the user typed.
@@ -10988,6 +10993,9 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
             }
           : {}),
         context: {
+          ...(supportedResponseLocale
+            ? { response_locale: supportedResponseLocale }
+            : {}),
           ...(appContextText ? { app_context_text: appContextText } : {}),
           ...(inlineBackgroundUpdateIds.length > 0
             ? {

@@ -4,6 +4,7 @@ import { apiKeyConnectedAppsAtom } from "@/components/layout/shell/state/ui";
 import { Button } from "@/components/ui/button";
 import { ArrowUpRight, KeyRound, LoaderCircle } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/i18n";
 import type { ApiKeyGateConfig } from "@/lib/miraAppMarketplace";
 
 /**
@@ -16,6 +17,7 @@ import type { ApiKeyGateConfig } from "@/lib/miraAppMarketplace";
  * surface beside it is a BrowserView, so a DOM overlay must live in the panel).
  */
 export function ApiKeyInstallGate({ gate }: { gate: ApiKeyGateConfig }) {
+  const { t } = useI18n();
   const setConnectedApps = useSetAtom(apiKeyConnectedAppsAtom);
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,7 +42,7 @@ export function ApiKeyInstallGate({ gate }: { gate: ApiKeyGateConfig }) {
         // server's reason so the user can fix it.
         setError(
           result.error ??
-            `Couldn't verify that key for ${gate.title}. Check it and try again.`,
+            t("chat.apiKeyVerificationFailed", { app: gate.title }),
         );
         setBusy(false);
         return;
@@ -52,7 +54,7 @@ export function ApiKeyInstallGate({ gate }: { gate: ApiKeyGateConfig }) {
       setError(
         err instanceof Error
           ? err.message
-          : `Couldn't connect ${gate.title}. Check the key and try again.`,
+          : t("chat.apiKeyConnectionFailed", { app: gate.title }),
       );
       setBusy(false);
     }
@@ -67,10 +69,10 @@ export function ApiKeyInstallGate({ gate }: { gate: ApiKeyGateConfig }) {
           </div>
           <div className="min-w-0">
             <div className="font-medium text-foreground text-sm">
-              Connect {gate.title}
+              {t("chat.connectApp", { app: gate.title })}
             </div>
             <div className="text-muted-foreground text-xs">
-              Add your API key to unlock this chat.
+              {t("chat.addApiKeyToUnlock")}
             </div>
           </div>
         </div>
@@ -86,9 +88,11 @@ export function ApiKeyInstallGate({ gate }: { gate: ApiKeyGateConfig }) {
             </li>
           ) : (
             <>
-              <li>1. Sign in to {gate.title} in the window beside this chat.</li>
               <li>
-                2. Then create an API key
+                1. {t("chat.signInToAppInWindow", { app: gate.title })}
+              </li>
+              <li>
+                2. {t("chat.createAppApiKey")}
                 {gate.instructionsUrl ? (
                   <>
                     {" at "}
@@ -98,7 +102,7 @@ export function ApiKeyInstallGate({ gate }: { gate: ApiKeyGateConfig }) {
                       rel="noreferrer"
                       target="_blank"
                     >
-                      Settings → API
+                      {t("chat.settingsApi")}
                       <ArrowUpRight className="size-3" />
                     </a>
                   </>
@@ -108,8 +112,7 @@ export function ApiKeyInstallGate({ gate }: { gate: ApiKeyGateConfig }) {
             </>
           )}
           <li>
-            {gate.keyInstructions ? "2" : "3"}. Paste it below to connect it to
-            your agent.
+            {gate.keyInstructions ? "2" : "3"}. {t("chat.pasteKeyToConnectAgent")}
           </li>
         </ol>
 
@@ -124,7 +127,7 @@ export function ApiKeyInstallGate({ gate }: { gate: ApiKeyGateConfig }) {
                 void submit();
               }
             }}
-            placeholder="Paste your API key"
+            placeholder={t("chat.pasteApiKey")}
             type="password"
             value={apiKey}
           />
@@ -137,7 +140,7 @@ export function ApiKeyInstallGate({ gate }: { gate: ApiKeyGateConfig }) {
             type="button"
           >
             {busy ? <LoaderCircle className="size-4 animate-spin" /> : null}
-            Connect {gate.title}
+            {t("chat.connectApp", { app: gate.title })}
           </Button>
         </div>
       </div>

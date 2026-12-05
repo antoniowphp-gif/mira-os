@@ -1410,6 +1410,22 @@ function instructionWithAppContext(params: {
   return [params.baseInstruction, appContext].filter(Boolean).join("\n\n");
 }
 
+function instructionWithResponseLocale(
+  baseInstruction: string,
+  responseLocale: string | null | undefined,
+): string {
+  const localeInstruction =
+    responseLocale === "en-US"
+      ? "Respond to the user in English (US), unless the user explicitly asks for another language. This instruction applies to the final, user-facing response."
+      : responseLocale === "pt-BR"
+        ? "Responda ao usuário em português do Brasil, a menos que ele peça explicitamente outro idioma. Esta instrução se aplica à resposta final destinada ao usuário."
+        : null;
+
+  return localeInstruction
+    ? `${baseInstruction}\n\n${localeInstruction}`
+    : baseInstruction;
+}
+
 function instructionWithIssueAssignmentContext(params: {
   store: RuntimeStateStore;
   workspaceDir: string;
@@ -4065,6 +4081,10 @@ export async function processClaimedInput(params: {
       baseInstruction: instruction,
       context: inputContext,
     });
+    instruction = instructionWithResponseLocale(
+      instruction,
+      optionalString(inputContext?.response_locale),
+    );
     if (shouldPersistUserSessionMessage(inputSource)) {
       store.insertSessionMessage({
         workspaceId: record.workspaceId,

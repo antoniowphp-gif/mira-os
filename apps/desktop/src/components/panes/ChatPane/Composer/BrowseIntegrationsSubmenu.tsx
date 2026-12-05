@@ -1,4 +1,5 @@
 import { useOpenDiscover } from "@/components/layout/shell/useOpenDiscover";
+import { useI18n } from "@/i18n";
 import { AppIcon } from "@/components/marketplace/AppIcon";
 import {
   DropdownMenuItem,
@@ -38,6 +39,7 @@ interface BrowseIntegrationsSubmenuProps {
 export function BrowseIntegrationsSubmenu({
   onSelectIntegration,
 }: BrowseIntegrationsSubmenuProps) {
+  const { t } = useI18n();
   const { composioToolkitsByProvider } = useWorkspaceDesktop();
   const openDiscover = useOpenDiscover();
 
@@ -110,7 +112,7 @@ export function BrowseIntegrationsSubmenu({
     return (
       <DropdownMenuItem className={COMPACT_ITEM_CLASS} onClick={openBrowse}>
         <Store className="size-4" />
-        Browse connections
+        {t("chat.browseConnections")}
       </DropdownMenuItem>
     );
   }
@@ -121,7 +123,7 @@ export function BrowseIntegrationsSubmenu({
           of it is one nobody finds. Matches the Skills submenu. */}
       <DropdownMenuItem className={COMPACT_ITEM_CLASS} onClick={openBrowse}>
         <Store className="size-4" />
-        Browse connections
+        {t("chat.browseConnections")}
       </DropdownMenuItem>
       <DropdownMenuSeparator className="my-1" />
       {items.map((toolkit) => {

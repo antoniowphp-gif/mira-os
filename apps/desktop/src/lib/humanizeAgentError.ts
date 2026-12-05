@@ -1,3 +1,5 @@
+import type { MessageKey } from "@/i18n";
+
 export interface HumanAgentError {
   /** Plain-language, user-facing line. Never raw internal jargon. */
   headline: string;
@@ -6,30 +8,30 @@ export interface HumanAgentError {
   details: string;
 }
 
-const PATTERNS: { test: RegExp; headline: string }[] = [
+const PATTERNS: { test: RegExp; headlineKey: MessageKey }[] = [
   {
     test: /stale worker|abandoned by a stale|claimed input was abandoned|terminal event|runner emitted/i,
-    headline: "This run was interrupted before it could finish. Try sending it again.",
+    headlineKey: "chat.errorInterrupted",
   },
   {
     test: /timed out|timeout|deadline exceeded/i,
-    headline: "This run took too long and timed out.",
+    headlineKey: "chat.errorTimedOut",
   },
   {
     test: /econnrefused|enotfound|fetch failed|network|socket|disconnect|connection (refused|reset|closed)/i,
-    headline: "Lost connection to the runtime while running this.",
+    headlineKey: "chat.errorRuntimeDisconnected",
   },
   {
     test: /out of memory|\boom\b|\bkilled\b|exit code (137|139)/i,
-    headline: "The run ran out of resources before it could finish.",
+    headlineKey: "chat.errorOutOfResources",
   },
   {
     test: /rate limit|\b429\b|quota|too many requests/i,
-    headline: "Hit a rate limit. Wait a moment, then try again.",
+    headlineKey: "chat.errorRateLimited",
   },
   {
     test: /\bcancell?ed\b|\baborted\b/i,
-    headline: "This run was cancelled.",
+    headlineKey: "chat.errorCancelled",
   },
 ];
 
@@ -50,15 +52,16 @@ function capitalize(text: string): string {
  *  the caller decides whether to surface it. */
 export function humanizeAgentError(
   raw: string | null | undefined,
+  translate: (key: MessageKey) => string,
 ): HumanAgentError {
   const text = (raw ?? "").trim();
   if (!text) {
-    return { headline: "Something went wrong while running this.", details: "" };
+    return { headline: translate("chat.errorGeneric"), details: "" };
   }
 
-  for (const { test, headline } of PATTERNS) {
+  for (const { test, headlineKey } of PATTERNS) {
     if (test.test(text)) {
-      return { headline, details: text };
+      return { headline: translate(headlineKey), details: text };
     }
   }
 
@@ -66,7 +69,7 @@ export function humanizeAgentError(
   const body = text.replace(/^[^:\n]{1,40}:\s+/, "").trim() || text;
 
   if (looksTechnical(body)) {
-    return { headline: "Something went wrong while running this.", details: text };
+    return { headline: translate("chat.errorGeneric"), details: text };
   }
 
   // Already reads like a human sentence — show it directly, no disclosure.

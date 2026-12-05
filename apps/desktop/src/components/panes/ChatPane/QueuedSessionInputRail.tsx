@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/i18n";
 import { durations, easings } from "@/lib/motion-tokens";
 import {
   normalizeErrorMessage,
@@ -59,6 +60,7 @@ export function QueuedSessionInputRail({
   onCancelItem?: (item: QueuedSessionInput) => Promise<void>;
   children: ReactNode;
 }) {
+  const { t } = useI18n();
   const [editingInputId, setEditingInputId] = useState("");
   const [editingDraft, setEditingDraft] = useState("");
   const [editingError, setEditingError] = useState("");
@@ -238,7 +240,7 @@ export function QueuedSessionInputRail({
                                       void saveEditingItem(item);
                                     }}
                                     className="size-6 rounded-md text-muted-foreground hover:bg-fg-6 hover:text-foreground"
-                                    aria-label="Save queued message edit"
+                                    aria-label={t("chat.saveQueuedMessageEdit")}
                                   >
                                     {isSaving ? (
                                       <Loader2 className="size-3 animate-spin" />
@@ -253,7 +255,7 @@ export function QueuedSessionInputRail({
                                     disabled={isSaving}
                                     onClick={cancelEditing}
                                     className="size-6 rounded-md text-muted-foreground hover:bg-fg-6 hover:text-foreground"
-                                    aria-label="Cancel queued message edit"
+                                    aria-label={t("chat.cancelQueuedMessageEdit")}
                                   >
                                     <X className="size-3" />
                                   </Button>
@@ -278,7 +280,7 @@ export function QueuedSessionInputRail({
                               >
                                 <CornerDownLeft className="size-3 shrink-0 text-muted-foreground/70" />
                                 <div className="min-w-0 flex-1 truncate text-[13px] leading-5 text-foreground/85">
-                                  {previewText || "Queued message"}
+                                  {previewText || t("chat.queuedMessage")}
                                 </div>
                                 {showActions ? (
                                   <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 ease-out focus-within:opacity-100 group-hover/queue-item:opacity-100">
@@ -296,7 +298,7 @@ export function QueuedSessionInputRail({
                                           setEditingError("");
                                         }}
                                         className="size-6 rounded-md text-muted-foreground/70 hover:bg-fg-6 hover:text-foreground"
-                                        aria-label="Edit queued message"
+                                        aria-label={t("chat.editQueuedMessage")}
                                       >
                                         <PencilLine className="size-3" />
                                       </Button>
@@ -313,7 +315,7 @@ export function QueuedSessionInputRail({
                                           void cancelItem(item);
                                         }}
                                         className="size-6 rounded-md text-muted-foreground/70 hover:bg-destructive/10 hover:text-destructive"
-                                        aria-label="Cancel queued message"
+                                        aria-label={t("chat.cancelQueuedMessage")}
                                       >
                                         {cancellingInputId === item.inputId ? (
                                           <Loader2 className="size-3 animate-spin" />

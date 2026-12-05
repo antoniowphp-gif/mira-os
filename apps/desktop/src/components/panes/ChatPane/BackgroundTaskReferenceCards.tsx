@@ -9,19 +9,23 @@ import {
   makeIssueDetailTabId,
   pendingIssueComposerFocusAtom,
 } from "@/components/layout/shell/state/internalTabs";
+import { useI18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { ChatBackgroundTaskReference } from "./types";
 
-function humanizeTaskStatus(value: string | null | undefined): string {
+function humanizeTaskStatus(
+  value: string | null | undefined,
+  labels: { waiting: string; inProgress: string },
+): string {
   const normalized = (value || "").trim().toLowerCase();
   if (!normalized) {
     return "";
   }
   switch (normalized) {
     case "waiting_on_user":
-      return "Waiting";
+      return labels.waiting;
     case "in_progress":
-      return "In progress";
+      return labels.inProgress;
     default:
       return normalized
         .split(/[_\s-]+/)
@@ -53,27 +57,29 @@ function backgroundTaskReferenceKey(reference: ChatBackgroundTaskReference) {
 
 function backgroundTaskReferencePrimaryLabel(
   reference: ChatBackgroundTaskReference,
+  fallback: string,
 ) {
   return (
     reference.issueId?.trim() ||
     reference.sourceId?.trim() ||
     reference.title?.trim() ||
-    "Open task"
+    fallback
   );
 }
 
 function backgroundTaskReferenceSecondaryLabel(
   reference: ChatBackgroundTaskReference,
+  labels: { issue: string; automation: string; task: string },
 ) {
   const sourceType = (reference.sourceType ?? "").trim().toLowerCase();
   const title = (reference.title ?? "").trim();
   if (sourceType === "issue" || sourceType === "delegate_task") {
-    return title || "Open related issue";
+    return title || labels.issue;
   }
   if (sourceType === "cronjob" || sourceType === "workflow") {
-    return title || "Open related automation";
+    return title || labels.automation;
   }
-  return title || "Open related task";
+  return title || labels.task;
 }
 
 export function BackgroundTaskReferenceCards({
@@ -83,6 +89,7 @@ export function BackgroundTaskReferenceCards({
   references: ChatBackgroundTaskReference[];
   onOpenReference?: (reference: ChatBackgroundTaskReference) => void;
 }) {
+  const { t } = useI18n();
   const setPendingComposerFocus = useSetAtom(pendingIssueComposerFocusAtom);
 
   if (references.length === 0) {
@@ -92,9 +99,19 @@ export function BackgroundTaskReferenceCards({
   return (
     <div className="flex max-w-full flex-wrap gap-2">
       {references.map((reference) => {
-        const primary = backgroundTaskReferencePrimaryLabel(reference);
-        const secondary = backgroundTaskReferenceSecondaryLabel(reference);
-        const status = humanizeTaskStatus(reference.status);
+        const primary = backgroundTaskReferencePrimaryLabel(
+          reference,
+          t("chat.openTask"),
+        );
+        const secondary = backgroundTaskReferenceSecondaryLabel(reference, {
+          issue: t("chat.openRelatedIssue"),
+          automation: t("chat.openRelatedAutomation"),
+          task: t("chat.openRelatedTask"),
+        });
+        const status = humanizeTaskStatus(reference.status, {
+          waiting: t("chat.issueStatusWaiting"),
+          inProgress: t("chat.issueStatusInProgress"),
+        });
         const interactive = typeof onOpenReference === "function";
         const waiting = isWaitingStatus(reference.status);
         const failed = isFailedStatus(reference.status);
@@ -211,7 +228,7 @@ export function BackgroundTaskReferenceCards({
                   "dark:bg-amber-400 dark:text-amber-950 dark:group-hover:bg-amber-300",
                 )}
               >
-                Reply
+                {t("chat.reply")}
                 <ArrowUpRight className="size-3.5" strokeWidth={2.25} />
               </span>
             ) : (

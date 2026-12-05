@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useI18n } from "@/i18n";
 import { Lightbulb } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -56,13 +57,15 @@ export function ThinkingValueSelect({
   compactWidth?: number;
   onThinkingValueChange: (value: string | null) => void;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
 
   if (thinkingValues.length === 0 || !selectedThinkingValue) {
     return null;
   }
-  const selectedThinkingLabel = displayThinkingValueLabel(
+  const selectedThinkingLabel = localizedThinkingValueLabel(
     selectedThinkingValue,
+    t,
   );
   const showCompactLabel = !compact || typeof compactWidth !== "number";
 
@@ -83,7 +86,7 @@ export function ThinkingValueSelect({
             : "text-foreground hover:bg-accent"
         }`}
       >
-        <span className="truncate">{displayThinkingValueLabel(value)}</span>
+        <span className="truncate">{localizedThinkingValueLabel(value, t)}</span>
       </button>
     );
   };
@@ -106,7 +109,9 @@ export function ThinkingValueSelect({
                   size="sm"
                   aria-label={
                     compact
-                      ? `Reasoning effort: ${selectedThinkingLabel}`
+                      ? t("chat.reasoningEffortValue", {
+                          value: selectedThinkingLabel,
+                        })
                       : undefined
                   }
                   // size-7 square in icon-only compact mode so the
@@ -139,7 +144,9 @@ export function ThinkingValueSelect({
             <span className="whitespace-nowrap">{selectedThinkingLabel}</span>
           )}
         </TooltipTrigger>
-        <TooltipContent>Reasoning effort · {selectedThinkingLabel}</TooltipContent>
+        <TooltipContent>
+          {t("chat.reasoningEffort")} · {selectedThinkingLabel}
+        </TooltipContent>
       </Tooltip>
       <PopoverContent
         align="start"
@@ -148,10 +155,30 @@ export function ThinkingValueSelect({
         className="max-w-40 gap-0 rounded-lg p-1 shadow-xs ring-0"
       >
         <div className="px-2.5 pb-1 pt-1 text-[10px] font-medium uppercase text-muted-foreground">
-          Reasoning effort
+          {t("chat.reasoningEffort")}
         </div>
         {thinkingValues.map((value) => renderOption(value))}
       </PopoverContent>
     </Popover>
+  );
+}
+
+function localizedThinkingValueLabel(
+  value: string,
+  t: ReturnType<typeof useI18n>["t"],
+): string {
+  const normalizedValue = value.trim().toLowerCase();
+  const localizedValues: Record<string, string> = {
+    xhigh: t("chat.extraHigh"),
+    none: t("chat.minimal"),
+    minimal: t("chat.minimal"),
+    low: t("chat.low"),
+    medium: t("chat.medium"),
+    high: t("chat.high"),
+    max: t("chat.max"),
+  };
+  return (
+    localizedValues[normalizedValue] ??
+    (normalizedValue ? displayThinkingValueLabel(value) : t("chat.thinking"))
   );
 }

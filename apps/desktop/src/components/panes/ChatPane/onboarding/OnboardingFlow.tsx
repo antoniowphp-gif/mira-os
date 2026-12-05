@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { miraosLogoUrl } from "@/lib/assetPaths";
 import { useDesktopAuthSession } from "@/lib/auth/authClient";
 import { useWorkspaceSelection } from "@/lib/workspaceSelection";
+import { useI18n } from "@/i18n";
 import { BrowserOnboardingStage } from "./BrowserOnboardingStage";
 import { HarnessOnboardingStage } from "./HarnessOnboardingStage";
 import { IntegrationsOnboardingStage } from "./IntegrationsOnboardingStage";
@@ -31,6 +32,7 @@ const TOTAL_STAGES = 3;
  * "is the user done?" / "which stage shows next?" logic lives here.
  */
 export function OnboardingFlow() {
+	const { t } = useI18n();
 	const [stage, setStage] = useAtom(onboardingStageAtom);
 	const setDismissed = useSetAtom(onboardingDismissedAtom);
 	const { selectedWorkspaceId } = useWorkspaceSelection();
@@ -109,7 +111,9 @@ export function OnboardingFlow() {
 					onClick={() => void handleSignOut()}
 					type="button"
 				>
-					{signingOut ? "Signing out…" : "Sign out"}
+					{signingOut
+						? t("chat.onboardingSigningOut")
+						: t("chat.onboardingSignOut")}
 				</button>
 			</header>
 

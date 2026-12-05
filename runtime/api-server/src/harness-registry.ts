@@ -143,7 +143,7 @@ function timeoutSecondsFromEnv(envName: string, defaultValue: number): number {
 }
 
 function defaultHarnessTimeoutSeconds(sessionKind: string | null | undefined): number {
-  const baseTimeoutSeconds = timeoutSecondsFromEnv("MIRAOS_HARNESS_RUN_TIMEOUT_S", 1800);
+  const baseTimeoutSeconds = timeoutSecondsFromEnv("MIRAOS_HARNESS_RUN_TIMEOUT_S", 3600);
   const normalizedSessionKind = normalizeSessionKind(sessionKind);
   if (normalizedSessionKind === "subagent") {
     return timeoutSecondsFromEnv(

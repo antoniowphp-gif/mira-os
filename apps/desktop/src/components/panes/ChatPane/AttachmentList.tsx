@@ -5,6 +5,7 @@ import {
   Image as ImageIcon,
   X,
 } from "@/components/ui/icons";
+import { useI18n } from "@/i18n";
 import type { AttachmentListItem } from "./types";
 
 export function formatAttachmentSize(sizeBytes: number) {
@@ -71,6 +72,7 @@ export function AttachmentList({
   onPreview?: (attachment: AttachmentListItem) => void;
   className?: string;
 }) {
+  const { t } = useI18n();
   return (
     // `w-full` is load-bearing: without it the container sizes to its
     // child chip, so chip's own `max-w-full` resolves to the chip's own
@@ -106,7 +108,9 @@ export function AttachmentList({
             >
               {isImagePreviewable ? (
                 <button
-                  aria-label={`Preview ${attachment.name}`}
+                  aria-label={t("chat.previewAttachment", {
+                    name: attachment.name,
+                  })}
                   className="grid size-14 place-items-center overflow-hidden rounded-lg border border-border bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                   onClick={() => onPreview?.(attachment)}
                   type="button"
@@ -120,7 +124,9 @@ export function AttachmentList({
               )}
               {onRemove ? (
                 <button
-                  aria-label={`Remove ${attachment.name}`}
+                  aria-label={t("chat.removeAttachment", {
+                    name: attachment.name,
+                  })}
                   className="absolute -top-1.5 -right-1.5 grid size-[18px] place-items-center rounded-full border border-border bg-background text-muted-foreground opacity-0 shadow-sm transition-opacity group-hover/attachment:opacity-100 focus-visible:opacity-100 hover:text-foreground"
                   onClick={() => onRemove(attachment.id)}
                   type="button"
@@ -170,10 +176,14 @@ export function AttachmentList({
           >
             {isImagePreviewable ? (
               <button
-                aria-label={`Preview ${attachment.name}`}
+                aria-label={t("chat.previewAttachment", {
+                  name: attachment.name,
+                })}
                 className="flex min-w-0 items-center gap-2 rounded-md text-left transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 onClick={() => onPreview?.(attachment)}
-                title={`Preview ${attachment.name}`}
+                title={t("chat.previewAttachment", {
+                  name: attachment.name,
+                })}
                 type="button"
               >
                 {content}
@@ -183,7 +193,9 @@ export function AttachmentList({
             )}
             {onRemove ? (
               <button
-                aria-label={`Remove ${attachment.name}`}
+                aria-label={t("chat.removeAttachment", {
+                  name: attachment.name,
+                })}
                 className="grid size-4 shrink-0 place-items-center rounded-full text-muted-foreground opacity-0 transition group-hover/attachment:opacity-100 hover:text-foreground"
                 onClick={() => onRemove(attachment.id)}
                 type="button"

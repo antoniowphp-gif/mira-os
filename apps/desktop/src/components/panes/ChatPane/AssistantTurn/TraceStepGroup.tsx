@@ -5,6 +5,7 @@ import {
   TraceTimelineStepEntry,
 } from "./status";
 import type { ChatExecutionTimelineItem } from "../types";
+import { useI18n } from "@/i18n";
 
 // Failed tool steps are hidden from the trace UI. A red error step mid-run
 // reads as "something is broken" to non-technical users even when the agent
@@ -45,6 +46,7 @@ export function TraceStepGroup({
   onLocalLinkClick?: (href: string) => void;
   forceExpandToken?: number;
 }) {
+  const { t } = useI18n();
   const visibleItems = items.filter((item) => !isHiddenTraceItem(item));
   const steps = traceStepsFromExecutionItems(visibleItems);
   // Default collapsed — even live — so an in-progress turn stays compact.
@@ -114,8 +116,11 @@ export function TraceStepGroup({
   // a trace group summarizes only its own steps so those facts never repeat once
   // per phase.
   const stepCount = steps.length;
-  const stepLabel = `${stepCount} step${stepCount === 1 ? "" : "s"}`;
-  const summaryLabel = stepCount > 0 ? stepLabel : "Details";
+  const stepLabel =
+    stepCount === 1
+      ? t("chat.oneStep")
+      : t("chat.manySteps", { count: stepCount });
+  const summaryLabel = stepCount > 0 ? stepLabel : t("chat.details");
 
   // Nothing left to show once failed steps are filtered out (e.g. a phase that
   // only contained an errored tool call) — omit the group entirely rather than

@@ -10,6 +10,7 @@ import {
   Puzzle,
   Waypoints,
 } from "@/components/ui/icons";
+import type { MessageKey, MessageParams } from "@/i18n";
 import { FileBrandIcon, hasOfficeBrandIcon } from "@/lib/fileBrandIcon";
 import { outputDeliverableKind, type OutputItem } from "@/lib/outputs";
 import { chatMessageTimeLabel } from "./helpers";
@@ -194,7 +195,12 @@ export function outputBrowserFilterForOutput(
   return "documents";
 }
 
-export function outputKindLabel(output: WorkspaceOutputRecordPayload) {
+type Translate = (key: MessageKey, params?: MessageParams) => string;
+
+export function outputKindLabel(
+  output: WorkspaceOutputRecordPayload,
+  translate?: Translate,
+) {
   if (
     outputMetadataString(output, "origin_type") === "app" ||
     output.module_id
@@ -203,28 +209,30 @@ export function outputKindLabel(output: WorkspaceOutputRecordPayload) {
     if (artifactType) {
       return artifactType.charAt(0).toUpperCase() + artifactType.slice(1);
     }
-    return "Artifact";
+    return translate?.("chat.artifact") ?? "Artifact";
   }
   const category = outputMetadataString(output, "category");
   if (category === "image") {
-    return "Image";
+    return translate?.("chat.image") ?? "Image";
   }
   if (category === "video") {
-    return "Video";
+    return translate?.("chat.video") ?? "Video";
   }
   if (category === "code") {
-    return "Code file";
+    return translate?.("chat.codeFile") ?? "Code file";
   }
   if (category === "link") {
-    return "Link";
+    return translate?.("chat.link") ?? "Link";
   }
   if (category === "spreadsheet") {
-    return "Spreadsheet";
+    return translate?.("chat.spreadsheet") ?? "Spreadsheet";
   }
   if (category === "document") {
-    return "Document";
+    return translate?.("chat.document") ?? "Document";
   }
-  return output.output_type === "document" ? "Document" : "File";
+  return output.output_type === "document"
+    ? translate?.("chat.document") ?? "Document"
+    : translate?.("chat.file") ?? "File";
 }
 
 // Lightweight extension lookup that doesn't depend on the metadata
@@ -267,6 +275,7 @@ const TITLE_SUMMARY_MAX = 64;
 export function outputDisplayTitle(
   output: WorkspaceOutputRecordPayload,
   fallback?: string,
+  untitledLabel = "Untitled artifact",
 ): string {
   const title = output.title?.trim();
   if (title) {
@@ -292,15 +301,16 @@ export function outputDisplayTitle(
   if (artifactType) {
     return artifactType.charAt(0).toUpperCase() + artifactType.slice(1);
   }
-  return fallback?.trim() || "Untitled artifact";
+  return fallback?.trim() || untitledLabel;
 }
 
 export function outputSecondaryLabel(
   output: WorkspaceOutputRecordPayload,
   options?: { includeKind?: boolean },
+  translate?: Translate,
 ) {
   const parts = (options?.includeKind ?? true)
-    ? [outputKindLabel(output)]
+    ? [outputKindLabel(output, translate)]
     : [];
   const sizeLabel = formatAttachmentSize(
     outputMetadataNumber(output, "size_bytes") ?? 0,

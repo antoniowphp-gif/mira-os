@@ -15,6 +15,7 @@ import {
 	RotateCcw,
 	SparklesFilled,
 } from "@/components/ui/icons";
+import { useI18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { OnboardingStageLayout } from "./OnboardingStageLayout";
 
@@ -83,6 +84,7 @@ export function HarnessOnboardingStage({
 	onFinish,
 	workspaceId,
 }: HarnessOnboardingStageProps) {
+	const { t } = useI18n();
 	const { harnesses, isLoading, error, refresh } =
 		useAvailableHarnesses(workspaceId);
 	const readiness = useHarnessReadiness();
@@ -137,12 +139,12 @@ export function HarnessOnboardingStage({
 				<>
 					<div className="space-y-2.5">
 						<h2 className="font-serif text-[26px] leading-[1.15] tracking-tight text-foreground">
-							Bring your own agent
+							{t("chat.onboardingBringYourOwnAgent")}
 						</h2>
 						<p className="max-w-[440px] text-[13.5px] text-muted-foreground leading-[1.55]">
-							Mira is built in and always ready. The agent CLIs on this Mac just
-							need a quick <span className="text-foreground/80">Verify</span>.
-							Anything not installed can be added later.
+							{t("chat.onboardingHarnessIntro", {
+								verify: t("chat.onboardingVerify"),
+							})}
 						</p>
 					</div>
 
@@ -154,26 +156,32 @@ export function HarnessOnboardingStage({
 					) : isLoading && harnesses.length === 0 ? (
 						<div className="flex items-center gap-2 px-1 py-6 text-[12.5px] text-muted-foreground">
 							<Loader2 className="size-3.5 animate-spin" />
-							Detecting agents…
+							{t("chat.onboardingDetectingAgents")}
 						</div>
 					) : (
 						// Sectioned + scrollable so the layout height stays fixed.
 						<div className="-mr-2 flex max-h-[366px] flex-col gap-4 overflow-y-auto pr-2">
 							{builtIn.length > 0 ? (
-								<Section title="Built-in">{builtIn.map(renderCard)}</Section>
+								<Section title={t("chat.onboardingBuiltIn")}>
+									{builtIn.map(renderCard)}
+								</Section>
 							) : null}
 							{detected.length > 0 ? (
 								<Section
-									title={`On this Mac · ${detected.length}`}
-									hint="Verify to start using"
+									title={t("chat.onboardingAgentsOnThisComputerCount", {
+										count: detected.length,
+									})}
+									hint={t("chat.onboardingVerifyToStart")}
 								>
 									{detected.map(renderCard)}
 								</Section>
 							) : null}
 							{notInstalled.length > 0 ? (
 								<Section
-									title={`Not installed · ${notInstalled.length}`}
-									hint="Supported — install, then re-check"
+									title={t("chat.onboardingNotInstalledCount", {
+										count: notInstalled.length,
+									})}
+									hint={t("chat.onboardingSupportedInstallAndRecheck")}
 								>
 									{notInstalled.map(renderCard)}
 								</Section>
@@ -192,7 +200,7 @@ export function HarnessOnboardingStage({
 						) : (
 							<RotateCcw className="size-3" />
 						)}
-						Re-detect after installing
+						{t("chat.onboardingRedetectAfterInstall")}
 					</button>
 				</>
 			}
@@ -201,9 +209,9 @@ export function HarnessOnboardingStage({
 			onSkip={onSkip}
 			// Optional — Mira is always available, so never block finishing.
 			primaryActionDisabled={false}
-			primaryActionLabel="Finish"
+			primaryActionLabel={t("chat.onboardingFinish")}
 			right={<AgentsLegend verifiedCount={verifiedCount} />}
-			skipLabel="Skip"
+			skipLabel={t("chat.skip")}
 			stageIndex={stageIndex}
 			totalStages={totalStages}
 		/>
@@ -250,6 +258,7 @@ function AgentCard({
 	onReDetect: () => void;
 	reDetecting: boolean;
 }) {
+	const { t } = useI18n();
 	const models = entry.supported_models ?? [];
 	const [testing, setTesting] = useState(false);
 	const readiness = useHarnessReadiness();
@@ -279,36 +288,47 @@ function AgentCard({
 			readiness.record(
 				entry.id,
 				"needs_setup",
-				error instanceof Error ? error.message : "Connection test failed.",
+				error instanceof Error
+					? error.message
+					: t("chat.onboardingConnectionTestFailed"),
 			);
 		} finally {
 			setTesting(false);
 		}
-	}, [entry.id, onTest, readiness, interactive, testing]);
+	}, [entry.id, onTest, readiness, interactive, testing, t]);
 
 	const modelsLabel =
 		models.length > 0
-			? `${models.length} ${models.length === 1 ? "model" : "models"}`
+			? t(
+					models.length === 1
+						? "chat.onboardingModelSingular"
+						: "chat.onboardingModelPlural",
+					{ count: models.length },
+				)
 			: null;
 
 	const subtitle = ((): string => {
 		switch (status) {
 			case "built_in":
-				return "Always ready — no setup needed";
+				return t("chat.onboardingAlwaysReadyNoSetup");
 			case "not_installed":
 				return entry.detection;
 			case "verifying":
-				return "Checking the connection…";
+				return t("chat.onboardingCheckingConnection");
 			case "verified":
 				return modelsLabel
-					? `Verified · ${modelsLabel} · ready to use`
-					: "Verified · ready to use";
+					? t("chat.onboardingVerifiedModelsReady", {
+							models: modelsLabel,
+						})
+					: t("chat.onboardingVerifiedReady");
 			case "needs_setup":
-				return record?.detail || "Couldn't verify — check its login and retry";
+				return record?.detail || t("chat.onboardingCouldNotVerify");
 			default:
 				return modelsLabel
-					? `${modelsLabel} · not verified yet`
-					: "Installed · not verified yet";
+					? t("chat.onboardingModelsNotVerified", {
+							models: modelsLabel,
+						})
+					: t("chat.onboardingInstalledNotVerified");
 		}
 	})();
 
@@ -316,14 +336,24 @@ function AgentCard({
 		<motion.button
 			aria-label={
 				status === "verify"
-					? `Verify ${entry.display_name}`
+					? t("chat.onboardingVerifyAgent", {
+							name: entry.display_name,
+						})
 					: status === "needs_setup"
-						? `Retry verifying ${entry.display_name}`
+						? t("chat.onboardingRetryVerifyAgent", {
+								name: entry.display_name,
+							})
 						: status === "verified"
-							? `${entry.display_name} — verified`
+							? t("chat.onboardingVerifiedAgent", {
+									name: entry.display_name,
+								})
 							: status === "built_in"
-								? `${entry.display_name} — built in`
-								: `Re-check ${entry.display_name}`
+								? t("chat.onboardingBuiltInAgent", {
+										name: entry.display_name,
+									})
+								: t("chat.onboardingRecheckAgent", {
+										name: entry.display_name,
+									})
 			}
 			className={cn(
 				"group/agent-card relative flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors",
@@ -406,39 +436,40 @@ function AgentCard({
 /** The right-side chip — carries the within-bucket state and, for `verify` /
  *  `needs_setup`, doubles as the call to action (the whole row is the button). */
 function StatusChip({ status }: { status: AgentStatus }) {
+	const { t } = useI18n();
 	switch (status) {
 		case "built_in":
 			return (
 				<span className="rounded-md border border-border bg-fg-2 px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
-					Built-in
+					{t("chat.onboardingBuiltIn")}
 				</span>
 			);
 		case "not_installed":
 			return (
 				<span className="inline-flex items-center gap-1 text-[10.5px] text-muted-foreground/70 transition-colors group-hover/agent-card:text-foreground">
 					<RotateCcw className="size-3" />
-					Re-check
+					{t("chat.onboardingRecheck")}
 				</span>
 			);
 		case "verifying":
 			return (
 				<span className="inline-flex items-center gap-1 rounded-md bg-fg-2 px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
 					<Loader2 className="size-3 animate-spin" />
-					Verifying…
+					{t("chat.onboardingVerifying")}
 				</span>
 			);
 		case "verified":
 			return (
 				<span className="inline-flex items-center gap-1 rounded-md bg-success/15 px-2 py-0.5 text-[10.5px] font-medium text-success">
 					<Check className="size-3" />
-					Verified
+					{t("chat.onboardingVerified")}
 				</span>
 			);
 		case "needs_setup":
 			return (
 				<span className="inline-flex items-center gap-1 rounded-md border border-destructive/30 bg-destructive/5 px-2 py-0.5 text-[10.5px] font-medium text-destructive">
 					<AlertTriangle className="size-3" />
-					Needs setup
+					{t("chat.onboardingNeedsSetup")}
 				</span>
 			);
 		default:
@@ -446,7 +477,7 @@ function StatusChip({ status }: { status: AgentStatus }) {
 			// signal the (whole-row) click.
 			return (
 				<span className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700 transition-colors group-hover/agent-card:bg-amber-500/20 dark:text-amber-400">
-					Verify
+					{t("chat.onboardingVerifyAction")}
 					<ArrowRight className="size-3" />
 				</span>
 			);
@@ -459,6 +490,7 @@ function StatusChip({ status }: { status: AgentStatus }) {
 // the earlier roster, which duplicated the left list and blurred the states.
 
 function AgentsLegend({ verifiedCount }: { verifiedCount: number }) {
+	const { t } = useI18n();
 	return (
 		<div
 			aria-hidden
@@ -466,11 +498,11 @@ function AgentsLegend({ verifiedCount }: { verifiedCount: number }) {
 		>
 			<div className="flex items-baseline justify-between border-b border-border/40 px-4 py-3">
 				<span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/60">
-					Agents
+					{t("chat.onboardingAgents")}
 				</span>
 				<span className="text-[11px] tabular-nums text-muted-foreground">
 					<span className="font-semibold text-success">{verifiedCount}</span>{" "}
-					verified
+					{t("chat.onboardingVerifiedCount", { count: verifiedCount })}
 				</span>
 			</div>
 
@@ -481,8 +513,8 @@ function AgentsLegend({ verifiedCount }: { verifiedCount: number }) {
 							<SparklesFilled className="size-2.5" />
 						</LegendSwatch>
 					}
-					label="Built-in"
-					desc="Mira — always ready, no setup"
+					label={t("chat.onboardingBuiltIn")}
+					desc={t("chat.onboardingBuiltInDescription")}
 				/>
 				<LegendRow
 					swatch={
@@ -490,8 +522,8 @@ function AgentsLegend({ verifiedCount }: { verifiedCount: number }) {
 							<Check className="size-2.5" />
 						</LegendSwatch>
 					}
-					label="Verified"
-					desc="Tested — ready to use"
+					label={t("chat.onboardingVerified")}
+					desc={t("chat.onboardingVerifiedDescription")}
 				/>
 				<LegendRow
 					swatch={
@@ -499,15 +531,15 @@ function AgentsLegend({ verifiedCount }: { verifiedCount: number }) {
 							<span className="size-1.5 rounded-full bg-amber-500" />
 						</LegendSwatch>
 					}
-					label="On this Mac"
-					desc="Installed — Verify to start using"
+					label={t("chat.onboardingAgentsOnThisComputer")}
+					desc={t("chat.onboardingInstalledVerifyDescription")}
 				/>
 				<LegendRow
 					swatch={
 						<LegendSwatch className="border border-dashed border-muted-foreground/40" />
 					}
-					label="Not installed"
-					desc="Supported — install it, then re-check"
+					label={t("chat.onboardingNotInstalled")}
+					desc={t("chat.onboardingNotInstalledDescription")}
 				/>
 			</div>
 		</div>

@@ -1,6 +1,7 @@
 import { motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { Check, Globe, Loader2 } from "@/components/ui/icons";
+import { useI18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { OnboardingStageLayout } from "./OnboardingStageLayout";
 
@@ -58,6 +59,7 @@ export function BrowserOnboardingStage({
   onSkip: () => void;
   onNext: () => void;
 }) {
+  const { t } = useI18n();
   const [phase, setPhase] = useState<Phase>({ kind: "detecting" });
 
   useEffect(() => {
@@ -114,11 +116,11 @@ export function BrowserOnboardingStage({
           message:
             error instanceof Error && error.message.trim()
               ? error.message.trim()
-              : "That import didn't finish.",
+                : t("chat.onboardingBrowserImportFailed"),
         });
       }
     },
-    [],
+    [t],
   );
 
   const found = phase.kind === "detecting" ? [] : phase.found;
@@ -130,12 +132,12 @@ export function BrowserOnboardingStage({
         <>
           <div className="space-y-2.5">
             <h2 className="font-serif text-[26px] leading-[1.15] tracking-tight text-foreground">
-              Bring your browser
+              {t("chat.onboardingBringBrowser")}
             </h2>
             <p className="max-w-[440px] text-[13.5px] text-muted-foreground leading-[1.55]">
               {phase.kind === "ready" && found.length === 0
-                ? "No Chromium browser turned up on this Mac, so MiraOS will start with a fresh profile. You can import one later from Browsers."
-                : "Copy a browser you're already signed into and MiraOS browses as you — same logins, same bookmarks. Nothing leaves this machine."}
+                ? t("chat.onboardingBrowserNoInstalled")
+                : t("chat.onboardingBrowserIntro")}
             </p>
           </div>
 
@@ -143,7 +145,7 @@ export function BrowserOnboardingStage({
             {phase.kind === "detecting" ? (
               <p className="flex items-center gap-2 py-2 text-[13px] text-muted-foreground">
                 <Loader2 className="size-3.5 animate-spin" />
-                Looking for installed browsers…
+                {t("chat.onboardingBrowserDetecting")}
               </p>
             ) : null}
 
@@ -163,7 +165,9 @@ export function BrowserOnboardingStage({
 
           {phase.kind === "done" ? (
             <p className="text-[12.5px] text-muted-foreground">
-              “{phase.name}” is now your default profile.
+              {t("chat.onboardingBrowserDefaultProfile", {
+                name: phase.name,
+              })}
             </p>
           ) : null}
           {phase.kind === "error" ? (
@@ -176,7 +180,9 @@ export function BrowserOnboardingStage({
       onSkip={onSkip}
       primaryActionDisabled={phase.kind === "importing"}
       primaryActionLabel={
-        importedSource ? "Continue" : "Continue without importing"
+        importedSource
+          ? t("chat.continue")
+          : t("chat.onboardingBrowserContinueWithoutImporting")
       }
       right={<BrowserPreview />}
       stageIndex={stageIndex}
@@ -202,9 +208,14 @@ function BrowserCard({
   disabled: boolean;
   onImport: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <motion.button
-      aria-label={imported ? `${label} — imported` : `Import from ${label}`}
+      aria-label={
+        imported
+          ? t("chat.onboardingBrowserImported", { name: label })
+          : t("chat.onboardingBrowserImport", { name: label })
+      }
       className={cn(
         "relative flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors",
         imported
@@ -226,7 +237,12 @@ function BrowserCard({
         </span>
         <span className="block truncate text-[12px] text-muted-foreground">
           {total > 1
-            ? `${profileLabel} · ${total - 1} other profile${total > 2 ? "s" : ""} available later`
+            ? `${profileLabel} · ${t(
+                total === 2
+                  ? "chat.onboardingOtherProfileAvailableLater"
+                  : "chat.onboardingOtherProfilesAvailableLater",
+                { count: total - 1 },
+              )}`
             : profileLabel}
         </span>
       </span>
@@ -240,6 +256,7 @@ function BrowserCard({
 }
 
 function BrowserPreview() {
+  const { t } = useI18n();
   return (
     <div className="flex h-full w-full items-center justify-center p-8">
       <div className="w-full max-w-[320px] overflow-hidden rounded-xl border border-border bg-background shadow-sm">
@@ -255,7 +272,7 @@ function BrowserPreview() {
           <span className="h-2 w-5/6 rounded bg-fg-4" />
           <span className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <Check className="size-3 text-success" />
-            Signed in as you
+            {t("chat.onboardingBrowserSignedIn")}
           </span>
         </div>
       </div>

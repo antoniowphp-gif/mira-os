@@ -1,6 +1,7 @@
 import { CircleAlert, Loader2, RotateCcw } from "@/components/ui/icons";
 
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/i18n";
 
 import { ModelCombobox } from "./Composer/ModelCombobox";
 import type { ChatModelOption, ChatModelOptionGroup } from "./types";
@@ -81,15 +82,16 @@ export function ModelErrorRecoveryCard({
   retryDisabledReason,
   onDismiss,
 }: ModelErrorRecoveryCardProps) {
-  const failedLabel = error.failedModelToken ?? "The selected model";
+  const { t } = useI18n();
+  const failedLabel = error.failedModelToken ?? t("chat.selectedModel");
   const headline =
     error.kind === "upstream_5xx"
-      ? `${failedLabel} is temporarily unavailable`
-      : "Model proxy credentials didn't propagate";
+      ? t("chat.modelTemporarilyUnavailable", { model: failedLabel })
+      : t("chat.modelProxyCredentialsDidNotPropagate");
   const subline =
     error.kind === "upstream_5xx"
-      ? `Upstream returned ${error.statusCode ?? "5xx"}. Switching providers usually clears it on the next run.`
-      : "This usually clears by switching to a different provider — the retry path didn't carry the proxy credentials.";
+      ? `${t("chat.upstreamReturnedStatus", { status: error.statusCode ?? "5xx" })} ${t("chat.switchProvidersUsuallyClears")}`
+      : t("chat.proxyErrorSwitchProvider");
 
   const canQuickSwitch =
     Boolean(fallbackModelToken) && fallbackModelToken !== selectedModel;
@@ -112,7 +114,7 @@ export function ModelErrorRecoveryCard({
           size="icon-sm"
           variant="ghost"
           onClick={onDismiss}
-          aria-label="Dismiss"
+          aria-label={t("chat.dismissAction")}
           className="-mt-1 -mr-1 text-muted-foreground"
         >
           ×
@@ -134,7 +136,9 @@ export function ModelErrorRecoveryCard({
             ) : (
               <RotateCcw className="size-3.5" />
             )}
-            Switch to {fallbackModelLabel ?? fallbackModelToken} & retry
+            {t("chat.switchModelAndRetry", {
+              model: fallbackModelLabel ?? fallbackModelToken,
+            })}
           </Button>
         ) : null}
 

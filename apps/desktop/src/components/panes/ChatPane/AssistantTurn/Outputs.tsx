@@ -53,6 +53,7 @@ import {
   type OutputItem,
 } from "@/lib/outputs";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/i18n";
 import { ShareGalleryDialog } from "./ShareGalleryDialog";
 import { useWorkspaceDesktop } from "@/lib/workspaceDesktop";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -81,6 +82,7 @@ export function AssistantTurnOutputs({
   turnText?: string;
   workspaceId?: string | null;
 }) {
+  const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const setComposerPrefill = useSetAtom(chatComposerPrefillAtom);
   const { workspaces, installedApps } = useWorkspaceDesktop();
@@ -127,8 +129,8 @@ export function AssistantTurnOutputs({
   // on the user's behalf is not ours to do when they can see all of them.
   const shareAllLabel =
     shareableCards.length > 1
-      ? `Choose from ${shareableCards.length} to share`
-      : "Share to MiraHub";
+      ? t("chat.chooseOutputsToShare", { count: shareableCards.length })
+      : t("chat.shareToMiraHub");
 
   const shareChosen = (chosen: WorkspaceOutputRecordPayload[]) => {
     if (chosen.length === 0 || sharing) {
@@ -186,7 +188,7 @@ export function AssistantTurnOutputs({
   const labelByOutputId = new Map<string, string>();
   for (const card of cards) {
     if (card.kind !== "output" || card.output.title?.trim()) continue;
-    const kind = outputKindLabel(card.output);
+    const kind = outputKindLabel(card.output, t);
     const next = (kindCounters.get(kind) ?? 0) + 1;
     kindCounters.set(kind, next);
     labelByOutputId.set(card.output.id, `${kind} #${next}`);
@@ -272,8 +274,10 @@ export function AssistantTurnOutputs({
           <Folder className="size-3 shrink-0" />
           <span className="flex-1">
             {expanded
-              ? "Show less"
-              : `+${cards.length - INLINE_OUTPUT_COLLAPSE_THRESHOLD} more`}
+              ? t("chat.showLess")
+              : t("chat.moreOutputItems", {
+                  count: cards.length - INLINE_OUTPUT_COLLAPSE_THRESHOLD,
+                })}
           </span>
           <ChevronDown
             className={cn(
@@ -332,6 +336,7 @@ function ResultOutputRow({
   onOpen?: (output: WorkspaceOutputRecordPayload) => void;
   onRefine: () => void;
 }) {
+  const { t } = useI18n();
   const deliverableKind = outputDeliverableKind(output as OutputItem);
   const filePath = output.file_path ?? null;
   const iconPath = filePath ?? output.title ?? "";
@@ -339,11 +344,11 @@ function ResultOutputRow({
     ? fileNameFromPath(filePath)
     : deliverableKind
       ? outputDisplayLabel(output as OutputItem)
-      : outputDisplayTitle(output, defaultTitle);
+      : outputDisplayTitle(output, defaultTitle, t("chat.untitledArtifact"));
   const extensionLabel = filePath ? fileExtensionUpper(filePath) : "";
   const secondaryLabel = extensionLabel
-    ? [outputKindLabel(output), extensionLabel].filter(Boolean).join(" · ")
-    : outputSecondaryLabel(output, { includeKind: false });
+    ? [outputKindLabel(output, t), extensionLabel].filter(Boolean).join(" · ")
+    : outputSecondaryLabel(output, { includeKind: false }, t);
 
   // Real default app (name + icon) for the "Open in <App>" menu item.
   const { name: defaultAppName, iconUrl: openInIconUrl } = useDefaultApp(
@@ -407,7 +412,7 @@ function ResultOutputRow({
                 render={
                   <button
                     type="button"
-                    aria-label="Refine in chat"
+                    aria-label={t("chat.refineInChat")}
                     onClick={(e) => {
                       e.stopPropagation();
                       onRefine();
@@ -419,7 +424,7 @@ function ResultOutputRow({
                 <Sparkles className="size-3.5" strokeWidth={1.75} />
               </TooltipTrigger>
               <TooltipContent side="bottom" className="py-1">
-                Refine in chat
+                {t("chat.refineInChat")}
               </TooltipContent>
             </Tooltip>
           ) : null}
@@ -442,14 +447,14 @@ function ResultOutputRow({
               className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent"
               onClick={(e) => e.stopPropagation()}
             >
-              Open in
+              {t("chat.openIn")}
               <ChevronDown className="size-3.5 text-muted-foreground" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={6}>
               {onOpen ? (
                 <DropdownMenuItem onClick={() => onOpen(output)}>
                   <Eye className="size-3.5" />
-                  Open preview
+                  {t("chat.openPreview")}
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuItem onClick={openInDefaultApp}>
@@ -462,16 +467,18 @@ function ResultOutputRow({
                 ) : (
                   <ArrowUpRight className="size-3.5" />
                 )}
-                {defaultAppName ? `Open in ${defaultAppName}` : "Open in default app"}
+                {defaultAppName
+                  ? t("chat.openInApp", { app: defaultAppName })
+                  : t("chat.openInDefaultApp")}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={revealInFolder}>
                 <Folder className="size-3.5" />
-                Reveal in Finder
+                {t("chat.revealInFolder")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={exportFile}>
                 <Download className="size-3.5" />
-                Export…
+                {t("chat.export")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -488,6 +495,7 @@ function ResultAppRow({
   label: string;
   onOpen: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <button
       className="group flex w-full min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-foreground/[0.02] px-3.5 py-2.5 text-left transition-colors hover:bg-foreground/[0.05]"
@@ -501,7 +509,9 @@ function ResultAppRow({
         <span className="truncate text-sm font-medium text-foreground">
           {label}
         </span>
-        <span className="truncate text-xs text-muted-foreground/80">App</span>
+        <span className="truncate text-xs text-muted-foreground/80">
+          {t("chat.appLabel")}
+        </span>
       </span>
     </button>
   );

@@ -1,4 +1,5 @@
 import { ArrowLeft, ArrowRight } from "@/components/ui/icons";
+import { useI18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { motion } from "motion/react";
 import type { ReactNode } from "react";
@@ -58,10 +59,11 @@ export function OnboardingStageLayout({
   primaryActionLabel,
   primaryActionDisabled = false,
   primaryActionPending = false,
-  skipLabel = "Skip for now",
+  skipLabel,
   left,
   right,
 }: OnboardingStageLayoutProps) {
+  const { t } = useI18n();
   const ctaEnabled = !primaryActionDisabled && !primaryActionPending;
 
   return (
@@ -77,7 +79,7 @@ export function OnboardingStageLayout({
       <div className="flex items-center justify-between px-8 pt-6">
         {onBack ? (
           <button
-            aria-label="Previous step"
+            aria-label={t("chat.previousStep")}
             className="-ml-1 grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-fg-6 hover:text-foreground"
             onClick={onBack}
             type="button"
@@ -88,7 +90,10 @@ export function OnboardingStageLayout({
           <span aria-hidden className="size-7" />
         )}
         <span className="font-mono text-[11px] text-muted-foreground/60 tracking-[0.04em]">
-          {stageIndex} of {totalStages}
+          {t("chat.onboardingStepCount", {
+            current: stageIndex,
+            total: totalStages,
+          })}
         </span>
       </div>
 
@@ -118,7 +123,7 @@ export function OnboardingStageLayout({
             onClick={onSkip}
             type="button"
           >
-            {skipLabel}
+            {skipLabel ?? t("chat.skipForNow")}
           </button>
         ) : (
           <span aria-hidden />
@@ -137,7 +142,7 @@ export function OnboardingStageLayout({
           whileHover={ctaEnabled ? { y: -0.5 } : undefined}
           whileTap={ctaEnabled ? { scale: 0.985 } : undefined}
         >
-          {primaryActionPending ? "Working…" : primaryActionLabel}
+          {primaryActionPending ? t("chat.working") : primaryActionLabel}
           <motion.span
             animate={ctaEnabled ? { x: 0 } : { x: -2, opacity: 0.6 }}
             aria-hidden

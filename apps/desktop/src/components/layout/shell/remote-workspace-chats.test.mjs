@@ -82,7 +82,7 @@ test("General stays visible when empty and starts a local draft", async () => {
   );
   assert.match(
     sidebar,
-    /label="General"[\s\S]*?onNewChat=\{\(\) => void startNewChat\(\)\}/,
+    /label=\{t\("sidebar\.general"\)\}[\s\S]*?onNewChat=\{\(\) => void startNewChat\(\)\}/,
   );
 });
 

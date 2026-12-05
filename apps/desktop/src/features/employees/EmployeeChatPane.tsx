@@ -17,6 +17,7 @@ import type {
   ChatMessage,
 } from "@/components/panes/ChatPane/types";
 import { FileText, Loader2 } from "@/components/ui/icons";
+import { useI18n } from "@/i18n";
 import { clearViewedThread, markThreadViewed } from "./chatStore";
 import { EmployeeAvatar } from "./EmployeeAvatar";
 import { useEmployeeEquipment, useHolaEmployees } from "./useEmployees";
@@ -96,6 +97,7 @@ export function EmployeeChatPane({
   threadId,
   isNew,
 }: EmployeeChatPaneProps) {
+  const { t } = useI18n();
   const {
     messages,
     isLoadingHistory,
@@ -334,16 +336,16 @@ export function EmployeeChatPane({
         {draftState === "dirty" ? (
           <span
             className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 font-medium text-[11px] text-amber-600 dark:text-amber-400"
-            title="You're testing your draft — recipients still see the published version until you publish (in the employee's page)."
+            title={t("employeeChat.draftUnpublishedTooltip")}
           >
-            Draft · unpublished
+            {t("employeeChat.draftUnpublished")}
           </span>
         ) : draftState === "published" ? (
           <span
             className="shrink-0 rounded-full bg-muted px-2 py-0.5 font-medium text-[11px] text-muted-foreground"
-            title="Your draft matches the published version recipients see."
+            title={t("employeeChat.draftPublishedTooltip")}
           >
-            Published
+            {t("employeeChat.published")}
           </span>
         ) : null}
       </div>
@@ -403,7 +405,7 @@ export function EmployeeChatPane({
               {employeeName}
             </p>
             <p className="text-muted-foreground text-sm">
-              Say hello to {employeeName}.
+              {t("employeeChat.emptyPrompt", { name: employeeName })}
             </p>
           </div>
         )}
@@ -458,7 +460,9 @@ export function EmployeeChatPane({
             }}
             pauseDisabled={!isStreaming}
             pausePending={false}
-            placeholder={`Message ${employeeName}…`}
+            placeholder={t("employeeChat.composerPlaceholder", {
+              name: employeeName,
+            })}
             projectOptions={[]}
             quotedIntegrations={quotedIntegrations}
             quotedSkills={[]}

@@ -13,6 +13,7 @@ import {
   Wand2,
 } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
+import { useI18n, type MessageKey } from "@/i18n";
 import { useAddApp } from "@/lib/useAddApp";
 import {
   composioToolkitSlugForProvider,
@@ -28,27 +29,27 @@ import { OnboardingStageLayout } from "./OnboardingStageLayout";
 const HERO_INTEGRATIONS: Array<{
   slug: string;
   fallbackName: string;
-  valueProp: string;
+  valuePropKey: MessageKey;
 }> = [
   {
     slug: "gmail",
     fallbackName: "Gmail",
-    valueProp: "Read your inbox and draft replies on your behalf.",
+    valuePropKey: "chat.onboardingGmailValueProp",
   },
   {
     slug: "github",
     fallbackName: "GitHub",
-    valueProp: "Pull repos, review PRs, and triage issues with you.",
+    valuePropKey: "chat.onboardingGitHubValueProp",
   },
   {
     slug: "notion",
     fallbackName: "Notion",
-    valueProp: "Read and write across your workspace docs.",
+    valuePropKey: "chat.onboardingNotionValueProp",
   },
   {
     slug: "slack",
     fallbackName: "Slack",
-    valueProp: "Catch up on threads and send messages for you.",
+    valuePropKey: "chat.onboardingSlackValueProp",
   },
 ];
 
@@ -69,6 +70,7 @@ export function IntegrationsOnboardingStage({
   onNext,
   workspaceHint,
 }: IntegrationsOnboardingStageProps) {
+  const { t } = useI18n();
   const { composioToolkitsByProvider } = useWorkspaceDesktop();
 
   const [connections, setConnections] = useState<
@@ -82,11 +84,11 @@ export function IntegrationsOnboardingStage({
         await listAllIntegrationConnections();
       setConnections(result.connections);
     } catch {
-      toast.error("Couldn't load your connections", {
-        description: "Check your connection and try again.",
+      toast.error(t("chat.onboardingConnectionsLoadFailed"), {
+        description: t("chat.onboardingCheckConnection"),
       });
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refresh();
@@ -114,10 +116,10 @@ export function IntegrationsOnboardingStage({
           slug: hero.slug,
           name: toolkit?.name ?? hero.fallbackName,
           logo: toolkit?.logo ?? null,
-          valueProp: hero.valueProp,
+          valueProp: t(hero.valuePropKey),
         };
       }),
-    [composioToolkitsByProvider],
+    [composioToolkitsByProvider, t],
   );
 
   const handleConnect = useCallback(
@@ -143,12 +145,10 @@ export function IntegrationsOnboardingStage({
         <>
           <div className="space-y-2.5">
             <h2 className="font-serif text-[26px] leading-[1.15] tracking-tight text-foreground">
-              Connect your tools
+              {t("chat.onboardingConnectYourTools")}
             </h2>
             <p className="max-w-[440px] text-[13.5px] text-muted-foreground leading-[1.55]">
-              MiraOS works best when it can read and act on the tools you
-              already use. Connect the ones you use — or continue and add them
-              from the Marketplace any time.
+              {t("chat.onboardingToolsIntro")}
             </p>
           </div>
           <div className="flex flex-col gap-1.5">
@@ -172,7 +172,9 @@ export function IntegrationsOnboardingStage({
       onSkip={onSkip}
       // Optional — you can connect tools now or add them later from the Marketplace.
       primaryActionDisabled={false}
-      primaryActionLabel={hasAnyConnection ? "Continue" : "Continue without tools"}
+      primaryActionLabel={
+        hasAnyConnection ? t("chat.continue") : t("chat.onboardingContinueWithoutTools")
+      }
       right={<ComposerPreview />}
       stageIndex={stageIndex}
       totalStages={totalStages}
@@ -202,9 +204,14 @@ function IntegrationCard({
   isBusy,
   onConnect,
 }: IntegrationCardProps) {
+  const { t } = useI18n();
   return (
     <motion.button
-      aria-label={isConnected ? `${name} — connected` : `Connect ${name}`}
+      aria-label={
+        isConnected
+          ? t("chat.onboardingIntegrationConnected", { name })
+          : t("chat.connectApp", { app: name })
+      }
       className={cn(
         "group/integration-card relative flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors",
         isConnected
@@ -257,7 +264,7 @@ function IntegrationCard({
               transition={{ type: "spring", stiffness: 520, damping: 26 }}
             >
               <Check className="size-3" />
-              Connected
+              {t("chat.onboardingConnected")}
             </motion.span>
           ) : (
             <motion.span
@@ -268,7 +275,7 @@ function IntegrationCard({
               key="idle"
               transition={{ duration: 0.18 }}
             >
-              Connect
+              {t("chat.connect")}
             </motion.span>
           )}
         </AnimatePresence>

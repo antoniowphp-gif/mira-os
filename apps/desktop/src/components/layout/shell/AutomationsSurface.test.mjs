@@ -37,7 +37,7 @@ test("automations surface is wired through tab kind, center, sidebar, and shell 
   assert.doesNotMatch(center, /onOpenRunSession=/);
 
   // Sidebar exposes a workspace-scoped Automations entry.
-  assert.match(sidebar, /label="Automations"/);
+  assert.match(sidebar, /label=\{t\("sidebar\.automations"\)\}/);
   assert.match(sidebar, /enterWorkspaceOverlay\("automations"\)/);
 
   // AppShell workspaceId repair keeps automations tabs as automations.

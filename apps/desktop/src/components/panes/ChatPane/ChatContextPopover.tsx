@@ -33,6 +33,7 @@ import {
 } from "@/lib/outputs";
 import { cn } from "@/lib/utils";
 import { useWorkspaceSelection } from "@/lib/workspaceSelection";
+import { useI18n } from "@/i18n";
 import { OutputArtifactIcon } from "./ArtifactBrowserModal";
 import { ShareGalleryDialog } from "./AssistantTurn/ShareGalleryDialog";
 import {
@@ -151,15 +152,19 @@ function ChatContextSections({
   canShare: boolean;
   onShare: () => void;
 }) {
+  const { t } = useI18n();
   const preview = data.outputs.slice(0, MAX_PREVIEW_OUTPUTS);
 
   return (
     <>
       <Section
-        label="Outputs"
+        label={t("chat.outputs")}
         action={
           onOpenAll && data.outputs.length > MAX_PREVIEW_OUTPUTS
-            ? { label: `All ${data.outputs.length}`, onClick: onOpenAll }
+            ? {
+                label: t("chat.allOutputs", { count: data.outputs.length }),
+                onClick: onOpenAll,
+              }
             : undefined
         }
         trailing={
@@ -168,7 +173,7 @@ function ChatContextSections({
               <TooltipTrigger
                 render={
                   <button
-                    aria-label="Share outputs to MiraHub"
+                    aria-label={t("chat.shareOutputsToMiraHub")}
                     className="grid size-5 place-items-center rounded text-muted-foreground transition-colors hover:bg-fg-6 hover:text-foreground"
                     onClick={onShare}
                     type="button"
@@ -178,14 +183,17 @@ function ChatContextSections({
                 <Upload className="size-3.5" strokeWidth={1.75} />
               </TooltipTrigger>
               <TooltipContent className="py-1" side="bottom">
-                Share to MiraHub
+                {t("chat.shareToMiraHub")}
               </TooltipContent>
             </Tooltip>
           ) : null
         }
       >
         {preview.length === 0 ? (
-          <EmptyHint icon={<Inbox className="size-3.5" />} text="No outputs yet" />
+          <EmptyHint
+            icon={<Inbox className="size-3.5" />}
+            text={t("chat.noOutputsYet")}
+          />
         ) : (
           <ul className="flex flex-col gap-px">
             {preview.map((output, index) => (
@@ -222,6 +230,7 @@ export function ChatContextPopover({
   hasNew?: boolean;
   onOpen?: () => void;
 }) {
+  const { t } = useI18n();
   const data = useChatContextData();
   const share = useOutputShare(data.outputs);
   return (
@@ -240,7 +249,7 @@ export function ChatContextPopover({
                 render={
                   <button
                     type="button"
-                    aria-label="Outputs & sources"
+                    aria-label={t("chat.outputsAndSources")}
                     className="relative flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-fg-6 hover:text-foreground data-[popup-open]:bg-fg-8 data-[popup-open]:text-foreground"
                   />
                 }
@@ -256,7 +265,7 @@ export function ChatContextPopover({
               />
             ) : null}
           </PopoverTrigger>
-          <TooltipContent>Outputs &amp; sources</TooltipContent>
+          <TooltipContent>{t("chat.outputsAndSources")}</TooltipContent>
         </Tooltip>
         <PopoverContent align="end" sideOffset={6} className="w-80 gap-0 p-0">
           <ChatContextSections
@@ -288,6 +297,7 @@ export function ChatContextToggle({
   hasNew?: boolean;
   className?: string;
 }) {
+  const { t } = useI18n();
   return (
     <Tooltip>
       <TooltipTrigger
@@ -295,7 +305,9 @@ export function ChatContextToggle({
           <button
             type="button"
             aria-label={
-              expanded ? "Hide outputs & sources" : "Show outputs & sources"
+              expanded
+                ? t("chat.hideOutputsAndSources")
+                : t("chat.showOutputsAndSources")
             }
             aria-pressed={expanded}
             onClick={onToggle}
@@ -316,7 +328,7 @@ export function ChatContextToggle({
           />
         ) : null}
       </TooltipTrigger>
-      <TooltipContent>Outputs &amp; sources</TooltipContent>
+      <TooltipContent>{t("chat.outputsAndSources")}</TooltipContent>
     </Tooltip>
   );
 }

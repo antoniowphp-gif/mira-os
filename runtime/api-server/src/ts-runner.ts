@@ -1906,8 +1906,10 @@ function installInProcessTerminationGuard(logger: LoggerLike): void {
 }
 
 /**
- * In-process pi is the DEFAULT. `HB_HARNESS_IN_PROCESS=0` returns to spawning
- * harness-host.
+ * In-process pi is OPT-IN. The DEFAULT is the subprocess (harness-host), which
+ * isolates pi's event loop from api-server — on a small (2 vCPU) host the
+ * in-process path starved the loop and caused SSH handshake / run timeouts.
+ * Set `HB_HARNESS_IN_PROCESS=1` to opt into the in-process fast path.
  *
  * Flipped on measured evidence, per the plan's gate — an A/B of the
  * authoritative [ttft] line on one machine:
@@ -1934,7 +1936,9 @@ export function harnessInProcessEnabled(
 ): boolean {
   const raw = (env.HB_HARNESS_IN_PROCESS ?? "").trim().toLowerCase();
   if (!raw) {
-    return true;
+    // Subprocess is the default (see the note above): the in-process path keeps
+    // pi loaded in api-server and starved the event loop on a 2-vCPU host.
+    return false;
   }
   return raw !== "0" && raw !== "false" && raw !== "off";
 }

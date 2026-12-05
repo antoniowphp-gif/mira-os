@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/i18n";
 import type {
   ActiveUserQuestion,
   ActiveUserQuestionAnswer,
@@ -60,6 +61,7 @@ export function UserQuestionCard({
   onSubmit,
   disabled = false,
 }: UserQuestionCardProps) {
+  const { t } = useI18n();
   const [selections, setSelections] = useState<
     Record<string, QuestionSelection>
   >(() => initialSelections(question));
@@ -126,7 +128,7 @@ export function UserQuestionCard({
       setError(
         submitError instanceof Error
           ? submitError.message
-          : "Couldn't submit — please try again",
+          : t("chat.questionSubmitFailed"),
       );
     }
   };
@@ -138,7 +140,7 @@ export function UserQuestionCard({
       <div className="flex items-center gap-2 px-3.5 pt-2.5">
         <Sparkles className="size-3.5 shrink-0 text-primary" />
         <div className="truncate text-xs font-medium text-muted-foreground">
-          {question.title ?? "Let's align before we start"}
+          {question.title ?? t("chat.questionTitleDefault")}
         </div>
       </div>
 
@@ -178,7 +180,7 @@ export function UserQuestionCard({
                     </span>
                     {option.recommended ? (
                       <span className="rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-medium text-primary">
-                        Recommended
+                        {t("chat.recommended")}
                       </span>
                     ) : null}
                   </div>
@@ -198,7 +200,9 @@ export function UserQuestionCard({
               onChange={(event) =>
                 update({ freeform: event.target.value, optionId: null })
               }
-              placeholder={current.freeformPlaceholder ?? "Or write your own…"}
+              placeholder={
+                current.freeformPlaceholder ?? t("chat.questionFreeformPlaceholder")
+              }
               className="mt-0.5 w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/40"
             />
           ) : null}
@@ -207,7 +211,9 @@ export function UserQuestionCard({
               type="text"
               value={selection.notes}
               onChange={(event) => update({ notes: event.target.value })}
-              placeholder={current.notesPlaceholder ?? "Add a note (optional)"}
+              placeholder={
+                current.notesPlaceholder ?? t("chat.addNoteOptional")
+              }
               className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/40"
             />
           ) : null}
@@ -221,7 +227,7 @@ export function UserQuestionCard({
               type="button"
               onClick={() => setIndex((value) => Math.max(0, value - 1))}
               disabled={index === 0}
-              aria-label="Previous question"
+              aria-label={t("chat.previousQuestion")}
               className="grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
             >
               <ChevronLeft className="size-3.5" />
@@ -235,7 +241,7 @@ export function UserQuestionCard({
                     key={item.id}
                     type="button"
                     onClick={() => setIndex(dotIndex)}
-                    aria-label={`Question ${dotIndex + 1}`}
+                    aria-label={`${t("chat.question")} ${dotIndex + 1}`}
                     className={`size-1.5 rounded-full transition-colors ${
                       isCurrent
                         ? "bg-primary"
@@ -253,7 +259,7 @@ export function UserQuestionCard({
                 setIndex((value) => Math.min(total - 1, value + 1))
               }
               disabled={index === total - 1}
-              aria-label="Next question"
+              aria-label={t("chat.nextQuestion")}
               className="grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
             >
               <ChevronRight className="size-3.5" />
@@ -276,7 +282,9 @@ export function UserQuestionCard({
           ) : remaining === 0 ? (
             <ArrowRight className="size-3.5" />
           ) : null}
-          {remaining > 0 ? `${remaining} more to go` : "Sounds good, start"}
+          {remaining > 0
+            ? t("chat.questionRemaining", { count: remaining })
+            : t("chat.questionStart")}
         </Button>
       </div>
 

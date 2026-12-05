@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ChevronDown, Plus } from "@/components/ui/icons";
+import { useI18n } from "@/i18n";
 import { useAtomValue, useSetAtom } from "jotai";
 
 /**
@@ -30,6 +31,7 @@ export function AppSessionDropdown({
   appId: string;
   appTitle: string;
 }) {
+  const { t } = useI18n();
   const { sessions } = useWorkspaceMainSessions(workspaceId, appId);
   const selectedSessionId = useAtomValue(selectedSessionIdAtom);
   const setSelectedSessionId = useSetAtom(selectedSessionIdAtom);
@@ -38,7 +40,7 @@ export function AppSessionDropdown({
   const current = sessions.find(
     (session) => session.session_id === selectedSessionId,
   );
-  const currentLabel = current?.title?.trim() || "New chat";
+  const currentLabel = current?.title?.trim() || t("chat.newChat");
 
   const openSession = (sessionId: string) => {
     setSelectedSessionId(sessionId);
@@ -68,7 +70,7 @@ export function AppSessionDropdown({
         render={
           <button
             className="flex min-w-0 max-w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-muted-foreground text-xs transition-colors hover:bg-foreground/6 hover:text-foreground"
-            title={`${appTitle} sessions`}
+            title={t("chat.appSessions", { appTitle })}
             type="button"
           />
         }
@@ -79,7 +81,7 @@ export function AppSessionDropdown({
       <DropdownMenuContent align="start" className="w-64">
         <DropdownMenuItem onClick={openNewDraft}>
           <Plus className="size-3.5" />
-          <span className="truncate">New {appTitle} chat</span>
+          <span className="truncate">{t("chat.newAppChat", { appTitle })}</span>
         </DropdownMenuItem>
         {sessions.length > 0 ? <DropdownMenuSeparator /> : null}
         {sessions.map((session) => (
@@ -93,7 +95,7 @@ export function AppSessionDropdown({
             onClick={() => openSession(session.session_id)}
           >
             <span className="truncate">
-              {session.title?.trim() || "Untitled chat"}
+              {session.title?.trim() || t("chat.untitledChat")}
             </span>
           </DropdownMenuItem>
         ))}

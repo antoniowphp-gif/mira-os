@@ -25,10 +25,10 @@ test("chat pane disables the composer for issue-thread states that should not ac
   );
   assert.match(
     source,
-    /"Move this issue to Todo before replying in the issue thread\."/,
+    /t\("chat\.issueNeedsTodo"\)/,
   );
   assert.match(
     source,
-    /isResponding\s*\?\s*"This issue is actively running\. Wait for the current run to finish before replying\."/,
+    /isResponding\s*\?\s*t\("chat\.issueAlreadyRunning"\)/,
   );
 });

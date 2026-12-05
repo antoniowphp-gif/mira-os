@@ -1,6 +1,4 @@
 import { type ReactNode, memo, useMemo, useState } from "react";
-import { AgentAvatar } from "@/components/ui/agent-avatar";
-import { HarnessAvatar } from "@/components/harness/HarnessAvatar";
 import { ErrorSegment } from "./ErrorSegment";
 import { SimpleMarkdown } from "@/components/marketplace/SimpleMarkdown";
 import { chatMessageTimeLabel } from "../helpers";
@@ -41,6 +39,7 @@ import { AssistantTurnMcpAuthorizations } from "./McpAuthorizeCard";
 import type { ChatMcpAuthorization } from "../types";
 import { TraceStepGroup } from "./TraceStepGroup";
 import { resolveTurnStatus } from "./turnStatus";
+import { useI18n } from "@/i18n";
 import {
   ArrowUpRight,
   CircleAlert,
@@ -75,6 +74,7 @@ function executionItemsHaveFileEdits(
 // "View on MiraHub" cards for posts the agent published this turn — clicking
 // opens our own Discover surface deep-linked to the thread.
 function PublishedHubPostCards({ posts }: { posts: ChatPublishedHubPost[] }) {
+  const { t } = useI18n();
   const openDiscover = useOpenDiscover();
   if (posts.length === 0) {
     return null;
@@ -93,10 +93,10 @@ function PublishedHubPostCards({ posts }: { posts: ChatPublishedHubPost[] }) {
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium text-sm leading-tight">
-              {post.title || "Your MiraHub post"}
+              {post.title || t("chat.yourMiraHubPost")}
             </span>
             <span className="mt-0.5 block truncate text-muted-foreground text-xs">
-              Published to MiraHub · View on Discover
+              {t("chat.publishedToMiraHubViewDiscover")}
             </span>
           </span>
           <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
@@ -153,9 +153,6 @@ function AssistantTurnComponent({
   onLocalLinkClick,
   showAvatar = false,
   workspaceId = null,
-  harnessId = null,
-  assistantAvatar = null,
-  assistantAvatarPreset = false,
   createdAt,
   workedMs,
   status = "",
@@ -204,6 +201,7 @@ function AssistantTurnComponent({
     reference: ChatBackgroundTaskReference,
   ) => void;
 }) {
+  const { t } = useI18n();
   const normalizedStatus = (
     showExecutionInternals ? status : status ? "Working" : ""
   )
@@ -255,6 +253,33 @@ function AssistantTurnComponent({
     workedMs,
     statusFallback,
   });
+  const visibleStatusLabel = (() => {
+    if (!turnStatus) {
+      return "";
+    }
+    switch (turnStatus.label) {
+      case "Working":
+        return t("chat.working");
+      case "Thinking":
+        return t("chat.thinking");
+      case "Run failed":
+        return t("chat.runFailed");
+      case "Waiting for your input":
+        return t("chat.waitingForYourInput");
+      case "Paused":
+        return t("chat.paused");
+      case "Worked":
+        return t("chat.worked");
+      case "Reasoning available":
+        return t("chat.reasoningAvailable");
+      default: {
+        const workedForMatch = turnStatus.label.match(/^Worked for (.+)$/);
+        return workedForMatch
+          ? t("chat.workedFor", { duration: workedForMatch[1] ?? "" })
+          : turnStatus.label;
+      }
+    }
+  })();
 
   const [forceExpandToken, setForceExpandToken] = useState(0);
   const hasFileEdits = useMemo(
@@ -292,7 +317,7 @@ function AssistantTurnComponent({
         ) : turnStatus.tone === "error" ? (
           <CircleAlert className="size-3.5 shrink-0" strokeWidth={2} />
         ) : null}
-        <span className="min-w-0 truncate">{turnStatus.label}</span>
+        <span className="min-w-0 truncate">{visibleStatusLabel}</span>
       </div>
       {statusAccessory ? <div className="shrink-0">{statusAccessory}</div> : null}
     </div>
@@ -304,25 +329,6 @@ function AssistantTurnComponent({
     <div
       className="group/assistant-turn relative flex min-w-0 flex-col items-start gap-1 animate-in fade-in-0 slide-in-from-bottom-1 duration-snappy ease-out-expo"
     >
-      {showAvatar && assistantAvatarPreset ? (
-        <div className="mb-0.5 flex items-center">
-          <AgentAvatar className="size-6 rounded-full" />
-        </div>
-      ) : showAvatar && assistantAvatar ? (
-        <div className="mb-0.5 flex items-center">
-          <span
-            aria-hidden
-            className="grid size-6 shrink-0 place-items-center rounded-full text-[13px] leading-none"
-            style={{ backgroundColor: assistantAvatar.color }}
-          >
-            {assistantAvatar.emoji}
-          </span>
-        </div>
-      ) : showAvatar && workspaceId ? (
-        <div className="mb-0.5 flex items-center">
-          <HarnessAvatar harnessId={harnessId} seed={workspaceId} size="sm" />
-        </div>
-      ) : null}
       <div className="flex min-w-0 w-full flex-col">
         {turnStatusAnchor}
 
@@ -414,10 +420,10 @@ function AssistantTurnComponent({
                   <Task className="size-2.5" />
                 </span>
                 <span className="text-[10.5px] font-medium uppercase tracking-wide text-foreground/40">
-                  Task
+                  {t("chat.task")}
                 </span>
                 <span className="max-w-[240px] truncate font-medium text-foreground/75">
-                  {reference.title?.trim() || "Untitled task"}
+                  {reference.title?.trim() || t("chat.untitledTask")}
                 </span>
                 <ArrowUpRight className="size-3 shrink-0 text-foreground/35 transition-transform group-hover/taskref:translate-x-0.5" />
               </button>

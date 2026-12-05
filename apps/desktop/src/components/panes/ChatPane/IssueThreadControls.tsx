@@ -12,44 +12,26 @@ import {
 } from "@/components/ui/select";
 import { StatusDot } from "@/components/ui/status-dot";
 import { Textarea } from "@/components/ui/textarea";
+import { useI18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 const ISSUE_STATUS_OPTIONS: Array<{
   value: IssueStatusPayload;
-  label: string;
   disabled?: boolean;
 }> = [
-  { value: "todo", label: "Todo" },
-  { value: "in_progress", label: "In progress", disabled: true },
-  { value: "in_review", label: "In review" },
-  { value: "blocked", label: "Waiting" },
-  { value: "done", label: "Done" },
+  { value: "todo" },
+  { value: "in_progress", disabled: true },
+  { value: "in_review" },
+  { value: "blocked" },
+  { value: "done" },
 ];
 
-const ISSUE_PRIORITY_OPTIONS: Array<{
-  value: IssuePriorityPayload;
-  label: string;
-}> = [
-  { value: "critical", label: "Critical" },
-  { value: "high", label: "High" },
-  { value: "medium", label: "Medium" },
-  { value: "low", label: "Low" },
+const ISSUE_PRIORITY_OPTIONS: IssuePriorityPayload[] = [
+  "critical",
+  "high",
+  "medium",
+  "low",
 ];
-
-function issueStatusLabel(status: IssueStatusPayload): string {
-  switch (status) {
-    case "in_progress":
-      return "In progress";
-    case "in_review":
-      return "In review";
-    case "blocked":
-      return "Waiting";
-    default:
-      return status
-        .replace(/_/g, " ")
-        .replace(/\b\w/g, (char) => char.toUpperCase());
-  }
-}
 
 function issueStatusVariant(
   status: IssueStatusPayload,
@@ -85,6 +67,26 @@ interface IssueThreadControlsProps {
   onStopIssueRun: () => Promise<void>;
 }
 
+export function issueStatusLabel(
+  status: IssueStatusPayload,
+  translate: ReturnType<typeof useI18n>["t"],
+): string {
+  switch (status) {
+    case "todo":
+      return translate("chat.issueStatusTodo");
+    case "in_progress":
+      return translate("chat.issueStatusInProgress");
+    case "in_review":
+      return translate("chat.issueStatusInReview");
+    case "blocked":
+      return translate("chat.issueStatusWaiting");
+    case "done":
+      return translate("chat.issueStatusDone");
+    case "backlog":
+      return translate("chat.issueStatusBacklog");
+  }
+}
+
 export function IssueThreadControls({
   issue,
   isPending,
@@ -94,6 +96,7 @@ export function IssueThreadControls({
   onSaveDetails,
   onStopIssueRun,
 }: IssueThreadControlsProps) {
+  const { t } = useI18n();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [draftTitle, setDraftTitle] = useState(issue.title);
   const [draftDescription, setDraftDescription] = useState(
@@ -115,12 +118,28 @@ export function IssueThreadControls({
   const isRunning = Boolean(issue.active_subagent_id);
   const attachmentsLabel =
     issue.attachments.length === 1
-      ? "1 attachment"
-      : `${issue.attachments.length} attachments`;
+      ? t("chat.oneIssueAttachment")
+      : t("chat.manyIssueAttachments", { count: issue.attachments.length });
+  const priorityLabel = (priority: IssuePriorityPayload) => {
+    switch (priority) {
+      case "critical":
+        return t("chat.issuePriorityCritical");
+      case "high":
+        return t("chat.issuePriorityHigh");
+      case "medium":
+        return t("chat.issuePriorityMedium");
+      case "low":
+        return t("chat.issuePriorityLow");
+    }
+  };
   const statusOptions =
     issue.status === "backlog"
       ? [
-          { value: "backlog", label: "Backlog (hidden)", disabled: true },
+          {
+            value: "backlog" as IssueStatusPayload,
+            label: t("chat.issueStatusBacklogHidden"),
+            disabled: true,
+          },
           ...ISSUE_STATUS_OPTIONS,
         ]
       : ISSUE_STATUS_OPTIONS;
@@ -128,12 +147,12 @@ export function IssueThreadControls({
   const handleSaveDetails = async () => {
     const normalizedTitle = draftTitle.trim();
     if (!normalizedTitle) {
-      setLocalErrorMessage("Issue title is required.");
+      setLocalErrorMessage(t("chat.issueTitleRequired"));
       return;
     }
     const normalizedBlockerReason = draftBlockerReason.trim();
     if (issue.status === "blocked" && !normalizedBlockerReason) {
-      setLocalErrorMessage("Waiting issues need a blocker reason.");
+      setLocalErrorMessage(t("chat.waitingIssuesNeedBlockerReason"));
       return;
     }
     setLocalErrorMessage("");
@@ -161,11 +180,11 @@ export function IssueThreadControls({
                 variant={issueStatusVariant(issue.status)}
                 pulse={issue.status === "in_progress"}
               />
-              {issueStatusLabel(issue.status)}
+              {issueStatusLabel(issue.status, t)}
             </span>
             {issue.priority ? (
               <span className="rounded-full bg-foreground/[0.05] px-2 py-1 text-[11px] text-foreground/60">
-                {issue.priority.slice(0, 1).toUpperCase() + issue.priority.slice(1)}
+                {priorityLabel(issue.priority)}
               </span>
             ) : null}
             {issue.attachments.length > 0 ? (
@@ -178,7 +197,7 @@ export function IssueThreadControls({
 
           <div className="mt-3 min-w-0">
             <div className="truncate text-sm font-medium text-foreground">
-              {issue.title || "Untitled issue"}
+              {issue.title || t("chat.untitledIssue")}
             </div>
             {issue.description ? (
               <div className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-foreground/58">
@@ -208,7 +227,7 @@ export function IssueThreadControls({
               ) : (
                 <Square className="size-4" />
               )}
-              Stop
+              {t("chat.stopIssueRunAction")}
             </Button>
           ) : null}
           <Button
@@ -222,7 +241,7 @@ export function IssueThreadControls({
             disabled={isPending || isRunning}
           >
             <PencilLine className="size-4" />
-            Edit details
+            {t("chat.editIssueDetails")}
           </Button>
         </div>
       </div>
@@ -246,7 +265,9 @@ export function IssueThreadControls({
                 value={option.value}
                 disabled={option.disabled}
               >
-                {option.label}
+                {"label" in option
+                  ? option.label
+                  : issueStatusLabel(option.value, t)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -266,10 +287,12 @@ export function IssueThreadControls({
             <SelectValue />
           </SelectTrigger>
           <SelectContent align="start">
-            <SelectItem value="__none__">No priority</SelectItem>
-            {ISSUE_PRIORITY_OPTIONS.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
+            <SelectItem value="__none__">
+              {t("chat.issuePriorityNone")}
+            </SelectItem>
+            {ISSUE_PRIORITY_OPTIONS.map((priority) => (
+              <SelectItem key={priority} value={priority}>
+                {priorityLabel(priority)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -278,7 +301,7 @@ export function IssueThreadControls({
 
       {isRunning ? (
         <div className="mt-3 text-xs text-foreground/48">
-          Issue fields are locked while this run is active.
+          {t("chat.issueFieldsLocked")}
         </div>
       ) : null}
 
@@ -286,35 +309,35 @@ export function IssueThreadControls({
         <div className="mt-4 grid gap-3 border-t border-border/70 pt-4">
           <div className="space-y-1.5">
             <div className="text-[11px] font-medium uppercase tracking-wide text-foreground/45">
-              Title
+              {t("chat.issueTitleLabel")}
             </div>
             <Input
               value={draftTitle}
               onChange={(event) => setDraftTitle(event.target.value)}
-              placeholder="Issue title"
+              placeholder={t("chat.issueTitlePlaceholder")}
               className="h-9 bg-background"
             />
           </div>
           <div className="space-y-1.5">
             <div className="text-[11px] font-medium uppercase tracking-wide text-foreground/45">
-              Description
+              {t("chat.issueDescriptionLabel")}
             </div>
             <Textarea
               value={draftDescription}
               onChange={(event) => setDraftDescription(event.target.value)}
-              placeholder="Add description..."
+              placeholder={t("chat.issueDescriptionPlaceholder")}
               className="min-h-[120px] resize-y bg-background"
             />
           </div>
           {issue.status === "blocked" ? (
             <div className="space-y-1.5">
               <div className="text-[11px] font-medium uppercase tracking-wide text-foreground/45">
-                Blocker reason
+                {t("chat.issueBlockerReasonLabel")}
               </div>
               <Textarea
                 value={draftBlockerReason}
                 onChange={(event) => setDraftBlockerReason(event.target.value)}
-                placeholder="Why is this issue blocked?"
+                placeholder={t("chat.issueBlockedReasonPlaceholder")}
                 className="min-h-[84px] resize-y bg-background"
               />
             </div>
@@ -322,7 +345,7 @@ export function IssueThreadControls({
           {issue.attachments.length > 0 ? (
             <div className="space-y-1.5">
               <div className="text-[11px] font-medium uppercase tracking-wide text-foreground/45">
-                Attachments
+                {t("chat.issueAttachmentsLabel")}
               </div>
               <div className="flex flex-wrap gap-2">
                 {issue.attachments.map((attachment) => (
@@ -362,7 +385,7 @@ export function IssueThreadControls({
                 }}
                 disabled={isPending}
               >
-                Cancel
+                {t("chat.cancel")}
               </Button>
               <Button
                 type="button"
@@ -371,7 +394,7 @@ export function IssueThreadControls({
                 disabled={isPending}
               >
                 {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
-                Save
+                {t("chat.save")}
               </Button>
             </div>
           </div>

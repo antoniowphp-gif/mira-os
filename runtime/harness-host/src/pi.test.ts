@@ -157,6 +157,81 @@ function derivedPiEvents(...args: Parameters<typeof mapPiSessionEvent>) {
   return withoutPiNativeEvents(mapPiSessionEvent(...args));
 }
 
+const STREAM_END_WITHOUT_FINISH_REASON = "Stream ended without finish_reason";
+
+function exhaustedStreamFailureEvents(finalError = STREAM_END_WITHOUT_FINISH_REASON) {
+  return [
+    {
+      type: "message_end",
+      message: {
+        role: "assistant",
+        content: [],
+        api: "openai-responses",
+        provider: "openai",
+        model: "gpt-5.4",
+        usage: {
+          input: 0,
+          output: 0,
+          cacheRead: 0,
+          cacheWrite: 0,
+          totalTokens: 0,
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+        },
+        stopReason: "error",
+        errorMessage: finalError,
+        timestamp: Date.now(),
+      },
+    },
+    {
+      type: "auto_retry_end",
+      success: false,
+      attempt: 10,
+      finalError,
+    },
+    {
+      type: "agent_end",
+      messages: [],
+    },
+  ];
+}
+
+function emitExhaustedStreamFailure(listener: (event: unknown) => void, finalError?: string) {
+  for (const event of exhaustedStreamFailureEvents(finalError)) {
+    listener(event);
+  }
+}
+
+function emitAssistantTurnEnd(
+  listener: (event: unknown) => void,
+  options: { stopReason: "stop" | "error"; errorMessage?: string; text?: string }
+) {
+  listener({
+    type: "message_end",
+    message: {
+      role: "assistant",
+      content: options.text ? [{ type: "text", text: options.text }] : [],
+      api: "openai-responses",
+      provider: "openai",
+      model: "gpt-5.4",
+      usage: {
+        input: 0,
+        output: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+        totalTokens: 0,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+      },
+      stopReason: options.stopReason,
+      errorMessage: options.errorMessage,
+      timestamp: Date.now(),
+    },
+  });
+  listener({
+    type: "agent_end",
+    messages: [],
+  });
+}
+
 function createCompactionUserMessage(text: string) {
   return {
     role: "user" as const,
@@ -813,6 +888,27 @@ test("mapPiSessionEvent promotes a stashed retryable failure to run_failed on au
   ]);
   assert.equal(state.terminalState, "failed");
   assert.equal(state.pendingRetryableFailure, null);
+});
+
+test("mapPiSessionEvent defers only exhausted stream-ended-without-finish_reason failures for recovery", () => {
+  const sessionFile = "/tmp/pi-session.jsonl";
+  const state = createPiEventMapperState();
+  const [messageEnd, retryEnd, agentEnd] = exhaustedStreamFailureEvents("stream ended without finish_reason");
+
+  assert.deepEqual(derivedPiEvents(messageEnd as never, sessionFile, state), []);
+  assert.deepEqual(derivedPiEvents(retryEnd as never, sessionFile, state), []);
+  assert.deepEqual(derivedPiEvents(agentEnd as never, sessionFile, state), []);
+  assert.equal(state.terminalState, null);
+  assert.equal(state.streamRecoveryFailure?.message, "stream ended without finish_reason");
+
+  const unrelatedState = createPiEventMapperState();
+  const unrelatedEvents = exhaustedStreamFailureEvents("terminated");
+  derivedPiEvents(unrelatedEvents[0] as never, sessionFile, unrelatedState);
+  const unrelatedFailure = derivedPiEvents(unrelatedEvents[1] as never, sessionFile, unrelatedState);
+
+  assert.equal(unrelatedFailure[0]?.event_type, "run_failed");
+  assert.equal(unrelatedState.terminalState, "failed");
+  assert.equal(unrelatedState.streamRecoveryFailure, null);
 });
 
 test("mapPiSessionEvent clears a stashed retryable failure when a subsequent assistant message succeeds", () => {
@@ -3405,6 +3501,179 @@ test("runPi emits terminal failure from assistant error messages and suppresses 
     onlyPiNativeEvents(events).map((event) => event.payload.native_type),
     ["message_end", "agent_end"]
   );
+});
+
+test("runPi makes one hidden tool-disabled continuation after exhausted stream failure", { concurrency: false }, async () => {
+  const request = baseRequest();
+  const events: Array<{ event_type: string; payload: Record<string, unknown> }> = [];
+  const customCalls: Array<{
+    customType: string;
+    content: string;
+    display: boolean;
+    triggerTurn: boolean;
+    activeTools: string[];
+    retryEnabled: boolean;
+  }> = [];
+  let sendUserMessageCalls = 0;
+  const fakeSession = {
+    activeTools: ["bash", "read"],
+    retryEnabled: true,
+    subscribe(listener: (event: unknown) => void) {
+      this.listener = listener;
+      return () => {};
+    },
+    get autoRetryEnabled() {
+      return this.retryEnabled;
+    },
+    getActiveToolNames() {
+      return [...this.activeTools];
+    },
+    setActiveToolsByName(toolNames: string[]) {
+      this.activeTools = [...toolNames];
+    },
+    setAutoRetryEnabled(enabled: boolean) {
+      this.retryEnabled = enabled;
+    },
+    async sendUserMessage() {
+      sendUserMessageCalls += 1;
+      this.listener?.({
+        type: "tool_execution_start",
+        toolCallId: "bash-call",
+        toolName: "bash",
+        args: { command: "echo saved result" },
+      });
+      this.listener?.({
+        type: "tool_execution_end",
+        toolCallId: "bash-call",
+        toolName: "bash",
+        result: { content: [{ type: "text", text: "saved command output" }] },
+        isError: false,
+      });
+      emitExhaustedStreamFailure(this.listener!);
+    },
+    async sendCustomMessage(
+      message: { customType: string; content: string; display: boolean },
+      options: { triggerTurn: boolean }
+    ) {
+      customCalls.push({
+        customType: message.customType,
+        content: message.content,
+        display: message.display,
+        triggerTurn: options.triggerTurn,
+        activeTools: [...this.activeTools],
+        retryEnabled: this.retryEnabled,
+      });
+      emitAssistantTurnEnd(this.listener!, { stopReason: "stop", text: "The command returned saved command output." });
+    },
+    async abort() {},
+    dispose() {},
+    listener: undefined as ((event: unknown) => void) | undefined,
+  };
+
+  const exitCode = await runPi(request, {
+    createSession: async () => ({
+      session: fakeSession as never,
+      sessionFile: "/tmp/pi-session.jsonl",
+      mcpToolMetadata: new Map(),
+      skillMetadataByAlias: new Map(),
+      dispose: async () => {},
+    }),
+    emitEvent: (_request, _sequence, eventType, payload) => {
+      events.push({
+        event_type: eventType,
+        payload: payload as Record<string, unknown>,
+      });
+    },
+  });
+
+  assert.equal(exitCode, 0);
+  assert.equal(sendUserMessageCalls, 1);
+  assert.equal(customCalls.length, 1);
+  assert.equal(customCalls[0]?.customType, "miraos.stream_recovery");
+  assert.equal(customCalls[0]?.display, false);
+  assert.equal(customCalls[0]?.triggerTurn, true);
+  assert.deepEqual(customCalls[0]?.activeTools, []);
+  assert.equal(customCalls[0]?.retryEnabled, false);
+  assert.ok(customCalls[0]?.content.includes("Use the existing conversation and tool output"));
+  assert.ok(customCalls[0]?.content.includes("Do not execute tools or repeat commands or side effects"));
+  assert.deepEqual(fakeSession.activeTools, ["bash", "read"]);
+  assert.equal(fakeSession.retryEnabled, true);
+
+  const derivedEvents = withoutPiNativeEvents(events);
+  assert.equal(derivedEvents.filter((event) => event.event_type === "run_completed").length, 1);
+  assert.equal(derivedEvents.some((event) => event.event_type === "run_failed"), false);
+  assert.equal(
+    onlyPiNativeEvents(events).filter((event) => event.payload.native_type === "tool_execution_start").length,
+    1
+  );
+});
+
+test("runPi reports one recovery failure with the original stream error", { concurrency: false }, async () => {
+  const request = baseRequest();
+  const events: Array<{ event_type: string; payload: Record<string, unknown> }> = [];
+  let customMessageCalls = 0;
+  const fakeSession = {
+    activeTools: ["bash", "read"],
+    retryEnabled: true,
+    subscribe(listener: (event: unknown) => void) {
+      this.listener = listener;
+      return () => {};
+    },
+    get autoRetryEnabled() {
+      return this.retryEnabled;
+    },
+    getActiveToolNames() {
+      return [...this.activeTools];
+    },
+    setActiveToolsByName(toolNames: string[]) {
+      this.activeTools = [...toolNames];
+    },
+    setAutoRetryEnabled(enabled: boolean) {
+      this.retryEnabled = enabled;
+    },
+    async sendUserMessage() {
+      emitExhaustedStreamFailure(this.listener!);
+    },
+    async sendCustomMessage() {
+      customMessageCalls += 1;
+      assert.deepEqual(this.activeTools, []);
+      assert.equal(this.retryEnabled, false);
+      emitAssistantTurnEnd(this.listener!, {
+        stopReason: "error",
+        errorMessage: "recovery request failed",
+      });
+    },
+    async abort() {},
+    dispose() {},
+    listener: undefined as ((event: unknown) => void) | undefined,
+  };
+
+  const exitCode = await runPi(request, {
+    createSession: async () => ({
+      session: fakeSession as never,
+      sessionFile: "/tmp/pi-session.jsonl",
+      mcpToolMetadata: new Map(),
+      skillMetadataByAlias: new Map(),
+      dispose: async () => {},
+    }),
+    emitEvent: (_request, _sequence, eventType, payload) => {
+      events.push({
+        event_type: eventType,
+        payload: payload as Record<string, unknown>,
+      });
+    },
+  });
+
+  assert.equal(exitCode, 0);
+  assert.equal(customMessageCalls, 1);
+  assert.deepEqual(fakeSession.activeTools, ["bash", "read"]);
+  assert.equal(fakeSession.retryEnabled, true);
+  const derivedEvents = withoutPiNativeEvents(events);
+  const failures = derivedEvents.filter((event) => event.event_type === "run_failed");
+  assert.equal(failures.length, 1);
+  assert.equal(failures[0]?.payload.message, "recovery request failed");
+  assert.equal(failures[0]?.payload.original_stream_error, STREAM_END_WITHOUT_FINISH_REASON);
+  assert.equal(derivedEvents.some((event) => event.event_type === "run_completed"), false);
 });
 
 test("runPi promotes a pending retryable failure after sendUserMessage resolves when PI never actually retries", { concurrency: false }, async () => {

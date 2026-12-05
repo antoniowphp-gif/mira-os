@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/i18n";
 import {
   Check,
   CircleAlert,
@@ -101,6 +102,7 @@ function McpAuthorizeCard({
   createdAt?: string;
   onAfterAuthorize?: (serverId: string) => void;
 }) {
+  const { t } = useI18n();
   // A prompt from a past session (untouched, older than the stale window) starts
   // de-emphasized rather than as a loud red button. Re-authorize cards are always
   // fresh (agent-initiated this turn), so never stale.
@@ -161,7 +163,7 @@ function McpAuthorizeCard({
         settled = true;
         setState({
           kind: "error",
-          detail: "Sign-in timed out — the browser sign-in wasn't completed in time.",
+          detail: t("chat.authorizationTimedOut"),
         });
       }
     }, AUTHORIZE_WATCHDOG_MS);
@@ -185,7 +187,10 @@ function McpAuthorizeCard({
         setState(
           isNotRegistered(result.detail)
             ? { kind: "removed" }
-            : { kind: "error", detail: result.detail || "Authorization failed." },
+            : {
+                kind: "error",
+                detail: result.detail || t("chat.authorizationFailed"),
+              },
         );
       }
     } catch (error) {
@@ -194,7 +199,7 @@ function McpAuthorizeCard({
       }
       settled = true;
       clearTimeout(watchdog);
-      const detail = error instanceof Error ? error.message : "Request failed.";
+      const detail = error instanceof Error ? error.message : t("chat.requestFailed");
       // The server was uninstalled between showing the card and clicking — show
       // "removed" rather than a raw "not registered" error.
       setState(
@@ -214,12 +219,14 @@ function McpAuthorizeCard({
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium">
-            {reauthorize ? "Re-authorized" : "Authorized"} {serverId}
+            {reauthorize ? t("chat.reAuthorized") : t("chat.authorized")} {serverId}
           </div>
           <div className="truncate text-xs text-muted-foreground">
             {count > 0
-              ? `${count} tool${count === 1 ? "" : "s"} available.`
-              : "Loading its tools…"}
+              ? count === 1
+                ? t("chat.oneToolAvailable")
+                : t("chat.manyToolsAvailable", { count })
+              : t("chat.loadingTools")}
           </div>
         </div>
       </div>
@@ -236,10 +243,10 @@ function McpAuthorizeCard({
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium text-foreground">
-            {serverId} authorized
+            {t("chat.serverAuthorized", { server: serverId })}
           </div>
           <div className="truncate text-xs">
-            Already signed in — its tools are available.
+            {t("chat.alreadySignedInToolsAvailable")}
           </div>
         </div>
       </div>
@@ -256,10 +263,10 @@ function McpAuthorizeCard({
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium text-foreground">
-            {serverId} is no longer connected
+            {t("chat.serverNoLongerConnected", { server: serverId })}
           </div>
           <div className="truncate text-xs">
-            Reconnect the server to authorize and use its tools.
+            {t("chat.reconnectServerToUseTools")}
           </div>
         </div>
       </div>
@@ -277,10 +284,10 @@ function McpAuthorizeCard({
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium text-foreground">
-            Authorize {serverId}
+            {t("chat.authorizeServer", { server: serverId })}
           </div>
           <div className="truncate text-xs">
-            From an earlier session — click to sign in, or use Settings → MCP.
+            {t("chat.authorizeFromEarlierSession")}
           </div>
         </div>
         <Button
@@ -290,7 +297,7 @@ function McpAuthorizeCard({
           disabled={!workspaceId}
           onClick={() => void authorize()}
         >
-          Authorize
+          {t("chat.authorize")}
         </Button>
       </div>
     );
@@ -299,10 +306,10 @@ function McpAuthorizeCard({
   const authorizing = state.kind === "authorizing";
   const erroredOnce = state.kind === "error";
   const idleActionLabel = erroredOnce
-    ? "Try again"
+    ? t("chat.tryAgainAction")
     : reauthorize
-      ? "Switch account"
-      : "Authorize";
+      ? t("chat.switchAccount")
+      : t("chat.authorize");
   return (
     <div className="flex max-w-[380px] flex-col gap-2 rounded-xl border border-border bg-card px-3 py-3">
       <div className="flex items-center gap-3">
@@ -311,14 +318,16 @@ function McpAuthorizeCard({
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium text-foreground">
-            {reauthorize ? `Re-authorize ${serverId}` : `Authorize ${serverId}`}
+            {reauthorize
+              ? t("chat.reAuthorizeServer", { server: serverId })
+              : t("chat.authorizeServer", { server: serverId })}
           </div>
           <div className="text-xs text-muted-foreground">
             {authorizing
-              ? "Complete the sign-in in the browser window that just opened — no need to send another message."
+              ? t("chat.completeBrowserSignIn")
               : reauthorize
-                ? "Sign in again to switch the connected account. (Sign out of the current account in your browser first to change it.)"
-                : "This MCP server needs sign-in before its tools work."}
+                ? t("chat.switchConnectedAccount")
+                : t("chat.mcpSignInRequired")}
           </div>
         </div>
       </div>
@@ -333,7 +342,7 @@ function McpAuthorizeCard({
           ) : (
             <ShieldCheck size={13} />
           )}
-          {authorizing ? "Signing in…" : idleActionLabel}
+          {authorizing ? t("chat.signingIn") : idleActionLabel}
         </Button>
       </div>
       {state.kind === "error" ? (

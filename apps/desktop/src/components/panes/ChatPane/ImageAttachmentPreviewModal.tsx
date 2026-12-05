@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, Loader2, X } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/i18n";
 import { formatAttachmentSize } from "./AttachmentList";
 import type { ImageAttachmentPreviewState } from "./types";
 
@@ -14,6 +15,7 @@ export function ImageAttachmentPreviewModal({
   preview: ImageAttachmentPreviewState | null;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   useEffect(() => {
     if (!open) {
       return;
@@ -51,7 +53,7 @@ export function ImageAttachmentPreviewModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`Preview ${preview.attachment.name}`}
+        aria-label={t("chat.previewImage", { name: preview.attachment.name })}
         className="relative z-10 flex max-h-[calc(100vh-64px)] flex-col overflow-hidden rounded-2xl border border-white/10 bg-background shadow-2xl"
         style={{ maxWidth: "92vw" }}
         onClick={(event) => event.stopPropagation()}
@@ -62,7 +64,7 @@ export function ImageAttachmentPreviewModal({
               {preview.attachment.name}
             </div>
             <div className="truncate text-xs text-muted-foreground">
-              {sizeLabel || "Image attachment"}
+              {sizeLabel || t("chat.imageAttachment")}
             </div>
           </div>
           <Button
@@ -70,7 +72,7 @@ export function ImageAttachmentPreviewModal({
             variant="ghost"
             size="icon-sm"
             onClick={onClose}
-            aria-label="Close image preview"
+            aria-label={t("chat.closePreview")}
           >
             <X className="size-3.5" />
           </Button>
@@ -86,7 +88,7 @@ export function ImageAttachmentPreviewModal({
           {preview.isLoading ? (
             <div className="flex h-full min-h-[208px] items-center justify-center gap-2 text-sm text-foreground/80">
               <Loader2 className="size-4 animate-spin" />
-              <span>Loading preview...</span>
+              <span>{t("chat.loadingPreview")}</span>
             </div>
           ) : preview.errorMessage ? (
             <div className="flex h-full min-h-[208px] flex-col items-center justify-center gap-3 px-6 text-center">

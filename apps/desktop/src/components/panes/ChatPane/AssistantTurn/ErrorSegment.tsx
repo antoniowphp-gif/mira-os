@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronRight, CircleAlert } from "@/components/ui/icons";
 import { humanizeAgentError } from "@/lib/humanizeAgentError";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/i18n";
 
 interface ErrorSegmentProps {
   /** Raw failure text as persisted on the message. */
@@ -12,8 +13,9 @@ interface ErrorSegmentProps {
 /** A failed run, told to a human: a calm one-line explanation with the raw
  *  runtime error tucked behind a collapsed "Show details" disclosure. */
 export function ErrorSegment({ text, className }: ErrorSegmentProps) {
+  const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
-  const { headline, details } = humanizeAgentError(text);
+  const { headline, details } = humanizeAgentError(text, t);
 
   return (
     <div
@@ -43,7 +45,7 @@ export function ErrorSegment({ text, className }: ErrorSegmentProps) {
                   )}
                   strokeWidth={2}
                 />
-                {expanded ? "Hide details" : "Show details"}
+                {expanded ? t("chat.hideDetails") : t("chat.showDetails")}
               </button>
               {expanded ? (
                 <pre className="mt-1.5 overflow-x-auto rounded-lg bg-fg-4 px-2.5 py-2 font-mono text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">

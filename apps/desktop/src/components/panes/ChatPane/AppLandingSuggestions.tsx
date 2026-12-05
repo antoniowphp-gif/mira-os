@@ -2,6 +2,7 @@ import { MiraAppIcon } from "@/components/layout/shell/MiraAppIcon";
 import { ArrowRight } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import { motion } from "motion/react";
+import { useI18n } from "@/i18n";
 
 interface AppLandingSuggestionsProps {
   /** App-tailored starter prompts (from the catalogue `landing.prompts`). */
@@ -28,6 +29,7 @@ export function AppLandingSuggestions({
   onSelect,
   className = "w-full px-1 pt-3",
 }: AppLandingSuggestionsProps) {
+  const { t } = useI18n();
   if (prompts.length === 0) {
     return null;
   }
@@ -39,7 +41,7 @@ export function AppLandingSuggestions({
       transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
     >
       <div className="px-2 pb-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground/55">
-        Try in {appTitle}
+        {t("chat.tryInApp", { appTitle })}
       </div>
       <div className="flex flex-col">
         {prompts.map((prompt, index) => (

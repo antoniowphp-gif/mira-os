@@ -21,6 +21,7 @@ import { createPortal } from "react-dom";
 
 import { Feather } from "@/components/ui/icons";
 import { getCapabilityIcon } from "@/lib/capabilityGlyph";
+import { useI18n } from "@/i18n";
 import type {
   ChatComposerMentionItem,
   ChatComposerSlashCommandOption,
@@ -87,6 +88,7 @@ export const ComposerEditor = forwardRef<
   ComposerEditorHandle,
   ComposerEditorProps
 >(function ComposerEditor(props, ref) {
+  const { t } = useI18n();
   const propsRef = useRef(props);
   propsRef.current = props;
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -504,9 +506,9 @@ export const ComposerEditor = forwardRef<
                       const group =
                         item.kind === "slash" &&
                         item.option.kind === "capability"
-                          ? "Combos"
+                          ? t("chat.combos")
                           : item.kind === "slash"
-                            ? "Skills"
+                            ? t("chat.skills")
                             : null;
                       const showHeader = group !== null && group !== prevGroup;
                       prevGroup = group;

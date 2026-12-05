@@ -231,10 +231,12 @@ export type PiEventMapperState = {
   /** A retryable OR context-overflow assistant error that pi will attempt
    *  to recover from (a transient retry scheduled via setTimeout, or inline
    *  auto-compaction). Held back from emission until pi confirms outcome
-   *  (auto_retry_end success=false → promote; successful subsequent
-   *  message_end → clear; sendUserMessage settling with it still pending →
-   *  fallback promote). */
+   *  (auto_retry_end success=false → promote, except the dedicated stream
+   *  recovery below; successful subsequent message_end → clear;
+   *  sendUserMessage settling with it still pending → fallback promote). */
   pendingRetryableFailure: PendingRetryableFailure | null;
+  /** The exact exhausted stream error eligible for one hidden final continuation. */
+  streamRecoveryFailure: PendingRetryableFailure | null;
 };
 
 export type PendingRetryableFailure = {
@@ -4129,7 +4131,7 @@ function mapPiEvent(
       // stream failures. Do not promote the pending failure here; the
       // outer run loop resolves whether PI actually retried after
       // sendUserMessage settles.
-      if (state.pendingRetryableFailure) {
+      if (state.pendingRetryableFailure || state.streamRecoveryFailure) {
         return [nativeEvent];
       }
       state.terminalState = "completed";
@@ -4177,19 +4179,19 @@ function mapPiEvent(
       ];
     case "auto_retry_end": {
       // pi emits auto_retry_end ONLY when retries are exhausted
-      // (success=false). If a stashed pending failure exists, promote
-      // it now. The success=true branch is defensive — pi doesn't
-      // currently emit it, but if it did we'd clear the pending state.
+      // (success=false). The exact stream-ended error is held for one
+      // bounded continuation; all other errors are promoted now. The
+      // success=true branch is defensive — pi doesn't currently emit it,
+      // but if it did we'd clear the pending state.
       if (event.success === true) {
         state.pendingRetryableFailure = null;
+        state.streamRecoveryFailure = null;
         return [nativeEvent];
       }
       if (state.terminalState === "failed") {
         return [nativeEvent];
       }
       const pending = state.pendingRetryableFailure;
-      state.pendingRetryableFailure = null;
-      state.terminalState = "failed";
       const fallbackError = optionalTrimmedString(event.finalError) ?? "Provider error after retries exhausted";
       const resolved: PendingRetryableFailure = pending ?? {
         message: fallbackError,
@@ -4198,6 +4200,19 @@ function mapPiEvent(
         model: null,
         event: "auto_retry_end",
       };
+      const streamRecoveryError = [fallbackError, pending?.message].find((message) =>
+        message?.toLowerCase().includes("stream ended without finish_reason")
+      );
+      if (streamRecoveryError) {
+        state.pendingRetryableFailure = null;
+        state.streamRecoveryFailure = {
+          ...resolved,
+          message: streamRecoveryError,
+        };
+        return [nativeEvent];
+      }
+      state.pendingRetryableFailure = null;
+      state.terminalState = "failed";
       return [nativeEvent, buildPendingFailureRunFailed(resolved, sessionFile, "auto_retry_end", true)];
     }
     default:
@@ -4216,6 +4231,7 @@ export function createPiEventMapperState(
     terminalState: null,
     waitingForUser: false,
     pendingRetryableFailure: null,
+    streamRecoveryFailure: null,
   };
 }
 
@@ -4289,6 +4305,7 @@ export async function runPi(request: HarnessHostPiRequest, deps: PiDeps = defaul
         hasBlockedPersistedHarnessTodoState(stateDir, request.session_id),
     }) === "waiting_user";
   let terminalEmitted = false;
+  let recoveryOriginalStreamError: string | null = null;
   let aggregatedUsage: HarnessGenAiUsageMetrics | null = null;
   const stateDir = resolvePiStateDir(request.workspace_dir);
   const unsubscribe = handle.session.subscribe((event) => {
@@ -4466,6 +4483,54 @@ export async function runPi(request: HarnessHostPiRequest, deps: PiDeps = defaul
           await new Promise<void>((resolve) => setTimeout(resolve, 0));
           await waitForPiRetry();
         }
+        if (!terminalEmitted && state.streamRecoveryFailure) {
+          const streamRecoveryFailure = state.streamRecoveryFailure;
+          state.streamRecoveryFailure = null;
+          recoveryOriginalStreamError = streamRecoveryFailure.message;
+          const activeToolNames = handle.session.getActiveToolNames();
+          const autoRetryEnabled = handle.session.autoRetryEnabled;
+          try {
+            handle.session.setActiveToolsByName([]);
+            handle.session.setAutoRetryEnabled(false);
+            await handle.session.sendCustomMessage(
+              {
+                customType: "miraos.stream_recovery",
+                content:
+                  "The previous response stream ended unexpectedly after the tool result. Use the existing conversation and tool output to answer. Do not execute tools or repeat commands or side effects. If the result is insufficient, say what is missing.",
+                display: false,
+              },
+              { triggerTurn: true },
+            );
+          } finally {
+            try {
+              handle.session.setActiveToolsByName(activeToolNames);
+            } finally {
+              handle.session.setAutoRetryEnabled(autoRetryEnabled);
+            }
+          }
+          if (!terminalEmitted) {
+            const recoveryFailure = state.pendingRetryableFailure ?? {
+              message: "Stream recovery continuation ended without a final assistant response",
+              stopReason: "error",
+              provider: streamRecoveryFailure.provider,
+              model: streamRecoveryFailure.model,
+              event: "stream_recovery",
+            };
+            state.pendingRetryableFailure = null;
+            state.terminalState = "failed";
+            terminalEmitted = true;
+            const recoveryFailed = buildPendingFailureRunFailed(
+              recoveryFailure,
+              handle.sessionFile,
+              "stream_recovery",
+              false,
+            );
+            emitEvent(request, nextSequence(), "run_failed", {
+              ...recoveryFailed.payload,
+              original_stream_error: recoveryOriginalStreamError,
+            });
+          }
+        }
         if (!terminalEmitted && state.pendingRetryableFailure) {
           const usagePayload = tokenUsagePayloadFromHarnessUsage(aggregatedUsage);
           const pending = state.pendingRetryableFailure;
@@ -4537,6 +4602,9 @@ export async function runPi(request: HarnessHostPiRequest, deps: PiDeps = defaul
             message,
             source: "pi",
             harness_session_id: handle.sessionFile,
+            ...(recoveryOriginalStreamError
+              ? { original_stream_error: recoveryOriginalStreamError }
+              : {}),
             ...(usagePayload ? { usage: usagePayload } : {}),
           });
         }

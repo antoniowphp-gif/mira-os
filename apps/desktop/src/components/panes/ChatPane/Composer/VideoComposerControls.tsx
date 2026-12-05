@@ -5,6 +5,7 @@
 
 import { useAtom, useSetAtom } from "jotai";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useI18n } from "@/i18n";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,10 +39,13 @@ import {
 
 const EMPTY_DRAFT: MediaGenerationDraft = { providerId: "", model: "" };
 
-function shortModelLabel(model: string): string {
+function shortModelLabel(
+  model: string,
+  t: ReturnType<typeof useI18n>["t"],
+): string {
   const trimmed = model.trim();
   if (!trimmed) {
-    return "Default model";
+    return t("chat.defaultModel");
   }
   return trimmed.split("/").pop() ?? trimmed;
 }
@@ -70,6 +74,7 @@ function AspectGlyph({ ratio }: { ratio: VideoAspectRatio }) {
 }
 
 export function VideoComposerControls() {
+  const { t } = useI18n();
   const setVideoMode = useSetAtom(videoComposerModeAtom);
   const [params, setParams] = useAtom(videoGenParamsAtom);
   const { runtimeConfig } = useWorkspaceDesktop();
@@ -126,11 +131,15 @@ export function VideoComposerControls() {
   }, []);
 
   const resolutionLabel =
-    VIDEO_RESOLUTION_OPTIONS.find((o) => o.value === params.resolution)?.label ??
-    "Auto";
+    params.resolution === "auto"
+      ? t("chat.auto")
+      : VIDEO_RESOLUTION_OPTIONS.find((o) => o.value === params.resolution)
+          ?.label ?? t("chat.auto");
   const durationLabel =
-    VIDEO_DURATION_OPTIONS.find((o) => o.value === params.duration)?.label ??
-    "Auto";
+    params.duration === "auto"
+      ? t("chat.auto")
+      : VIDEO_DURATION_OPTIONS.find((o) => o.value === params.duration)
+          ?.label ?? t("chat.auto");
 
   const chip =
     "flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-foreground text-xs transition-colors hover:bg-foreground/6";
@@ -140,11 +149,11 @@ export function VideoComposerControls() {
       <button
         className="flex shrink-0 items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 font-medium text-primary text-xs transition-colors hover:bg-primary/15"
         onClick={() => setVideoMode(false)}
-        title="Exit video mode"
+        title={t("chat.exitVideoMode")}
         type="button"
       >
         <Play className="size-3.5" />
-        Video
+        {t("chat.video")}
         <X className="size-3 opacity-70" />
       </button>
 
@@ -153,11 +162,11 @@ export function VideoComposerControls() {
           render={
             <button
               className={cn(chip, "min-w-0")}
-              title="Video model"
+              title={t("chat.videoModel")}
               type="button"
             >
               <span className="max-w-[130px] truncate">
-                {shortModelLabel(currentModel)}
+                {shortModelLabel(currentModel, t)}
               </span>
               <ChevronDown className="size-3 shrink-0 opacity-60" />
             </button>
@@ -169,7 +178,7 @@ export function VideoComposerControls() {
         >
           {options.length === 0 ? (
             <DropdownMenuItem disabled>
-              No video models configured
+              {t("chat.noVideoModelsConfigured")}
             </DropdownMenuItem>
           ) : (
             options.map((model) => (
@@ -192,7 +201,7 @@ export function VideoComposerControls() {
           render={
             <button
               className={chip}
-              title="Video resolution, aspect ratio & duration"
+              title={t("chat.videoResolutionAspectDuration")}
               type="button"
             >
               <span className="truncate">
@@ -203,7 +212,9 @@ export function VideoComposerControls() {
           }
         />
         <PopoverContent align="start" className="w-72">
-          <div className="mb-1.5 font-medium text-sm">Resolution</div>
+          <div className="mb-1.5 font-medium text-sm">
+            {t("chat.resolution")}
+          </div>
           <div className="mb-4 flex rounded-lg bg-foreground/5 p-0.5">
             {VIDEO_RESOLUTION_OPTIONS.map((o) => (
               <button
@@ -217,11 +228,13 @@ export function VideoComposerControls() {
                 onClick={() => setParams((p) => ({ ...p, resolution: o.value }))}
                 type="button"
               >
-                {o.label}
+                {o.value === "auto" ? t("chat.auto") : o.label}
               </button>
             ))}
           </div>
-          <div className="mb-1.5 font-medium text-sm">Aspect ratio</div>
+          <div className="mb-1.5 font-medium text-sm">
+            {t("chat.aspectRatio")}
+          </div>
           <div className="mb-4 grid grid-cols-4 gap-1.5">
             {VIDEO_ASPECT_OPTIONS.map((o) => (
               <button
@@ -238,11 +251,13 @@ export function VideoComposerControls() {
                 type="button"
               >
                 <AspectGlyph ratio={o.value} />
-                {o.label}
+                {o.value === "auto" ? t("chat.auto") : o.label}
               </button>
             ))}
           </div>
-          <div className="mb-1.5 font-medium text-sm">Duration</div>
+          <div className="mb-1.5 font-medium text-sm">
+            {t("chat.duration")}
+          </div>
           <div className="flex rounded-lg bg-foreground/5 p-0.5">
             {VIDEO_DURATION_OPTIONS.map((o) => (
               <button

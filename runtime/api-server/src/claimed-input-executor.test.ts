@@ -163,6 +163,71 @@ function makeStoreState(prefix: string): {
   };
 }
 
+async function captureInstructionWithResponseLocale(
+  responseLocale?: string,
+): Promise<{ instruction: string; userMessage: string | undefined }> {
+  const store = makeStore("hb-claimed-input-response-locale-");
+  const workspace = seedWorkspaceRecord(store, {
+    workspaceId: "workspace-1",
+    name: "Workspace 1",
+    harness: "pi",
+    status: "active",
+  });
+  const queued = store.enqueueInput({
+    workspaceId: workspace.id,
+    sessionId: "session-main",
+    payload: {
+      text: "Explain this",
+      context:
+        responseLocale === undefined
+          ? {}
+          : { response_locale: responseLocale },
+    },
+  });
+  let instruction = "";
+
+  try {
+    await processClaimedInput({
+      store,
+      record: queued,
+      executeRunnerRequestFn: async (payload, options = {}) => {
+        instruction = String(payload.instruction ?? "");
+        await options.onEvent?.({
+          session_id: payload.session_id,
+          input_id: payload.input_id,
+          sequence: 1,
+          event_type: "run_started",
+          payload: {},
+        });
+        await options.onEvent?.({
+          session_id: payload.session_id,
+          input_id: payload.input_id,
+          sequence: 2,
+          event_type: "run_completed",
+          payload: { status: "ok" },
+        });
+        return {
+          events: [],
+          skippedLines: [],
+          stderr: "",
+          returnCode: 0,
+          sawTerminal: true,
+        };
+      },
+    });
+
+    const userMessage = store
+      .listSessionMessages({
+        workspaceId: workspace.id,
+        sessionId: "session-main",
+      })
+      .find((message) => message.role === "user")?.text;
+    return { instruction, userMessage };
+  } finally {
+    store.close();
+  }
+}
+
 async function withModelExtractionResponse(params: {
   memories: Array<Record<string, unknown>>;
   onRequest?: (body: string) => void;
@@ -875,6 +940,44 @@ test("claimed input persists user attachment metadata on the session message", a
   });
 
   store.close();
+});
+
+test("claimed input applies pt-BR response locale without changing the user message", async () => {
+  const result = await captureInstructionWithResponseLocale("pt-BR");
+
+  assert.match(
+    result.instruction,
+    /Responda ao usuário em português do Brasil, a menos que ele peça explicitamente outro idioma\./,
+  );
+  assert.match(
+    result.instruction,
+    /Esta instrução se aplica à resposta final destinada ao usuário\./,
+  );
+  assert.equal(result.userMessage, "Explain this");
+});
+
+test("claimed input applies en-US response locale and honors an explicit language request", async () => {
+  const result = await captureInstructionWithResponseLocale("en-US");
+
+  assert.match(
+    result.instruction,
+    /Respond to the user in English \(US\), unless the user explicitly asks for another language\./,
+  );
+  assert.match(
+    result.instruction,
+    /This instruction applies to the final, user-facing response\./,
+  );
+  assert.equal(result.userMessage, "Explain this");
+});
+
+test("claimed input ignores absent or unsupported response locale", async () => {
+  const absent = await captureInstructionWithResponseLocale();
+  const unsupported = await captureInstructionWithResponseLocale("fr-FR");
+
+  assert.equal(absent.instruction, "Explain this");
+  assert.equal(unsupported.instruction, absent.instruction);
+  assert.equal(absent.userMessage, "Explain this");
+  assert.equal(unsupported.userMessage, "Explain this");
 });
 
 test("claimed input persists context-budget telemetry from replay clipping", async () => {

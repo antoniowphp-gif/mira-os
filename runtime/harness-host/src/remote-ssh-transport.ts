@@ -25,7 +25,25 @@ export interface SshTransportConfig {
 }
 
 const DEFAULT_COMMAND_TIMEOUT_MS = 120_000;
-const CONNECT_TIMEOUT_MS = 20_000;
+/**
+ * Ready (handshake) ceiling per attempt. A remote host on a slow / high-latency
+ * link can exceed the old 20s and fail the entire run with ssh2's
+ * "Timed out while waiting for handshake" (surfaced as a failed turn). 45s
+ * tolerates that while still bounding a genuinely dead host. Override with
+ * HB_SSH_CONNECT_TIMEOUT_MS.
+ */
+const CONNECT_TIMEOUT_MS =
+  Number(process.env.HB_SSH_CONNECT_TIMEOUT_MS ?? "") || 45_000;
+/**
+ * Total handshake attempts before giving up. One retry absorbs a transient
+ * network hiccup without masking a persistently unreachable host. Override with
+ * HB_SSH_CONNECT_RETRIES.
+ */
+const CONNECT_ATTEMPTS = Math.max(
+  1,
+  Number(process.env.HB_SSH_CONNECT_RETRIES ?? "") || 2,
+);
+const CONNECT_RETRY_DELAY_MS = 750;
 
 function quote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
@@ -45,7 +63,38 @@ export class SshRemoteTransport implements RemoteTransport {
     if (this.connecting) {
       return this.connecting;
     }
-    this.connecting = new Promise<void>((resolve, reject) => {
+    this.connecting = this.connectWithRetry().finally(() => {
+      this.connecting = null;
+    });
+    return this.connecting;
+  }
+
+  /**
+   * Open the connection, retrying a transient handshake failure. A single
+   * dropped packet or a momentarily slow auth exchange used to fail the whole
+   * run; one bounded retry rides that out. A genuinely unreachable host still
+   * surfaces the last error after CONNECT_ATTEMPTS tries.
+   */
+  private async connectWithRetry(): Promise<void> {
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= CONNECT_ATTEMPTS; attempt += 1) {
+      try {
+        await this.connectOnce();
+        return;
+      } catch (error) {
+        lastError = error;
+        if (attempt < CONNECT_ATTEMPTS) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, CONNECT_RETRY_DELAY_MS),
+          );
+        }
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error(String(lastError));
+  }
+
+  private connectOnce(): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
       const client = new Client();
       let settled = false;
       client.on("ready", () => {
@@ -62,6 +111,12 @@ export class SshRemoteTransport implements RemoteTransport {
         }
         settled = true;
         this.client = null;
+        // Free the half-open socket so the next attempt starts clean.
+        try {
+          client.end();
+        } catch {
+          // best-effort
+        }
         reject(error);
       });
       client.on("close", () => {
@@ -85,10 +140,7 @@ export class SshRemoteTransport implements RemoteTransport {
             }
           : { password: this.config.password ?? "", tryKeyboard: false }),
       });
-    }).finally(() => {
-      this.connecting = null;
     });
-    return this.connecting;
   }
 
   private async requireClient(): Promise<Client> {

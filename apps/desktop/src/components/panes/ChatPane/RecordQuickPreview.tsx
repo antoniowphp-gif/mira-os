@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { CalendarClock, Loader2, X, type IconType } from "@/components/ui/icons";
 
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { remoteApi } from "@/lib/remoteApiClient";
 
@@ -31,6 +32,7 @@ export function RecordQuickPreview({
   target,
   onClose,
 }: RecordQuickPreviewProps) {
+  const { t } = useI18n();
   const [state, setState] = useState<FetchState>({
     cronjob: null,
   });
@@ -90,7 +92,7 @@ export function RecordQuickPreview({
           <Icon className="size-4 shrink-0 text-muted-foreground" />
           <div className="min-w-0 flex-1">
             <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              {meta.label}
+              {target.kind === "cronjob" ? t("chat.cronjob") : meta.label}
             </div>
             <div className="mt-0.5 truncate text-sm font-medium text-foreground">
               {headerTitle}
@@ -101,7 +103,7 @@ export function RecordQuickPreview({
             variant="ghost"
             size="icon"
             onClick={onClose}
-            aria-label="Close preview"
+            aria-label={t("chat.closePreview")}
           >
             <X className="size-4" />
           </Button>
@@ -135,30 +137,35 @@ function CronjobBody({
   record: CronjobRecordPayload | null;
   fallbackId: string;
 }) {
+  const { t } = useI18n();
   if (!record) {
     return (
       <NotFound
-        title="Cronjob not in the workspace yet"
-        body={`No cronjob with id "${fallbackId}" was found. Building Agent may not have created it yet.`}
+        title={t("chat.cronjobNotInWorkspaceYet")}
+        body={`${t("chat.cronjobNotFound", { id: fallbackId })} ${t("chat.buildingAgentMayNotHaveCreatedIt")}`}
       />
     );
   }
   return (
     <div className="flex flex-col gap-5 px-5 py-5">
       <MetaRow
-        label="Schedule"
+        label={t("chat.schedule")}
         value={<code className="font-mono text-sm">{record.cron}</code>}
       />
       <MetaRow
-        label="Enabled"
-        value={record.enabled ? "Yes" : "No (provisioned but paused)"}
+        label={t("chat.enabled")}
+        value={
+          record.enabled
+            ? t("chat.yes")
+            : t("chat.noProvisionedPaused")
+        }
       />
       {record.description ? (
-        <BodyBlock label="Description" text={record.description} />
+        <BodyBlock label={t("chat.issueDescriptionLabel")} text={record.description} />
       ) : null}
       <BodyBlock
-        label="Instruction"
-        empty="No instruction body."
+        label={t("chat.instruction")}
+        empty={t("chat.noInstructionBody")}
         text={record.instruction}
       />
     </div>

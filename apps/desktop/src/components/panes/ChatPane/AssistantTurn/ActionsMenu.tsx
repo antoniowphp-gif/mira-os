@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { HUB_FEATURES_ENABLED } from "@/lib/hubFeatures";
+import { useI18n } from "@/i18n";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,6 +37,7 @@ export function AssistantTurnActionsMenu({
   onShareToHolahub,
   hasFileEdits,
 }: AssistantTurnActionsMenuProps) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
 
   async function handleCopy() {
@@ -64,7 +66,7 @@ export function AssistantTurnActionsMenu({
     <div className="flex items-center gap-0.5">
       {canCopy ? (
         <Button
-          aria-label={copied ? "Copied message" : "Copy message"}
+          aria-label={copied ? t("chat.copiedMessage") : t("chat.copyMessage")}
           className="size-6 rounded-lg text-muted-foreground hover:bg-fg-6 hover:text-foreground"
           size="icon-xs"
           type="button"
@@ -83,7 +85,7 @@ export function AssistantTurnActionsMenu({
           <TooltipTrigger
             render={
               <Button
-                aria-label="Share to MiraHub"
+                aria-label={t("chat.shareToMiraHub")}
                 className="size-6 rounded-lg text-muted-foreground hover:bg-fg-6 hover:text-foreground"
                 onClick={onShareToHolahub}
                 size="icon-xs"
@@ -94,7 +96,7 @@ export function AssistantTurnActionsMenu({
           >
             <Upload className="size-3.5" strokeWidth={1.9} />
           </TooltipTrigger>
-          <TooltipContent>Share to MiraHub</TooltipContent>
+          <TooltipContent>{t("chat.shareToMiraHub")}</TooltipContent>
         </Tooltip>
       ) : null}
       {hasOverflowItems ? (
@@ -102,7 +104,7 @@ export function AssistantTurnActionsMenu({
           <DropdownMenuTrigger
             render={
               <Button
-                aria-label="Turn actions"
+                aria-label={t("chat.turnActions")}
                 className="size-6 rounded-lg text-muted-foreground hover:bg-fg-6 hover:text-foreground"
                 size="icon-xs"
                 type="button"
@@ -116,13 +118,13 @@ export function AssistantTurnActionsMenu({
             {onViewTurnDetails ? (
               <DropdownMenuItem onClick={onViewTurnDetails}>
                 <ListTree />
-                View turn details
+                {t("chat.viewTurnDetails")}
               </DropdownMenuItem>
             ) : null}
             {showFileChanges ? (
               <DropdownMenuItem onClick={onViewFileChanges}>
                 <FileCode2 />
-                View file changes
+                {t("chat.viewFileChanges")}
               </DropdownMenuItem>
             ) : null}
           </DropdownMenuContent>

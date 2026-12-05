@@ -14,6 +14,7 @@ import {
   nextComposerPrefillKey,
 } from "@/components/layout/shell/state/ui";
 import { EntityMention } from "@/components/ui/entity-mention";
+import { useI18n } from "@/i18n";
 import { SimpleMarkdown } from "@/components/marketplace/SimpleMarkdown";
 import { AttachmentList } from "./AttachmentList";
 import {
@@ -72,6 +73,7 @@ function UserTurnComponent({
   onLinkClick?: (url: string) => void;
   onLocalLinkClick?: (href: string) => void;
 }) {
+  const { t } = useI18n();
   const [copyFeedbackVisible, setCopyFeedbackVisible] = useState(false);
   const copyResetTimerRef = useRef<number | null>(null);
   const setComposerPrefill = useSetAtom(chatComposerPrefillAtom);
@@ -167,7 +169,9 @@ function UserTurnComponent({
                 }`}
               />
               {refTokens.length}{" "}
-              {refTokens.length === 1 ? "reference" : "references"}
+              {refTokens.length === 1
+                ? t("chat.reference")
+                : t("chat.references")}
             </button>
             {showQuotedRefs ? (
               <div className="max-w-full text-right text-[11px] text-muted-foreground">
@@ -212,7 +216,7 @@ function UserTurnComponent({
                 onClick={() => setIsExpanded((value) => !value)}
                 className="mt-1.5 self-start text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
               >
-                {isExpanded ? "Show less" : "Show more"}
+                {isExpanded ? t("chat.showLess") : t("chat.showMore")}
               </button>
             ) : null}
           </div>
@@ -231,7 +235,7 @@ function UserTurnComponent({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-label="Edit and resend message"
+                aria-label={t("chat.editAndResendMessage")}
                 onClick={handleEditResend}
                 className="size-6 rounded-lg text-muted-foreground hover:bg-fg-6 hover:text-foreground"
               >
@@ -245,8 +249,8 @@ function UserTurnComponent({
                 size="icon-xs"
                 aria-label={
                   copyFeedbackVisible
-                    ? "Copied user message"
-                    : "Copy user message"
+                    ? t("chat.copiedUserMessage")
+                    : t("chat.copyUserMessage")
                 }
                 onClick={() => {
                   void handleCopy();

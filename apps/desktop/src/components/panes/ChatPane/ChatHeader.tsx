@@ -26,6 +26,7 @@ import {
 import { useOpenSharePreview } from "@/components/layout/shell/useOpenSharePreview";
 import { HUB_FEATURES_ENABLED } from "@/lib/hubFeatures";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/i18n";
 import { useAtomValue, useSetAtom } from "jotai";
 import { type CSSProperties, useCallback, useEffect, useRef } from "react";
 import { ChatContextPopover, ChatContextToggle } from "./ChatContextPopover";
@@ -132,6 +133,7 @@ const SHARE_BTN =
  *  conversation" / "Share outputs"); otherwise a plain button that shares the
  *  conversation. Renders nothing when there's nothing to share. */
 function ShareSessionButton() {
+  const { t } = useI18n();
   const action = useAtomValue(chatShareActionAtom);
   // Publishing targets MiraHub, which this fork does not have. Offering the
   // button would send the user to a surface that cannot load.
@@ -143,33 +145,36 @@ function ShareSessionButton() {
           render={
             <button
               type="button"
-              aria-label="Share conversation to MiraHub"
+              aria-label={t("chat.shareConversationToMiraHub")}
               onClick={() => action.open("conversation")}
               className={SHARE_BTN}
             />
           }
         >
           <Upload className="size-4" strokeWidth={1.75} />
-          <span className="text-xs font-medium">Share</span>
+          <span className="text-xs font-medium">{t("chat.share")}</span>
         </TooltipTrigger>
-        <TooltipContent>Share conversation to MiraHub</TooltipContent>
+        <TooltipContent>{t("chat.shareConversationToMiraHub")}</TooltipContent>
       </Tooltip>
     );
   }
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger aria-label="Share to MiraHub" className={SHARE_BTN}>
+      <DropdownMenuTrigger
+        aria-label={t("chat.shareToMiraHub")}
+        className={SHARE_BTN}
+      >
         <Upload className="size-4" strokeWidth={1.75} />
-        <span className="text-xs font-medium">Share</span>
+        <span className="text-xs font-medium">{t("chat.share")}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={6}>
         <DropdownMenuItem onClick={() => action.open("conversation")}>
           <MessageCircle className="size-3.5" />
-          Share conversation
+          {t("chat.shareConversation")}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => action.open("outputs")}>
           <Image className="size-3.5" />
-          Share outputs
+          {t("chat.shareOutputs")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -236,7 +241,10 @@ function PanelToggle({
   panelHidden: boolean;
   onToggle: () => void;
 }) {
-  const label = panelHidden ? "Show tabs panel" : "Hide tabs panel";
+  const { t } = useI18n();
+  const label = panelHidden
+    ? t("chat.showTabsPanel")
+    : t("chat.hideTabsPanel");
   return (
     <Tooltip>
       <TooltipTrigger

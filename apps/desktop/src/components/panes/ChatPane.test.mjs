@@ -40,7 +40,7 @@ test("chat pane surfaces workspace activation errors before generic app-starting
   // activation error, and only then the generic "still starting" copy.
   assert.match(
     source,
-    /const readinessMessage =[\s\S]*workspaceBlockingReason \|\|[\s\S]*workspaceErrorMessage \|\|[\s\S]*"Preparing workspace apps\.\.\."[\s\S]*"Workspace apps are still starting\."/,
+    /const readinessMessage =[\s\S]*workspaceBlockingReason \|\|[\s\S]*workspaceErrorMessage \|\|[\s\S]*t\("chat\.workspaceAppsPreparing"\)[\s\S]*t\("chat\.workspaceAppsStarting"\)/,
   );
 });
 
@@ -58,18 +58,18 @@ test("chat model picker hides miraos models while signed out and only marks them
   assert.match(source, /disabled: providerGroup\.pending/);
   assert.match(
     source,
-    /statusLabel: providerGroup\.pending \? "Pending" : undefined/,
+    /statusLabel: providerGroup\.pending \? t\("chat\.pending"\) : undefined/,
   );
   assert.match(
     source,
-    /Managed models are finishing setup\. Refresh runtime binding or use another provider\./,
+    /t\("chat\.managedModelsSettingUp"\)/,
   );
 });
 
 test("chat model picker still renders pending signed-in miraos options without collapsing back to provider setup", async () => {
   const source = await readFile(sourcePath, "utf8");
 
-  assert.match(await readSourceFile("components/panes/ChatPane/Composer/ModelCombobox.tsx"), /const displayLabel =[\s\S]*selectedModelLabel \|\| "Select model"/);
+  assert.match(await readSourceFile("components/panes/ChatPane/Composer/ModelCombobox.tsx"), /const displayLabel =[\s\S]*selectedModelLabel \|\| t\("chat\.selectModel"\)/);
   assert.match(
     await readSourceFile("components/panes/ChatPane/Composer/index.tsx"),
     /const noAvailableModels =\s*!runtimeDefaultModelAvailable &&\s*modelOptions\.length === 0 &&\s*modelOptionGroups\.length === 0;/,
@@ -82,7 +82,7 @@ test("chat pane shows provider setup CTA when no chat models are available", asy
   const source = await readFile(sourcePath, "utf8");
 
   assert.doesNotMatch(source, /Sign in or set a runtime user id first\./);
-  assert.match(source, /No models available\. Configure a provider to start chatting\./);
+  assert.match(source, /t\("chat\.noModels"\)/);
   assert.match(
     source,
     /const requiresModelProviderSetup =\s*!hasConfiguredProviderCatalog && !miraosProxyModelsAvailable;/,
@@ -95,16 +95,16 @@ test("chat pane shows provider setup CTA when no chat models are available", asy
     source,
     /onOpenModelProviders=\{\(\) =>[\s\S]*window\.electronAPI\.ui\.openSettingsPane\(\s*"byok",?\s*\)[\s\S]*\}/,
   );
-  assert.match(await readSourceFile("components/panes/ChatPane/Composer/index.tsx"), /aria-label="Configure model providers"/);
+  assert.match(await readSourceFile("components/panes/ChatPane/Composer/index.tsx"), /aria-label=\{t\("chat\.configureModelProviders"\)\}/);
   // The CTA moved into the composer and changed icon and copy; the
   // aria-label is what actually has to hold.
   assert.match(
     await readSourceFile("components/panes/ChatPane/Composer/index.tsx"),
-    /aria-label="Configure model providers"[\s\S]*<Wand2 className="size-3\.5 text-muted-foreground" \/>/,
+    /aria-label=\{t\("chat\.configureModelProviders"\)\}[\s\S]*<Wand2 className="size-3\.5 text-muted-foreground" \/>/,
   );
   assert.match(
     await readSourceFile("components/panes/ChatPane/Composer/index.tsx"),
-    /\{compactComposerControls[\s\S]*\? "Providers"[\s\S]*: "Set up providers"\}/,
+    /\{compactComposerControls[\s\S]*\? t\("chat\.providers"\)[\s\S]*: t\("chat\.setUpProviders"\)\}/,
   );
   assert.doesNotMatch(source, /title=\{modelSelectionUnavailableReason\}/);
   assert.doesNotMatch(
@@ -123,7 +123,7 @@ test("chat pane falls back to provider setup instead of miraos pending state whe
   );
   assert.match(
     source,
-    /const modelSelectionUnavailableReason =[\s\S]*hasPendingConfiguredProviderCatalog[\s\S]*"Managed models are finishing setup\. Refresh runtime binding or use another provider\."[\s\S]*"No models available\. Configure a provider to start chatting\."/,
+    /const modelSelectionUnavailableReason =[\s\S]*hasPendingConfiguredProviderCatalog[\s\S]*t\("chat\.managedModelsSettingUp"\)[\s\S]*t\("chat\.noModels"\)/,
   );
   assert.match(
     source,
@@ -164,7 +164,7 @@ test("chat pane previews image attachments from both staged paths and local file
     await readSourceFile("components/panes/ChatPane/AttachmentList.tsx"),
     /attachment\.kind === "image" &&[\s\S]*Boolean\(onPreview\)[\s\S]*attachment\.file[\s\S]*attachment\.workspace_path/,
   );
-  assert.match(await readSourceFile("components/panes/ChatPane/AttachmentList.tsx"), /aria-label=\{`Preview \$\{attachment\.name\}`\}/);
+  assert.match(await readSourceFile("components/panes/ChatPane/AttachmentList.tsx"), /aria-label=\{t\("chat\.previewAttachment", \{\s*name: attachment\.name,\s*\}\)\}/);
   assert.match(source, /URL\.createObjectURL\(attachment\.file\)/);
   assert.match(
     source,
@@ -287,9 +287,35 @@ test("chat pane does not adopt unmatched done or error stream frames and refresh
   );
   assert.match(
     source,
-    /if \(payload\.type === "error"\) \{[\s\S]*action: "drop_error_unmatched_stream"[\s\S]*return;[\s\S]*setChatErrorMessage\(payload\.error \|\| "The agent stream failed\."\)/,
+    /if \(payload\.type === "error"\) \{[\s\S]*action: "drop_error_unmatched_stream"[\s\S]*return;[\s\S]*setChatErrorMessage\(payload\.error \|\| t\("chat\.agentStreamFailed"\)\)/,
   );
   assert.match(source, /const delays = \[150, 500, 1_500, 3_000\];/);
+});
+
+test("a matching stream error finalizes the live turn before releasing its stream", async () => {
+  const source = await readFile(sourcePath, "utf8");
+  const errorHandler = source.match(
+    /if \(payload\.type === "error"\) \{[\s\S]*?action: "applied_error"[\s\S]*?\n {10}return;/,
+  )?.[0];
+
+  assert.ok(errorHandler, "the matching stream error handler should exist");
+  const finalizeAt = errorHandler.indexOf('finalizeLiveTraceSteps("error")');
+  const commitAt = errorHandler.indexOf("commitLiveAssistantMessage()");
+  const clearStreamAt = errorHandler.indexOf(
+    "activeStreamIdRef.current = null",
+  );
+  assert.ok(finalizeAt >= 0, "running trace steps must end in an error state");
+  assert.ok(commitAt > finalizeAt, "commit the finalized live trace");
+  assert.ok(
+    clearStreamAt > commitAt,
+    "preserve the assistant message id until the live turn is committed",
+  );
+  const refreshAt = errorHandler.indexOf("scheduleConversationRefresh(");
+  assert.ok(refreshAt > clearStreamAt, "refresh after ending the live turn");
+  assert.match(
+    errorHandler,
+    /awaitAssistantMessageId:\s*committedAssistantMessage/,
+  );
 });
 
 test("chat pane opens a targeted postqueue stream for normal sends", async () => {
@@ -316,18 +342,18 @@ test("chat composer switches model and thinking selectors into icon-led compact 
   );
   assert.match(
     await readSourceFile("components/panes/ChatPane/Composer/ThinkingValueSelect.tsx"),
-    /const selectedThinkingLabel = displayThinkingValueLabel\(\s*selectedThinkingValue,\s*\);/,
+    /const selectedThinkingLabel = localizedThinkingValueLabel\(\s*selectedThinkingValue,\s*t,\s*\);/,
   );
   assert.match(await readSourceFile("components/harness/ChannelModelPicker.tsx"), /const \[open, setOpen\] = useState\(false\);/);
   assert.match(
     await readSourceFile(
       "components/panes/ChatPane/Composer/ThinkingValueSelect.tsx",
     ),
-    /aria-label=\{\s*compact\s*\? `Reasoning effort: \$\{selectedThinkingLabel\}`\s*: undefined\s*\}/,
+    /aria-label=\{\s*compact\s*\?\s*t\("chat\.reasoningEffortValue",\s*\{\s*value:\s*selectedThinkingLabel,\s*\}\)\s*: undefined\s*\}/,
   );
   assert.match(
     await readSourceFile("components/panes/ChatPane/Composer/ThinkingValueSelect.tsx"),
-    /<PopoverContent[\s\S]*align="start"[\s\S]*side="top"[\s\S]*sideOffset=\{8\}[\s\S]*className="max-w-40 gap-0 rounded-lg p-1 shadow-xs ring-0"[\s\S]*Reasoning effort[\s\S]*thinkingValues\.map\(\(value\) => renderOption\(value\)\)/,
+    /<PopoverContent[\s\S]*align="start"[\s\S]*side="top"[\s\S]*sideOffset=\{8\}[\s\S]*className="max-w-40 gap-0 rounded-lg p-1 shadow-xs ring-0"[\s\S]*t\("chat\.reasoningEffort"\)[\s\S]*thinkingValues\.map\(\(value\) => renderOption\(value\)\)/,
   );
 });
 
@@ -725,7 +751,11 @@ test("chat pane gates image attachments using model input modalities metadata", 
   );
   assert.match(
     source,
-    /const pendingImageInputUnsupportedMessage =[\s\S]*Remove the attached image or switch models\./,
+    /const localizedImageInputUnsupportedMessage = \(modelLabel: string\) =>[\s\S]*t\("chat\.modelCannotReadImages", \{ model: normalizedModelLabel \}\)[\s\S]*t\("chat\.selectedModelCannotReadImages"\)/,
+  );
+  assert.match(
+    source,
+    /pendingImageInputUnsupportedMessage =[\s\S]*t\("chat\.removeImageOrSwitchModels"\)/,
   );
   assert.match(
     source,
@@ -928,8 +958,8 @@ test("chat pane keeps main-session controls without a sessions button", async ()
   );
   assert.match(source, /function setLocalSessionOpenRequestState\(/);
   assert.match(source, /const openMainSession = async \(\) => \{/);
-  assert.match(source, /<ArrowLeft className="size-3" \/>\s*Main session/);
-  assert.match(source, /<ArrowLeft className="size-3" \/>\s*Main session/);
+  assert.match(source, /<ArrowLeft className="size-3" \/>\s*\{t\("chat\.mainSession"\)\}/);
+  assert.match(source, /<ArrowLeft className="size-3" \/>\s*\{t\("chat\.mainSession"\)\}/);
   assert.match(source, /const handleOpenReadOnlyAgentSession = \(/);
   assert.match(source, /setLocalSessionOpenRequestState\(\{\s*sessionId: mainSessionId,\s*requestKey: Date\.now\(\),\s*readOnly: false,\s*\}\);/);
   assert.match(source, /setLocalSessionOpenRequestState\(\{\s*sessionId,\s*requestKey: Date\.now\(\),\s*readOnly: true,\s*\}\);/);
@@ -976,7 +1006,7 @@ test("chat pane syncs the shared file display from live file-oriented tool calls
   assert.doesNotMatch(source, /toolName === "read" \|\| toolName === "edit"/);
   assert.match(source, /if \(toolName === "edit"\) \{/);
   assert.match(source, /hashlineEditSyncTargetFromToolArgs\(payload\.tool_args\)/);
-  assert.match(source, /const argsSummary = extractToolTraceArgsSummary\(toolName, payload\);/);
+  assert.match(source, /const argsSummary = extractToolTraceArgsSummary\(toolName, payload, translate\);/);
   assert.match(source, /File: /);
   assert.match(
     source,
@@ -1123,7 +1153,7 @@ test("chat pane hides restored history until the viewport snaps to the latest me
   assert.match(source, /role="status"/);
   assert.match(
     await readSourceFile("components/panes/ChatPane/skeletons.tsx"),
-    /aria-label="Loading conversation"/,
+    /aria-label=\{t\("chat\.loadingConversation"\)\}/,
   );
   assert.match(
     await readSourceFile("components/panes/ChatPane/skeletons.tsx"),
@@ -1186,7 +1216,7 @@ test("user turns expose a hover footer with copy and timestamp metadata", async 
     await readSourceFile("components/panes/ChatPane/UserTurn.tsx"),
     /group-hover\/user-turn:opacity-100[\s\S]*group-hover\/user-turn:pointer-events-auto[\s\S]*group-focus-within\/user-turn:opacity-100/,
   );
-  assert.match(await readSourceFile("components/panes/ChatPane/UserTurn.tsx"), /aria-label=\{\s*copyFeedbackVisible[\s\S]*"Copy user message"/);
+  assert.match(await readSourceFile("components/panes/ChatPane/UserTurn.tsx"), /aria-label=\{\s*copyFeedbackVisible[\s\S]*t\("chat\.copyUserMessage"\)/);
   assert.match(await readSourceFile("components/layout/WindowsTitlebarControls.tsx"), /<Copy className="size-3\.5" strokeWidth=\{1\.9\} \/>/);
   assert.match(await readSourceFile("components/panes/ChatPane/AssistantTurn/ActionsMenu.tsx"), /<Check className="size-3\.5" strokeWidth=\{1\.9\} \/>/);
   assert.match(source, /createdAt: message\.created_at \|\| undefined,/);
@@ -1404,7 +1434,7 @@ test("chat composer exposes a pause action for in-flight runs and calls the runt
   );
   assert.match(
     await readSourceFile("components/panes/ChatPane/Composer/index.tsx"),
-    /\{isResponding \? \(\s*<button[\s\S]*aria-label="Pause"[\s\S]*onClick=\{onPause\}[\s\S]*\) : \(\s*<button[\s\S]*aria-label="Send message"/,
+    /\{isResponding \? \(\s*<button[\s\S]*aria-label=\{t\("chat\.pause"\)\}[\s\S]*onClick=\{onPause\}[\s\S]*\) : \(\s*<button[\s\S]*aria-label=\{t\("chat\.sendMessage"\)\}/,
   );
   assert.match(
     await readSourceFile("components/panes/ChatPane/Composer/index.tsx"),
@@ -1482,7 +1512,7 @@ test("main-session assistant turns are labeled as Mira", async () => {
 
   assert.match(
     source,
-    /const assistantLabel = activeIssue\s*\? "Background agent"\s*: isViewingBoundMainSession\s*\? "Mira"\s*: activeSessionTitle;/,
+    /const assistantLabel = activeIssue\s*\? t\("chat\.backgroundAgent"\)\s*: isViewingBoundMainSession\s*\? "Mira"\s*: activeSessionTitle;/,
   );
   assert.doesNotMatch(
     source,
@@ -1572,15 +1602,15 @@ test("chat pane keeps the current stream attached while queueing a follow-up inp
   );
   assert.match(
     await readSourceFile("components/panes/ChatPane/QueuedSessionInputRail.tsx"),
-    /aria-label="Edit queued message"/,
+    /aria-label=\{t\("chat\.editQueuedMessage"\)\}/,
   );
   assert.match(
     await readSourceFile("components/panes/ChatPane/QueuedSessionInputRail.tsx"),
-    /aria-label="Save queued message edit"/,
+    /aria-label=\{t\("chat\.saveQueuedMessageEdit"\)\}/,
   );
   assert.match(
     await readSourceFile("components/panes/ChatPane/QueuedSessionInputRail.tsx"),
-    /aria-label="Cancel queued message edit"/,
+    /aria-label=\{t\("chat\.cancelQueuedMessageEdit"\)\}/,
   );
   assert.match(
     await readSourceFile("components/panes/ChatPane/QueuedSessionInputRail.tsx"),
@@ -1718,7 +1748,7 @@ test("chat pane preserves the status placeholder while a queued stream attachmen
   assert.match(source, /if \(attachPendingWithoutStream\) \{\s*return;\s*\}/);
   assert.match(
     await readSourceFile("components/panes/ChatPane/AssistantTurn/index.tsx"),
-    /const turnStatusAnchor = turnStatus \? \([\s\S]*<span className="min-w-0 truncate">\{turnStatus\.label\}<\/span>/,
+    /const turnStatusAnchor = turnStatus \? \([\s\S]*<span className="min-w-0 truncate">\{visibleStatusLabel\}<\/span>/,
   );
 });
 

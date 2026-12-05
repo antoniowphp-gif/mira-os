@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppIcon } from "@/components/marketplace/AppIcon";
 import { ArrowRight, Sparkles } from "@/components/ui/icons";
+import { useI18n, type MessageKey } from "@/i18n";
 import { listAllIntegrationConnections } from "@/lib/listAllIntegrationConnections";
 import { remoteApiQuery } from "@/lib/remoteApiQuery";
 import { cn } from "@/lib/utils";
@@ -24,34 +25,28 @@ interface PersonalizedSuggestionsProps {
 // Per-integration starter prompts. Kept to ONE prompt per slug so the row
 // list stays scannable; if we ever want more, the principle is "every
 // prompt must produce a tangible artifact the user can show someone."
-const SUGGESTION_TEMPLATES: Record<string, string> = {
-  gmail: "Summarize the last 24 hours of my inbox into a 1-page brief.",
-  github:
-    "Triage today's PR activity across my repos and draft a status note.",
-  notion:
-    "Pull the pages I edited this week into a single Markdown status update.",
-  slack: "Catch me up on the most active channels from the last day.",
-  linear:
-    "Show me my open issues, sorted by urgency, with a suggested next action each.",
-  googledrive:
-    "Find documents I edited this week and summarize what changed in each.",
-  googlecalendar:
-    "Summarize my schedule for the rest of the day and surface anything I should prep for.",
-  googlesheets:
-    "Open my most recently edited spreadsheet and explain what's in it.",
-  jira: "Show me my open issues and what's overdue.",
-  zoom: "Summarize today's meetings if transcripts are available.",
+const SUGGESTION_TEMPLATES: Record<string, MessageKey> = {
+  gmail: "chat.suggestionGmail",
+  github: "chat.suggestionGithub",
+  notion: "chat.suggestionNotion",
+  slack: "chat.suggestionSlack",
+  linear: "chat.suggestionLinear",
+  googledrive: "chat.suggestionGoogleDrive",
+  googlecalendar: "chat.suggestionGoogleCalendar",
+  googlesheets: "chat.suggestionGoogleSheets",
+  jira: "chat.suggestionJira",
+  zoom: "chat.suggestionZoom",
 };
 
 // Capability examples — one per headline thing the agent can MAKE
 // (Docs / Excel / PPT / Vibecoding). Each produces a real artifact, never
 // a chat reply, so the empty state teaches "the product makes things"
 // rather than just listing what's connected.
-const CAPABILITY_SUGGESTIONS: ReadonlyArray<string> = [
-  "Write me a 1-page brief on a topic I'll give you next.",
-  "Build a comparison spreadsheet of three options I'll list.",
-  "Draft a slide outline for a 5-minute internal update.",
-  "Vibe-code a simple landing page from a one-line description.",
+const CAPABILITY_SUGGESTIONS: ReadonlyArray<MessageKey> = [
+  "chat.suggestionBrief",
+  "chat.suggestionSpreadsheet",
+  "chat.suggestionSlideOutline",
+  "chat.suggestionLandingPage",
 ];
 
 const MAX_ROWS = 4;
@@ -65,37 +60,38 @@ const MAX_CAPABILITY_ROWS = 2;
 function capabilityStarterPrompt(cap: {
   name: string;
   installedSkillIds: string[];
-}): string {
+}, t: ReturnType<typeof useI18n>["t"]): string {
   const skills = cap.installedSkillIds.map((s) => s.toLowerCase());
   const has = (kw: string) => skills.some((s) => s.includes(kw));
   if (has("keyword")) {
-    return "Research the top keywords for my topic.";
+    return t("chat.suggestionResearchKeywords");
   }
   if (has("brief")) {
-    return "Draft a content brief for a topic I'll give you.";
+    return t("chat.suggestionContentBrief");
   }
   if (has("cluster")) {
-    return "Plan a topic cluster around my niche.";
+    return t("chat.suggestionTopicCluster");
   }
   if (has("triage")) {
-    return "Triage my inbox and draft the replies.";
+    return t("chat.suggestionInboxTriage");
   }
   if (has("competitor") || has("analysis")) {
-    return "Analyze my top competitors and summarize the takeaways.";
+    return t("chat.suggestionCompetitors");
   }
   if (has("repurpose")) {
-    return "Repurpose one post into a version for each platform.";
+    return t("chat.suggestionRepurpose");
   }
   if (has("write") || has("writer") || has("content") || has("post")) {
-    return `Write a ${cap.name} post — I'll give you the topic.`;
+    return t("chat.suggestionCapabilityPost", { name: cap.name });
   }
-  return `Put ${cap.name} to work on a task I'll describe next.`;
+  return t("chat.suggestionUseCapability", { name: cap.name });
 }
 
 export function PersonalizedSuggestions({
   onSelect,
   className = "mx-auto w-full max-w-3xl px-1 pt-3",
 }: PersonalizedSuggestionsProps) {
+  const { t } = useI18n();
   const { composioToolkitsByProvider } = useWorkspaceDesktop();
   const { selectedWorkspaceId } = useWorkspaceSelection();
   const installedQuery = useQuery(
@@ -154,7 +150,7 @@ export function PersonalizedSuggestions({
         name: null,
         logo: null,
         emoji: cap.icon ?? null,
-        prompt: capabilityStarterPrompt(cap),
+        prompt: capabilityStarterPrompt(cap, t),
       });
     }
 
@@ -166,8 +162,8 @@ export function PersonalizedSuggestions({
       const slug = composioToolkitSlugForProvider(c.provider_id);
       if (seenSlugs.has(slug)) continue;
       seenSlugs.add(slug);
-      const prompt = SUGGESTION_TEMPLATES[slug];
-      if (!prompt) continue;
+      const promptKey = SUGGESTION_TEMPLATES[slug];
+      if (!promptKey) continue;
       const toolkit = composioToolkitsByProvider[slug];
       push({
         key: `int-${slug}`,
@@ -175,12 +171,12 @@ export function PersonalizedSuggestions({
         name: toolkit?.name ?? null,
         logo: toolkit?.logo ?? null,
         emoji: null,
-        prompt,
+        prompt: t(promptKey),
       });
     }
 
     // 3. Generic capability examples backfill to MAX_ROWS.
-    for (const [i, prompt] of CAPABILITY_SUGGESTIONS.entries()) {
+    for (const [i, promptKey] of CAPABILITY_SUGGESTIONS.entries()) {
       if (result.length >= MAX_ROWS) break;
       push({
         key: `gen-${i}`,
@@ -188,12 +184,12 @@ export function PersonalizedSuggestions({
         name: null,
         logo: null,
         emoji: null,
-        prompt,
+        prompt: t(promptKey),
       });
     }
 
     return result;
-  }, [composioToolkitsByProvider, connections, installedQuery.data]);
+  }, [composioToolkitsByProvider, connections, installedQuery.data, t]);
 
   if (!loaded || rows.length === 0) return null;
 
@@ -205,7 +201,7 @@ export function PersonalizedSuggestions({
       transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
     >
       <div className="px-2 pb-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground/55">
-        Try first
+        {t("chat.tryFirst")}
       </div>
       <div className="flex flex-col">
         {rows.map((row, index) => (

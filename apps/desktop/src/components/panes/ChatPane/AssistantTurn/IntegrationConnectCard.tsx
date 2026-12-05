@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { resolveIntegrationError } from "@/lib/integrationErrorMessages";
+import { useI18n } from "@/i18n";
 import { useIntegrationBinding } from "@/lib/useIntegrationBinding";
 import { useWorkspaceDesktop } from "@/lib/workspaceDesktop";
 
@@ -66,6 +67,7 @@ function IntegrationConnectCard({
   integration: AssistantTurnPendingIntegration;
   onAfterBind?: () => void;
 }) {
+  const { t } = useI18n();
   const { composioToolkitsByProvider } = useWorkspaceDesktop();
 
   const provider = integration.provider_id.trim();
@@ -107,7 +109,7 @@ function IntegrationConnectCard({
             {displayName} · {accountLabelFor(state.activeConnection, displayName)}
           </div>
           <div className="truncate text-xs text-muted-foreground">
-            Bound to {appId}. Send your next message to use it.
+            {t("chat.boundToAppSendNext", { app: appId })}
           </div>
         </div>
         {otherConnections.length > 0 ? (
@@ -125,7 +127,9 @@ function IntegrationConnectCard({
                   key={conn.connection_id}
                   onClick={() => void handleBind(conn.connection_id)}
                 >
-                  Switch to {accountLabelFor(conn, displayName)}
+                  {t("chat.switchToAccount", {
+                    account: accountLabelFor(conn, displayName),
+                  })}
                 </DropdownMenuItem>
               ))}
               <DropdownMenuSeparator />
@@ -133,7 +137,8 @@ function IntegrationConnectCard({
                 onClick={() => void handleConnect()}
                 disabled={busy !== null}
               >
-                <ExternalLink className="size-3.5" /> Add another account
+                <ExternalLink className="size-3.5" />
+                {t("chat.addAnotherAccount")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -152,12 +157,18 @@ function IntegrationConnectCard({
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium text-foreground">
-              Pick a {displayName} account for {appId}
+              {t("chat.pickAccountForApp", {
+                provider: displayName,
+                app: appId,
+              })}
             </div>
             <div className="truncate text-xs text-muted-foreground">
               {connections.length === 1
-                ? "One account is already authorized — bind it to this app."
-                : `${connections.length} accounts are authorized. Pick which one this app should use.`}
+                ? t("chat.oneAccountAlreadyAuthorized")
+                : t("chat.authorizedAccountsChoose", {
+                    count: connections.length,
+                    app: appId,
+                  })}
             </div>
           </div>
         </div>
@@ -173,7 +184,9 @@ function IntegrationConnectCard({
               ) : (
                 <Check size={13} />
               )}
-              Use {accountLabelFor(connections[0]!, displayName)}
+              {t("chat.useAccount", {
+                account: accountLabelFor(connections[0]!, displayName),
+              })}
             </Button>
           ) : (
             <DropdownMenu>
@@ -183,7 +196,7 @@ function IntegrationConnectCard({
                     {busy === "binding" ? (
                       <LoaderCircle size={13} className="animate-spin" />
                     ) : null}
-                    Pick account
+                    {t("chat.pickAccount")}
                     <ChevronDown size={13} />
                   </Button>
                 }
@@ -206,7 +219,7 @@ function IntegrationConnectCard({
             disabled={busy !== null}
             onClick={() => void handleConnect()}
           >
-            Add another
+            {t("chat.addAnotherAccount")}
           </Button>
         </div>
         {errorMessage ? (
@@ -236,10 +249,13 @@ function IntegrationConnectCard({
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium text-foreground">
-            Connect {displayName}
+            {t("chat.connectApp", { app: displayName })}
           </div>
           <div className="truncate text-xs text-muted-foreground">
-            {appId} needs your {displayName} account to work.
+            {t("chat.connectIntegrationNeedsAccount", {
+              app: appId,
+              provider: displayName,
+            })}
           </div>
         </div>
       </div>
@@ -256,7 +272,7 @@ function IntegrationConnectCard({
             onClick={() => void handleConnect()}
           >
             <ExternalLink size={13} />
-            Connect {displayName}
+            {t("chat.connectApp", { app: displayName })}
           </Button>
         </div>
       )}

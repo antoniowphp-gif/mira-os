@@ -12406,6 +12406,53 @@ test("queue route persists input and runtime state without writing session histo
   store.close();
 });
 
+test("queue stores response locale outside user message", async () => {
+  const root = makeTempDir("hb-runtime-api-response-locale-");
+  const store = new RuntimeStateStore({
+    dbPath: path.join(root, "runtime.db"),
+    workspaceRoot: path.join(root, "workspace"),
+  });
+  const app = buildTestRuntimeApiServer({ store });
+  const workspace = seedWorkspaceRecord(store, {
+    workspaceId: "workspace-1",
+    name: "Workspace 1",
+    harness: "pi",
+    status: "active",
+  });
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/v1/agent-sessions/queue",
+    payload: {
+      workspace_id: workspace.id,
+      text: "Explain this",
+      response_locale: "pt-BR",
+    },
+  });
+
+  assert.equal(response.statusCode, 200);
+  const queued = store.getInput({
+    workspaceId: workspace.id,
+    inputId: response.json().input_id,
+  });
+  assert.ok(queued);
+  assert.equal(queued.payload.text, "Explain this");
+  const queuedContext = queued.payload.context as
+    | Record<string, unknown>
+    | undefined;
+  assert.equal(queuedContext?.response_locale, "pt-BR");
+  assert.equal(
+    store.listSessionMessages({
+      workspaceId: workspace.id,
+      sessionId: response.json().session_id,
+    }).length,
+    0,
+  );
+
+  await app.close();
+  store.close();
+});
+
 test("queue route clears an open ask_user_question when a normal input is enqueued", async () => {
   const root = makeTempDir("hb-runtime-api-queue-clears-question-");
   const store = new RuntimeStateStore({

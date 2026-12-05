@@ -5,6 +5,7 @@
 
 import { useAtom, useSetAtom } from "jotai";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useI18n } from "@/i18n";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,10 +38,13 @@ import {
 
 const EMPTY_DRAFT: MediaGenerationDraft = { providerId: "", model: "" };
 
-function shortModelLabel(model: string): string {
+function shortModelLabel(
+  model: string,
+  t: ReturnType<typeof useI18n>["t"],
+): string {
   const trimmed = model.trim();
   if (!trimmed) {
-    return "Default model";
+    return t("chat.defaultModel");
   }
   return trimmed.split("/").pop() ?? trimmed;
 }
@@ -69,6 +73,7 @@ function AspectGlyph({ ratio }: { ratio: ImageAspectRatio }) {
 }
 
 export function ImageComposerControls() {
+  const { t } = useI18n();
   const setImageMode = useSetAtom(imageComposerModeAtom);
   const [params, setParams] = useAtom(imageGenParamsAtom);
   const { runtimeConfig } = useWorkspaceDesktop();
@@ -124,12 +129,22 @@ export function ImageComposerControls() {
     }
   }, []);
 
+  const qualityValue =
+    IMAGE_QUALITY_OPTIONS.find((o) => o.value === params.quality)?.value ??
+    "auto";
   const qualityLabel =
-    IMAGE_QUALITY_OPTIONS.find((o) => o.value === params.quality)?.label ??
-    "Auto";
+    qualityValue === "auto"
+      ? t("chat.auto")
+      : qualityValue === "high"
+        ? t("chat.high")
+        : qualityValue === "medium"
+          ? t("chat.medium")
+          : t("chat.low");
   const aspectLabel =
-    IMAGE_ASPECT_OPTIONS.find((o) => o.value === params.aspectRatio)?.label ??
-    "Auto";
+    params.aspectRatio === "auto"
+      ? t("chat.auto")
+      : IMAGE_ASPECT_OPTIONS.find((o) => o.value === params.aspectRatio)?.label ??
+        t("chat.auto");
 
   const chip =
     "flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-foreground text-xs transition-colors hover:bg-foreground/6";
@@ -139,20 +154,24 @@ export function ImageComposerControls() {
       <button
         className="flex shrink-0 items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 font-medium text-primary text-xs transition-colors hover:bg-primary/15"
         onClick={() => setImageMode(false)}
-        title="Exit image mode"
+        title={t("chat.exitImageMode")}
         type="button"
       >
         <ImageIcon className="size-3.5" />
-        Image
+        {t("chat.image")}
         <X className="size-3 opacity-70" />
       </button>
 
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <button className={cn(chip, "min-w-0")} title="Image model" type="button">
+            <button
+              className={cn(chip, "min-w-0")}
+              title={t("chat.imageModel")}
+              type="button"
+            >
               <span className="max-w-[130px] truncate">
-                {shortModelLabel(currentModel)}
+                {shortModelLabel(currentModel, t)}
               </span>
               <ChevronDown className="size-3 shrink-0 opacity-60" />
             </button>
@@ -164,7 +183,7 @@ export function ImageComposerControls() {
         >
           {options.length === 0 ? (
             <DropdownMenuItem disabled>
-              No image models configured
+              {t("chat.noImageModelsConfigured")}
             </DropdownMenuItem>
           ) : (
             options.map((model) => (
@@ -185,7 +204,11 @@ export function ImageComposerControls() {
       <Popover>
         <PopoverTrigger
           render={
-            <button className={chip} title="Image quality & aspect ratio" type="button">
+            <button
+              className={chip}
+              title={t("chat.imageQualityAndAspectRatio")}
+              type="button"
+            >
               <span className="truncate">
                 {qualityLabel} · {aspectLabel}
               </span>
@@ -194,7 +217,9 @@ export function ImageComposerControls() {
           }
         />
         <PopoverContent align="start" className="w-72">
-          <div className="mb-1.5 font-medium text-sm">Image quality</div>
+          <div className="mb-1.5 font-medium text-sm">
+            {t("chat.imageQuality")}
+          </div>
           <div className="mb-4 flex rounded-lg bg-foreground/5 p-0.5">
             {IMAGE_QUALITY_OPTIONS.map((o) => (
               <button
@@ -208,11 +233,19 @@ export function ImageComposerControls() {
                 onClick={() => setParams((p) => ({ ...p, quality: o.value }))}
                 type="button"
               >
-                {o.label}
+                {o.value === "auto"
+                  ? t("chat.auto")
+                  : o.value === "high"
+                    ? t("chat.high")
+                    : o.value === "medium"
+                      ? t("chat.medium")
+                      : t("chat.low")}
               </button>
             ))}
           </div>
-          <div className="mb-1.5 font-medium text-sm">Aspect ratio</div>
+          <div className="mb-1.5 font-medium text-sm">
+            {t("chat.aspectRatio")}
+          </div>
           <div className="grid grid-cols-4 gap-1.5">
             {IMAGE_ASPECT_OPTIONS.map((o) => (
               <button
@@ -229,7 +262,7 @@ export function ImageComposerControls() {
                 type="button"
               >
                 <AspectGlyph ratio={o.value} />
-                {o.label}
+                {o.value === "auto" ? t("chat.auto") : o.label}
               </button>
             ))}
           </div>

@@ -14,7 +14,10 @@ test("chat pane treats issue sessions as interactive and renders issue thread co
     readFile(ISSUE_THREAD_CONTROLS_PATH, "utf8"),
   ]);
 
-  assert.match(chatPaneSource, /import \{ IssueThreadControls \} from "\.\/IssueThreadControls";/);
+  assert.match(
+    chatPaneSource,
+    /IssueThreadControls,\s*issueStatusLabel,\s*\} from "\.\/IssueThreadControls";/,
+  );
   assert.match(
     chatPaneSource,
     /const isReadOnlyInspectionSession =\s*!isViewingBoundMainSession &&\s*!isOnboardingVariant &&\s*activeSessionReadOnly &&\s*!activeIssue;/,
@@ -33,7 +36,7 @@ test("chat pane treats issue sessions as interactive and renders issue thread co
   );
   assert.match(
     chatPaneSource,
-    /window\.prompt\(\s*"Why is this issue blocked\?"/,
+    /window\.prompt\(\s*t\("chat\.issueBlockedReasonPlaceholder"\)/,
   );
 
   assert.match(
@@ -44,17 +47,8 @@ test("chat pane treats issue sessions as interactive and renders issue thread co
     issueThreadControlsSource,
     /\{ value: "backlog", label: "Backlog" \},/,
   );
-  assert.match(issueThreadControlsSource, /Backlog \(hidden\)/);
-  assert.match(
-    issueThreadControlsSource,
-    /Issue fields are locked while this run is active\./,
-  );
-  assert.match(
-    issueThreadControlsSource,
-    /Edit details/,
-  );
-  assert.match(
-    issueThreadControlsSource,
-    /Waiting issues need a blocker reason\./,
-  );
+  assert.match(issueThreadControlsSource, /t\("chat\.issueStatusBacklogHidden"\)/);
+  assert.match(issueThreadControlsSource, /t\("chat\.issueFieldsLocked"\)/);
+  assert.match(issueThreadControlsSource, /t\("chat\.editIssueDetails"\)/);
+  assert.match(issueThreadControlsSource, /t\("chat\.waitingIssuesNeedBlockerReason"\)/);
 });

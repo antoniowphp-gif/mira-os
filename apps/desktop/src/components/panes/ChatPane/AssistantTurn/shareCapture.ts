@@ -8,6 +8,7 @@ import type {
 } from "@miraos/app-host/protocol";
 import { remoteApi } from "@/lib/remoteApiClient";
 import { toolkitDisplayName } from "@/lib/toolkitDisplay";
+import type { MessageKey, MessageParams } from "@/i18n";
 import { parseSerializedQuotedSkillPrompt } from "../helpers";
 import type { ChatExecutionTimelineItem, ChatMessage } from "../types";
 
@@ -73,23 +74,38 @@ export type SkippedArtifact = {
   reason: "too-large" | "unreadable" | "no-workspace";
 };
 
-export function describeSkipped(skipped: SkippedArtifact[]): string {
+type Translate = (key: MessageKey, params?: MessageParams) => string;
+
+export function describeSkipped(
+  skipped: SkippedArtifact[],
+  translate: Translate,
+): string {
   if (skipped.length === 0) {
     return "";
   }
   if (skipped.some((s) => s.reason === "no-workspace")) {
-    return "This chat has no workspace, so its files can't be read.";
+    return translate("chat.shareNoWorkspace");
   }
   const tooLarge = skipped.filter((s) => s.reason === "too-large");
   if (tooLarge.length === skipped.length) {
     const limit = Math.round(MAX_SHARE_IMAGE_BYTES / (1024 * 1024));
     return skipped.length === 1
-      ? `${tooLarge[0].name} couldn't be brought under the ${limit}MB share limit.`
-      : `${skipped.length} artifacts couldn't be brought under the ${limit}MB share limit.`;
+      ? translate("chat.shareOneArtifactTooLarge", {
+          name: tooLarge[0].name,
+          limit,
+        })
+      : translate("chat.shareManyArtifactsTooLarge", {
+          count: skipped.length,
+          limit,
+        });
   }
   return skipped.length === 1
-    ? `${skipped[0].name} could not be read.`
-    : `${skipped.length} artifacts could not be included.`;
+    ? translate("chat.shareOneArtifactUnreadable", {
+        name: skipped[0].name,
+      })
+    : translate("chat.shareManyArtifactsUnreadable", {
+        count: skipped.length,
+      });
 }
 
 // A feed image gains nothing past this on either the card or the full-screen

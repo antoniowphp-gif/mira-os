@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Check, Loader2, Upload } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/i18n";
 
 /** A post holds this many artifacts, so the picker enforces it visibly rather
  *  than letting a checkbox quietly stop responding. */
@@ -30,6 +31,7 @@ export function ShareGalleryDialog({
   onOpenChange: (open: boolean) => void;
   onConfirm: (chosen: WorkspaceOutputRecordPayload[]) => void;
 }) {
+  const { t } = useI18n();
   const [thumbs, setThumbs] = useState<Thumb[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
@@ -55,7 +57,7 @@ export function ShareGalleryDialog({
     Promise.all(
       outputs.map(async (output) => {
         const filePath = output.file_path ?? "";
-        const name = filePath.split(/[\\/]/).pop() ?? "Artifact";
+        const name = filePath.split(/[\\/]/).pop() ?? t("chat.artifact");
         if (!filePath) {
           return { id: output.id, name, dataUrl: null };
         }
@@ -78,7 +80,7 @@ export function ShareGalleryDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, outputs, workspaceId]);
+  }, [open, outputs, t, workspaceId]);
 
   const toggle = (id: string) => {
     setSelected((prev) => {

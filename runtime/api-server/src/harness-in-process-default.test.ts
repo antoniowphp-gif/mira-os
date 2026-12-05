@@ -8,10 +8,10 @@ import { harnessInProcessEnabled } from "./ts-runner.js";
  * should be a deliberate edit with a reason, not a side effect.
  */
 
-test("in-process is the default when the flag is unset", () => {
-  assert.equal(harnessInProcessEnabled({}), true);
-  assert.equal(harnessInProcessEnabled({ HB_HARNESS_IN_PROCESS: "" }), true);
-  assert.equal(harnessInProcessEnabled({ HB_HARNESS_IN_PROCESS: "   " }), true);
+test("subprocess is the default when the flag is unset", () => {
+  assert.equal(harnessInProcessEnabled({}), false);
+  assert.equal(harnessInProcessEnabled({ HB_HARNESS_IN_PROCESS: "" }), false);
+  assert.equal(harnessInProcessEnabled({ HB_HARNESS_IN_PROCESS: "   " }), false);
 });
 
 test("the escape hatch turns it off", () => {

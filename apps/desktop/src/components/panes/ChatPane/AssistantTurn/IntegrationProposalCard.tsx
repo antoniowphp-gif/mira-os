@@ -4,6 +4,7 @@ import { connectionAppEntry } from "@/lib/addApp";
 import { listAllIntegrationConnections } from "@/lib/listAllIntegrationConnections";
 import { Button } from "@/components/ui/button";
 import { resolveIntegrationError } from "@/lib/integrationErrorMessages";
+import { useI18n } from "@/i18n";
 import { useAddApp } from "@/lib/useAddApp";
 import { useWorkspaceDesktop } from "@/lib/workspaceDesktop";
 
@@ -54,6 +55,7 @@ function IntegrationProposalCard({
   workspaceId: string | null;
   onAfterConnect?: (toolkitSlug: string) => void;
 }) {
+  const { t } = useI18n();
   const { composioToolkitsByProvider } = useWorkspaceDesktop();
   const slug = proposal.toolkit_slug.trim().toLowerCase();
   const toolkit = composioToolkitsByProvider[slug];
@@ -147,16 +149,16 @@ function IntegrationProposalCard({
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium text-foreground">
-            {displayName} connected
+            {t("chat.appConnected", { app: displayName })}
           </div>
           <div className="truncate text-xs text-muted-foreground">
             {reconnecting
-              ? `Re-authorizing ${displayName}…`
-              : `Send your next message — the agent can now use ${displayName}.`}
+              ? t("chat.reAuthorizingApp", { app: displayName })
+              : t("chat.sendNextMessageToUseApp", { app: displayName })}
           </div>
         </div>
         <span className="shrink-0 text-xs text-muted-foreground opacity-0 transition-opacity group-hover/proposal:opacity-100">
-          Reconnect
+          {t("chat.reconnect")}
         </span>
       </button>
     );
@@ -182,7 +184,7 @@ function IntegrationProposalCard({
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium text-foreground">
-            Connect {displayName}
+            {t("chat.connectApp", { app: displayName })}
           </div>
           {proposal.reason ? (
             <div className="mt-0.5 line-clamp-2 text-xs leading-5 text-muted-foreground">
@@ -190,7 +192,7 @@ function IntegrationProposalCard({
             </div>
           ) : (
             <div className="mt-0.5 text-xs leading-5 text-muted-foreground">
-              Authorize once. The agent will use it in this workspace.
+              {t("chat.authorizeOnceForWorkspace")}
             </div>
           )}
         </div>
@@ -198,10 +200,10 @@ function IntegrationProposalCard({
           <div className="flex shrink-0 items-center gap-1">
             <div className="inline-flex h-7 items-center gap-1 px-2 text-xs text-muted-foreground">
               <LoaderCircle className="size-3 animate-spin" />
-              Connecting…
+              {t("chat.connecting")}
             </div>
             <Button
-              aria-label="Cancel connection"
+              aria-label={t("chat.cancelConnection")}
               className="h-7 w-7 p-0"
               onClick={handleCancel}
               size="sm"
@@ -220,7 +222,7 @@ function IntegrationProposalCard({
             type="button"
             variant="default"
           >
-            Connect
+            {t("chat.connect")}
           </Button>
         )}
       </div>
