@@ -994,6 +994,7 @@ jobs:
       # Stable asset name: the updater manifest must point at a name that does
       # not change between versions, or every release breaks auto-update.
       STABLE_ASSET_NAME: MiraOS-linux-x64.AppImage
+      STABLE_DEB_NAME: MiraOS-linux-x64.deb
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -1034,7 +1035,7 @@ jobs:
       - name: Build desktop bundles
         run: npm --prefix apps/desktop run build
 
-      - name: Build the AppImage
+      - name: Build the AppImage and .deb
         timeout-minutes: 25
         run: |
           set -euo pipefail
@@ -1042,18 +1043,25 @@ jobs:
           # publishing as soon as it detects CI, then aborts the whole build
           # with "GitHub Personal Access Token is not set" — after the AppImage
           # and its block map are already written. The upload is this job's own
-          # next step, so the builder must not try to publish.
-          node apps/desktop/scripts/run-electron-builder.mjs --linux AppImage --x64 --publish never
+          # next step, so the builder must not try to publish. Both targets are
+          # built in ONE pass so the second does not wipe the first's output.
+          node apps/desktop/scripts/run-electron-builder.mjs --linux AppImage deb --x64 --publish never
 
-      - name: Stage the release asset under its stable name
+      - name: Stage the release assets under their stable names
         id: stage
         run: |
           set -euo pipefail
-          # electron-builder writes into a timestamped dir; find the AppImage
+          # electron-builder writes into a timestamped dir; find the artifacts
           # rather than reconstructing the path.
           built="$(find apps/desktop/out -maxdepth 3 -name '*.AppImage' ! -name '*.tar.gz' -print -quit)"
           if [ -z "${built}" ]; then
             echo "no AppImage was produced" >&2
+            find apps/desktop/out -maxdepth 3 -type f -name '*' | head -50 >&2
+            exit 1
+          fi
+          deb="$(find apps/desktop/out -maxdepth 3 -name '*.deb' -print -quit)"
+          if [ -z "${deb}" ]; then
+            echo "no .deb was produced" >&2
             find apps/desktop/out -maxdepth 3 -type f -name '*' | head -50 >&2
             exit 1
           fi
@@ -1062,10 +1070,13 @@ jobs:
           # Keep the versioned name too, so a tester can tell builds apart.
           cp "${built}" "release-assets/$(basename "${built}")"
           chmod +x "release-assets/${STABLE_ASSET_NAME}"
+          cp "${deb}" "release-assets/${STABLE_DEB_NAME}"
+          cp "${deb}" "release-assets/$(basename "${deb}")"
           echo "asset=release-assets/${STABLE_ASSET_NAME}" >> "$GITHUB_OUTPUT"
+          echo "deb=release-assets/${STABLE_DEB_NAME}" >> "$GITHUB_OUTPUT"
           ls -lh release-assets
 
-      - name: Publish the AppImage to the release
+      - name: Publish the AppImage and .deb to the release
         env:
           GH_TOKEN: ${{ secrets.MIRAOS_RELEASES_REPO_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
@@ -1076,8 +1087,9 @@ jobs:
           # name that already exists.
           gh release upload "${tag}" \
             "${{ steps.stage.outputs.asset }}" \
+            "${{ steps.stage.outputs.deb }}" \
             --repo "${repo}" --clobber
-          echo "published ${{ steps.stage.outputs.asset }} to ${repo}@${tag}"
+          echo "published ${{ steps.stage.outputs.asset }} and ${{ steps.stage.outputs.deb }} to ${repo}@${tag}"
 
   release-windows-desktop:
     if: ${{ github.event_name == 'workflow_dispatch' }}

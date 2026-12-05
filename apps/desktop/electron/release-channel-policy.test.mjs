@@ -108,7 +108,7 @@ test("manual CI workflow publishes desktop installers without standalone runtime
   ]);
 
   assert.match(source, /^name: CI$/m);
-  assert.match(source, /MIRAOS_RELEASES_REPO: miraos-ai\/MiraOS-releases/);
+  assert.match(source, /MIRAOS_RELEASES_REPO: \$\{\{ vars\.MIRAOS_RELEASES_REPO \|\| github\.repository \}\}/);
   assert.match(source, /workflow_dispatch:\n\s+inputs:\n\s+ref:/);
   assert.match(source, /release_tag:\n\s+description: GitHub release tag to create in MiraOS-releases/);
   assert.match(source, /release_title:\n\s+description: Optional GitHub release title \(defaults to MiraOS <version>\)/);

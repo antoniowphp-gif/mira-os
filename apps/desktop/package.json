@@ -5,7 +5,7 @@
   "version": "0.1.9-beta",
   "repository": {
     "type": "git",
-    "url": "https://github.com/miraos-ai/MiraOS.git"
+    "url": "https://github.com/antoniowphp-gif/mira-os.git"
   },
   "main": "out/dist-electron/main.cjs",
   "scripts": {

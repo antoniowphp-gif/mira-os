@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-REPO_URL="https://github.com/miraos-ai/MiraOS.git"
+REPO_URL="https://github.com/antoniowphp-gif/mira-os.git"
 DEFAULT_INSTALL_DIR="${MIRAOS_INSTALL_DIR:-$HOME/miraos-ai}"
 MIRAOS_HOME="${MIRAOS_HOME:-$HOME/.miraos}"
 MANAGED_NODE_DIR="${MIRAOS_HOME}/node"

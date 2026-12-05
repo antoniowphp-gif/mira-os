@@ -440,10 +440,10 @@ const APP_THEMES = new Set([
   "vitesse-light",
 ]);
 const DEFAULT_APP_THEME = "miraos-light";
-const GITHUB_RELEASES_OWNER = "miraos-ai";
+const GITHUB_RELEASES_OWNER = "antoniowphp-gif";
 const GITHUB_RELEASES_REPO = "MiraOS-releases";
 const APP_UPDATE_CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
-const APP_UPDATE_SUPPORTED_PLATFORMS = new Set(["darwin", "win32"]);
+const APP_UPDATE_SUPPORTED_PLATFORMS = new Set(["darwin", "win32", "linux"]);
 const LOCAL_OSS_TEMPLATE_USER_ID = "local-oss";
 const MIRAOS_HOME_URL = "https://www.miraos.ai";
 const MIRAOS_DOCS_URL = `https://github.com/${GITHUB_RELEASES_OWNER}/${GITHUB_RELEASES_REPO}`;

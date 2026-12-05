@@ -67,7 +67,7 @@ function resolveGithubReleasesTarget() {
       return { owner, repo };
     }
   }
-  return { owner: "miraos-ai", repo: "MiraOS-releases" };
+  return { owner: "antoniowphp-gif", repo: "MiraOS-releases" };
 }
 
 const githubReleasesTarget = resolveGithubReleasesTarget();
@@ -318,19 +318,23 @@ module.exports = {
   linux: {
     icon: "resources/icon.png",
     category: "Development",
-    // AppImage only: it runs on any distro without a package manager, which is
-    // what a tester can actually download and launch. .deb/.rpm would need a
-    // per-distro matrix for no extra reach here.
+    // AppImage is the auto-update artifact (runs on any distro without a package
+    // manager); .deb is produced alongside it for install-based desktops. The
+    // update manifest is driven by the AppImage.
     target: [
       {
         target: "AppImage",
+        arch: ["x64"]
+      },
+      {
+        target: "deb",
         arch: ["x64"]
       }
     ],
     // AppImage keeps the version in the filename so testers can tell builds
     // apart; the update manifest expects a STABLE name, so both are produced
     // (the CI copies this to the stable name for publishing, like Windows).
-    artifactName: "MiraOS-${version}-${arch}.AppImage",
+    artifactName: "MiraOS-${version}-${arch}.${ext}",
     desktop: {
       // `entry` is the .desktop file's key/value map. `StartupWMClass` groups the
       // window under the launcher icon instead of a second unnamed dock entry.
