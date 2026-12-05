@@ -28,6 +28,15 @@ const ciWorkflowPath = path.join(
   "workflows",
   "ci.yml",
 );
+const intelMacWorkflowPath = path.join(
+  __dirname,
+  "..",
+  "..",
+  "..",
+  ".github",
+  "workflows",
+  "publish-macos-intel-desktop.yml",
+);
 const docsWorkflowPath = path.join(
   __dirname,
   "..",
@@ -237,6 +246,14 @@ test("manual CI workflow publishes desktop installers without standalone runtime
   assert.match(source, /name: miraos-desktop-windows-\$\{\{ inputs\.release_tag \}\}/);
   assert.match(source, /Checkout release repository helpers/);
   assert.match(source, /ref: \$\{\{ needs\.ensure-release\.outputs\.release_sha \}\}/);
+  assert.match(
+    source,
+    /- name: Checkout release workflow helpers\n\s+uses: actions\/checkout@v7\n\s+with:\n\s+fetch-depth: 1\n\s+ref: \$\{\{ github\.sha \}\}\n\s+path: release-workflow-source/,
+  );
+  assert.match(
+    source,
+    /node release-workflow-source\/\.github\/scripts\/macos-release-artifact-policy\.mjs/,
+  );
   assert.match(source, /Merge shared macOS updater manifests/);
   assert.match(source, /ruby apps\/desktop\/scripts\/merge-mac-update-manifests\.rb \\/);
   assert.match(source, /merged macOS updater manifest is missing an arm64 ZIP/);
@@ -316,6 +333,48 @@ test("manual CI workflow publishes desktop installers without standalone runtime
   // a step should not.
   assert.match(source, /--filter=@miraos\/runtime-state-store/);
   assert.match(source, /--filter=@miraos\/runtime-harness-host/);
+});
+
+test("manual release omits both macOS artifact sets when signing credentials are unavailable", async () => {
+  const [source, intelSource] = await Promise.all([
+    readText(ciWorkflowPath),
+    readText(intelMacWorkflowPath),
+  ]);
+
+  assert.match(
+    source,
+    /mac_artifacts_skipped: \$\{\{ steps\.mac_creds\.outputs\.skip \}\}/,
+  );
+  const intelWorkflowCall =
+    intelSource.match(/workflow_call:\n([\s\S]*?)\n  workflow_dispatch:/)?.[1] ?? "";
+  assert.match(
+    intelWorkflowCall,
+    /outputs:\n\s+mac_artifacts_skipped:\n\s+description:[^\n]+\n\s+value: \$\{\{ jobs\.publish-intel-macos-desktop\.outputs\.mac_artifacts_skipped \}\}/,
+  );
+  assert.match(
+    intelSource,
+    /publish-intel-macos-desktop:\n\s+runs-on: macos-15-intel\n\s+outputs:\n\s+mac_artifacts_skipped: \$\{\{ steps\.mac_creds\.outputs\.skip \}\}/,
+  );
+  assert.match(
+    source,
+    /- name: Download macOS desktop release artifacts\n\s+if: needs\.release-macos-desktop\.outputs\.mac_artifacts_skipped != 'true'\n\s+uses: actions\/download-artifact@/,
+  );
+  assert.match(
+    source,
+    /- name: Download Intel macOS desktop release artifacts\n\s+if: needs\.release-macos-intel-desktop\.outputs\.mac_artifacts_skipped != 'true'\n\s+uses: actions\/download-artifact@/,
+  );
+  assert.match(
+    source,
+    /- name: Merge shared macOS updater manifests\n\s+if: steps\.macos_artifacts\.outputs\.available == 'true'/,
+  );
+  assert.match(
+    source,
+    /node release-workflow-source\/\.github\/scripts\/macos-release-artifact-policy\.mjs/,
+  );
+  assert.match(
+    source,
+    /if \[ "\$\{MACOS_ARTIFACTS_AVAILABLE\}" = "true" \]; then[\s\S]*?append_upload_path "\$\{mac_intel_dmg_asset\}"/,
+  );
 });
 
 test("mac release helper runs zip + dmg in separate electron-builder passes and merges their manifests", async () => {

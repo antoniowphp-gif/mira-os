@@ -524,6 +524,8 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' }}
     needs: ensure-release
     runs-on: macos-latest
+    outputs:
+      mac_artifacts_skipped: ${{ steps.mac_creds.outputs.skip }}
     env:
       RELEASE_TAG: ${{ needs.ensure-release.outputs.release_tag }}
       RELEASE_CHANNEL: ${{ needs.ensure-release.outputs.release_channel }}
@@ -1572,6 +1574,13 @@ jobs:
           fetch-depth: 1
           ref: ${{ needs.ensure-release.outputs.release_sha }}
 
+      - name: Checkout release workflow helpers
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          ref: ${{ github.sha }}
+          path: release-workflow-source
+
       - name: Download Linux runtime release artifacts
         uses: actions/download-artifact@v8
         with:
@@ -1579,16 +1588,30 @@ jobs:
           path: release-assets/linux-runtime
 
       - name: Download macOS desktop release artifacts
+        if: needs.release-macos-desktop.outputs.mac_artifacts_skipped != 'true'
         uses: actions/download-artifact@v8
         with:
           name: miraos-desktop-macos-${{ inputs.release_tag }}
           path: release-assets/macos-desktop
 
       - name: Download Intel macOS desktop release artifacts
+        if: needs.release-macos-intel-desktop.outputs.mac_artifacts_skipped != 'true'
         uses: actions/download-artifact@v8
         with:
           name: miraos-desktop-macos-intel-${{ inputs.release_tag }}
           path: release-assets/macos-intel-desktop
+
+      - name: Determine macOS artifact availability
+        id: macos_artifacts
+        env:
+          ARM64_MACOS_ARTIFACTS_SKIPPED: ${{ needs.release-macos-desktop.outputs.mac_artifacts_skipped }}
+          INTEL_MACOS_ARTIFACTS_SKIPPED: ${{ needs.release-macos-intel-desktop.outputs.mac_artifacts_skipped }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node release-workflow-source/.github/scripts/macos-release-artifact-policy.mjs \
+            "${ARM64_MACOS_ARTIFACTS_SKIPPED}" \
+            "${INTEL_MACOS_ARTIFACTS_SKIPPED}" >> "${GITHUB_OUTPUT}"
 
       - name: Download Windows desktop release artifacts
         uses: actions/download-artifact@v8
@@ -1597,6 +1620,7 @@ jobs:
           path: release-assets/windows-desktop
 
       - name: Merge shared macOS updater manifests
+        if: steps.macos_artifacts.outputs.available == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -1641,6 +1665,7 @@ jobs:
       - name: Publish validated GitHub release
         env:
           GH_TOKEN: ${{ secrets.MIRAOS_RELEASES_REPO_TOKEN || secrets.GITHUB_TOKEN }}
+          MACOS_ARTIFACTS_AVAILABLE: ${{ steps.macos_artifacts.outputs.available }}
         run: |
           notes_path="$(mktemp)"
           trap 'rm -f "${notes_path}"' EXIT
@@ -1671,42 +1696,46 @@ jobs:
             fi
           done
 
-          mac_dmg_asset="release-assets/macos-desktop/MiraOS-macos-arm64.dmg"
-          mac_zip_asset="$(find release-assets/macos-desktop -maxdepth 1 -name '*.zip' ! -name '*.blockmap' -print -quit)"
-          mac_zip_blockmap_asset="${mac_zip_asset}.blockmap"
-          if [ ! -f "${mac_dmg_asset}" ]; then
-            echo "missing macOS DMG release asset" >&2
-            exit 1
-          fi
-          if [ -z "${mac_zip_asset}" ] || [ ! -f "${mac_zip_asset}" ]; then
-            echo "missing macOS zip release asset" >&2
-            exit 1
-          fi
-          if [ ! -f "${mac_zip_blockmap_asset}" ]; then
-            echo "missing macOS zip blockmap release asset" >&2
-            exit 1
-          fi
-
-          mac_intel_dmg_asset="release-assets/macos-intel-desktop/MiraOS-macos-x64.dmg"
-          mac_intel_zip_asset="$(find release-assets/macos-intel-desktop -maxdepth 1 -name '*.zip' ! -name '*.blockmap' -print -quit)"
-          mac_intel_zip_blockmap_asset="${mac_intel_zip_asset}.blockmap"
-          if [ ! -f "${mac_intel_dmg_asset}" ]; then
-            echo "missing Intel macOS DMG release asset" >&2
-            exit 1
-          fi
-          if [ -z "${mac_intel_zip_asset}" ] || [ ! -f "${mac_intel_zip_asset}" ]; then
-            echo "missing Intel macOS zip release asset" >&2
-            exit 1
-          fi
-          if [ ! -f "${mac_intel_zip_blockmap_asset}" ]; then
-            echo "missing Intel macOS zip blockmap release asset" >&2
-            exit 1
-          fi
-
           mac_manifest_dir="release-assets/macos-updates"
-          if ! find "${mac_manifest_dir}" -maxdepth 1 -name '*-mac.yml' | grep -q .; then
-            echo "missing merged macOS updater manifests" >&2
-            exit 1
+          if [ "${MACOS_ARTIFACTS_AVAILABLE}" = "true" ]; then
+            mac_dmg_asset="release-assets/macos-desktop/MiraOS-macos-arm64.dmg"
+            mac_zip_asset="$(find release-assets/macos-desktop -maxdepth 1 -name '*.zip' ! -name '*.blockmap' -print -quit)"
+            mac_zip_blockmap_asset="${mac_zip_asset}.blockmap"
+            if [ ! -f "${mac_dmg_asset}" ]; then
+              echo "missing macOS DMG release asset" >&2
+              exit 1
+            fi
+            if [ -z "${mac_zip_asset}" ] || [ ! -f "${mac_zip_asset}" ]; then
+              echo "missing macOS zip release asset" >&2
+              exit 1
+            fi
+            if [ ! -f "${mac_zip_blockmap_asset}" ]; then
+              echo "missing macOS zip blockmap release asset" >&2
+              exit 1
+            fi
+
+            mac_intel_dmg_asset="release-assets/macos-intel-desktop/MiraOS-macos-x64.dmg"
+            mac_intel_zip_asset="$(find release-assets/macos-intel-desktop -maxdepth 1 -name '*.zip' ! -name '*.blockmap' -print -quit)"
+            mac_intel_zip_blockmap_asset="${mac_intel_zip_asset}.blockmap"
+            if [ ! -f "${mac_intel_dmg_asset}" ]; then
+              echo "missing Intel macOS DMG release asset" >&2
+              exit 1
+            fi
+            if [ -z "${mac_intel_zip_asset}" ] || [ ! -f "${mac_intel_zip_asset}" ]; then
+              echo "missing Intel macOS zip release asset" >&2
+              exit 1
+            fi
+            if [ ! -f "${mac_intel_zip_blockmap_asset}" ]; then
+              echo "missing Intel macOS zip blockmap release asset" >&2
+              exit 1
+            fi
+
+            if ! find "${mac_manifest_dir}" -maxdepth 1 -name '*-mac.yml' | grep -q .; then
+              echo "missing merged macOS updater manifests" >&2
+              exit 1
+            fi
+          else
+            echo "::notice::macOS desktop assets omitted because signing credentials are not configured"
           fi
 
           upload_paths=()
@@ -1726,16 +1755,18 @@ jobs:
           append_upload_path "${linux_runtime_asset}"
           append_upload_path "${linux_runtime_checksum_asset}"
           append_upload_path "${linux_runtime_manifest_asset}"
-          append_upload_path "${mac_dmg_asset}"
-          append_upload_path "${mac_zip_asset}"
-          append_upload_path "${mac_zip_blockmap_asset}"
-          append_upload_path "${mac_intel_dmg_asset}"
-          append_upload_path "${mac_intel_zip_asset}"
-          append_upload_path "${mac_intel_zip_blockmap_asset}"
+          if [ "${MACOS_ARTIFACTS_AVAILABLE}" = "true" ]; then
+            append_upload_path "${mac_dmg_asset}"
+            append_upload_path "${mac_zip_asset}"
+            append_upload_path "${mac_zip_blockmap_asset}"
+            append_upload_path "${mac_intel_dmg_asset}"
+            append_upload_path "${mac_intel_zip_asset}"
+            append_upload_path "${mac_intel_zip_blockmap_asset}"
 
-          while IFS= read -r manifest_path; do
-            append_upload_path "${manifest_path}"
-          done < <(find "${mac_manifest_dir}" -maxdepth 1 -name '*-mac.yml' -print | sort)
+            while IFS= read -r manifest_path; do
+              append_upload_path "${manifest_path}"
+            done < <(find "${mac_manifest_dir}" -maxdepth 1 -name '*-mac.yml' -print | sort)
+          fi
 
           windows_release_dir="release-assets/windows-desktop"
           if [ -d "${windows_release_dir}/release" ]; then

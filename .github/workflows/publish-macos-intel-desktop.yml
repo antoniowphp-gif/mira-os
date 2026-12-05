@@ -21,6 +21,10 @@ on:
       artifact_only:
         required: false
         type: boolean
+    outputs:
+      mac_artifacts_skipped:
+        description: Whether signing credentials caused the Intel macOS artifact to be skipped
+        value: ${{ jobs.publish-intel-macos-desktop.outputs.mac_artifacts_skipped }}
   workflow_dispatch:
     inputs:
       ref:
@@ -66,6 +70,8 @@ env:
 jobs:
   publish-intel-macos-desktop:
     runs-on: macos-15-intel
+    outputs:
+      mac_artifacts_skipped: ${{ steps.mac_creds.outputs.skip }}
     env:
       MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
       MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
