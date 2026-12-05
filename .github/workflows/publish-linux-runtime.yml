@@ -76,12 +76,16 @@ jobs:
           set -euo pipefail
 
           release_tag="${{ inputs.release_tag }}"
-          if ! printf '%s' "${release_tag}" | grep -Eq '^MiraOS-[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "release_tag must match MiraOS-YYYY.MDD.R; got ${release_tag}" >&2
+          if ! printf '%s' "${release_tag}" | grep -Eq '^(MiraOS-[0-9]+\.[0-9]+\.[0-9]+|v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$'; then
+            echo "release_tag must match MiraOS-YYYY.MDD.R or vX.Y.Z[-suffix]; got ${release_tag}" >&2
             exit 1
           fi
 
-          release_version="${release_tag#MiraOS-}"
+          if [[ "${release_tag}" == MiraOS-* ]]; then
+            release_version="${release_tag#MiraOS-}"
+          else
+            release_version="${release_tag#v}"
+          fi
           release_title="${{ inputs.release_title }}"
           if [ -z "${release_title}" ]; then
             release_title="MiraOS ${release_version} Linux runtime"

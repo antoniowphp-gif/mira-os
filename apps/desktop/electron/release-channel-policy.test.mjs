@@ -38,10 +38,14 @@ const docsWorkflowPath = path.join(
   "deploy-docs.yml",
 );
 
+async function readText(filePath) {
+  return (await readFile(filePath, "utf8")).replace(/\r\n/g, "\n");
+}
+
 test("desktop updater uses electron-updater and exposes install-now state", async () => {
   const [source, packagedConfigSource] = await Promise.all([
-    readFile(mainSourcePath, "utf8"),
-    readFile(packagedConfigScriptPath, "utf8"),
+    readText(mainSourcePath),
+    readText(packagedConfigScriptPath),
   ]);
 
   assert.match(source, /import \{[\s\S]*autoUpdater,[\s\S]*\} from "electron-updater";/);
@@ -81,7 +85,7 @@ test("desktop updater uses electron-updater and exposes install-now state", asyn
 });
 
 test("runtime staging accepts explicit runtime sources and falls back to a locally prepared runtime bundle", async () => {
-  const source = await readFile(stageRuntimeBundlePath, "utf8");
+  const source = await readText(stageRuntimeBundlePath);
 
   assert.match(source, /const runtimeDir = process\.env\.MIRAOS_RUNTIME_DIR\?\.trim\(\);/);
   assert.match(source, /const runtimeTarball = process\.env\.MIRAOS_RUNTIME_TARBALL\?\.trim\(\);/);
@@ -103,31 +107,59 @@ test("runtime staging accepts explicit runtime sources and falls back to a local
 
 test("manual CI workflow publishes desktop installers without standalone runtime tar assets", async () => {
   const [source, builderConfig] = await Promise.all([
-    readFile(ciWorkflowPath, "utf8"),
-    readFile(electronBuilderConfigPath, "utf8"),
+    readText(ciWorkflowPath),
+    readText(electronBuilderConfigPath),
   ]);
 
   assert.match(source, /^name: CI$/m);
   assert.match(source, /MIRAOS_RELEASES_REPO: \$\{\{ vars\.MIRAOS_RELEASES_REPO \|\| github\.repository \}\}/);
   assert.match(source, /workflow_dispatch:\n\s+inputs:\n\s+ref:/);
-  assert.match(source, /release_tag:\n\s+description: GitHub release tag to create in MiraOS-releases/);
+  assert.match(
+    source,
+    /release_tag:\n\s+description: "Release tag \(vX\.Y\.Z\[-suffix\] or MiraOS-YYYY\.MDD\.R\)"/,
+  );
   assert.match(source, /release_title:\n\s+description: Optional GitHub release title \(defaults to MiraOS <version>\)/);
   assert.match(source, /prerelease:\n\s+description: Mark the GitHub release as a prerelease/);
   assert.match(source, /release_channel:\n\s+description: Auto-update channel to publish for desktop clients/);
   assert.match(source, /default: latest/);
   assert.match(source, /type: choice/);
   assert.match(source, /options:\n\s+- latest\n\s+- beta/);
-  assert.match(source, /release_tag must match MiraOS-YYYY\.MDD\.R/);
+  assert.match(
+    source,
+    /release_tag must match MiraOS-YYYY\.MDD\.R or vX\.Y\.Z\[-suffix\]/,
+  );
   assert.match(source, /release_version="\$\{release_tag#MiraOS-\}"/);
   assert.match(source, /release_title="MiraOS \$\{release_version\}"/);
   assert.match(source, /release_channel="\$\{\{ inputs\.release_channel \}\}"/);
   assert.match(source, /beta channel releases must be marked as prerelease/);
   assert.match(source, /latest channel releases must not be marked as prerelease/);
-  assert.match(source, /Ensure release tag is available/);
-  assert.match(source, /manual release publishing to \$\{RELEASE_GH_REPO\} requires MIRAOS_RELEASES_REPO_TOKEN/);
+  assert.match(source, /Create or reuse draft release/);
+  const ensureReleaseStep =
+    source.match(
+      /- name: Create or reuse draft release[\s\S]*?(?=\n      - name:|\n  [a-z0-9_-]+:\n)/,
+    )?.[0] ?? "";
+  assert.ok(ensureReleaseStep, "manual releases must validate before creating a release");
+  assert.match(ensureReleaseStep, /gh release create "\$\{RELEASE_TAG\}"/);
+  assert.match(ensureReleaseStep, /--target "\$\{RELEASE_SHA\}"/);
+  assert.match(ensureReleaseStep, /--title "\$\{RELEASE_TITLE\}"/);
+  assert.match(ensureReleaseStep, /prerelease_flag\+=\(--prerelease\)/);
+  assert.match(ensureReleaseStep, /--draft/);
+  assert.match(
+    source,
+    /no GitHub token available for \$\{RELEASE_GH_REPO\}/,
+  );
   assert.match(source, /release tag \$\{RELEASE_TAG\} already exists in \$\{RELEASE_GH_REPO\}/);
-  assert.match(source, /release \$\{RELEASE_TAG\} already exists in \$\{RELEASE_GH_REPO\}/);
-  assert.doesNotMatch(source, /gh release create "\$\{RELEASE_TAG\}" \\\n\s+--title "\$\{RELEASE_TITLE\}" \\\n\s+--notes-file "\$\{notes_path\}" \\\n\s+--draft/);
+  assert.match(source, /reusing existing release \$\{RELEASE_TAG\} in \$\{RELEASE_GH_REPO\}/);
+  const publishReleaseStep =
+    source.match(
+      /- name: Publish validated GitHub release[\s\S]*?(?=\n      - name:|\n  [a-z0-9_-]+:\n)/,
+    )?.[0] ?? "";
+  assert.ok(publishReleaseStep, "validated release publication step must exist");
+  assert.doesNotMatch(
+    publishReleaseStep,
+    /echo "release (?:tag )?\$\{RELEASE_TAG\} already exists in \$\{RELEASE_GH_REPO\}" >&2/,
+    "publishing must allow the release created during ensure-release",
+  );
   assert.doesNotMatch(source, /gh release edit "\$\{RELEASE_TAG\}" \\\n\s+--title "\$\{RELEASE_TITLE\}" \\\n\s+--notes-file "\$\{notes_path\}" \\\n\s+--draft/);
   assert.match(source, /MIRAOS_RUNTIME_DIR: \$\{\{ github\.workspace \}\}\/out\/runtime-macos/);
   assert.doesNotMatch(source, /MIRAOS_RUNTIME_TARBALL:/);
@@ -142,7 +174,7 @@ test("manual CI workflow publishes desktop installers without standalone runtime
   // uploads is `upload_paths`, never a tarball. The RUNTIME_ASSET_NAME and
   // MIRAOS_RUNTIME_TARBALL assertions above still cover the rest, and this
   // keeps the test honest to its own name rather than to one command.
-  for (const [invocation] of source.matchAll(/gh release upload[\s\S]{0,240}/g)) {
+  for (const [invocation] of publishReleaseStep.matchAll(/gh release upload[\s\S]{0,240}/g)) {
     assert.match(
       invocation,
       /"\$\{upload_paths\[@\]\}"/,
@@ -210,7 +242,10 @@ test("manual CI workflow publishes desktop installers without standalone runtime
   assert.match(source, /merged macOS updater manifest is missing an arm64 ZIP/);
   assert.match(source, /merged macOS updater manifest is missing an Intel ZIP/);
   assert.match(source, /SOURCE_GH_REPO: \$\{\{ github\.repository \}\}/);
-  assert.match(source, /RELEASE_GH_REPO: miraos-ai\/MiraOS-releases/);
+  assert.match(
+    source,
+    /RELEASE_GH_REPO: \$\{\{ vars\.MIRAOS_RELEASES_REPO \|\| github\.repository \}\}/,
+  );
   // The release body is deliberately empty — the generate-notes API call and
   // the sed pass that scrubbed its "Full Changelog" footer were both removed,
   // so the release page carries only the title and the downloadable assets.
@@ -254,9 +289,12 @@ test("manual CI workflow publishes desktop installers without standalone runtime
   assert.match(source, /if \[ "\$\{PRERELEASE\}" = "true" \]; then\s+prerelease_flag\+=\(--prerelease\)/);
   assert.match(
     source,
-    /gh release create "\$\{RELEASE_TAG\}" \\\n\s+--repo "\$\{RELEASE_GH_REPO\}" \\\n\s+--title "\$\{RELEASE_TITLE\}" \\\n\s+--notes-file "\$\{notes_path\}" \\\n\s+"\$\{prerelease_flag\[@\]\}" \\\n\s+"\$\{upload_paths\[@\]\}"/,
+    /gh release create "\$\{RELEASE_TAG\}" \\\n\s+--repo "\$\{RELEASE_GH_REPO\}" \\\n\s+--title "\$\{RELEASE_TITLE\}" \\\n\s+--notes-file "\$\{notes_path\}" \\\n\s+--target "\$\{RELEASE_SHA\}" \\\n\s+--draft \\\n\s+"\$\{prerelease_flag\[@\]\}" \\\n\s+"\$\{upload_paths\[@\]\}"/,
   );
-  assert.doesNotMatch(source, /gh release edit "\$\{RELEASE_TAG\}" \\\n\s+--draft=false/);
+  assert.match(
+    source,
+    /gh release edit "\$\{RELEASE_TAG\}" \\\n\s+--repo "\$\{RELEASE_GH_REPO\}" \\\n\s+--draft=false/,
+  );
   assert.match(source, /\$manifestName = if \(\$primaryChannel -eq "beta"\) \{ "beta\.yml" \} else \{ "latest\.yml" \}/);
   assert.match(source, /beta\.yml was not generated for stable-channel compatibility/);
   assert.match(builderConfig, /repo: githubReleasesRepo/);
@@ -287,7 +325,7 @@ test("mac release helper runs zip + dmg in separate electron-builder passes and 
     "scripts",
     "build-mac-release-artifacts.sh",
   );
-  const source = await readFile(helperPath, "utf8");
+  const source = await readText(helperPath);
 
   // Two electron-builder invocations — never combined — to dodge the
   // 2026.608.2 packing bug where `--mac dmg zip` shipped a DMG with a
@@ -308,7 +346,7 @@ test("mac release helper runs zip + dmg in separate electron-builder passes and 
 });
 
 test("dmg target pins an explicit image size so dmgbuild can't undersize it", async () => {
-  const builderConfig = await readFile(electronBuilderConfigPath, "utf8");
+  const builderConfig = await readText(electronBuilderConfigPath);
 
   // dmgbuild sizes the image at ~2.4% over the summed file sizes and then
   // copies with `subprocess.call(['/usr/bin/ditto', ...])`, throwing away the
@@ -322,7 +360,7 @@ test("dmg target pins an explicit image size so dmgbuild can't undersize it", as
 });
 
 test("docs workflow remains independent and CI ignores docs-only changes", async () => {
-  const ciSource = await readFile(ciWorkflowPath, "utf8");
+  const ciSource = await readText(ciWorkflowPath);
 
   await assert.rejects(readFile(docsWorkflowPath, "utf8"), /ENOENT/);
   assert.match(ciSource, /paths-ignore:\n\s+- apps\/docs\/\*\*/);

@@ -17,7 +17,7 @@ on:
         default: main
         type: string
       release_tag:
-        description: GitHub release tag to create in MiraOS-releases
+        description: "Release tag (vX.Y.Z[-suffix] or MiraOS-YYYY.MDD.R)"
         required: true
         type: string
       release_title:
@@ -416,7 +416,7 @@ jobs:
           elif printf '%s' "${release_tag}" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
             release_version="${release_tag#v}"
           else
-            echo "release_tag must be MiraOS-YYYY.MDD.R or vX.Y.Z[-suffix]; got ${release_tag}" >&2
+            echo "release_tag must match MiraOS-YYYY.MDD.R or vX.Y.Z[-suffix]; got ${release_tag}" >&2
             exit 1
           fi
           release_title="${{ inputs.release_title }}"
@@ -445,15 +445,20 @@ jobs:
             echo "release_channel=${release_channel}"
           } >> "${GITHUB_OUTPUT}"
 
-      - name: Ensure release tag is available
+      - name: Create or reuse draft release
         env:
           # Prefer an explicit PAT (needed only when releases live in a DIFFERENT
           # repo). Publishing to THIS repository works with the built-in token,
           # so a fork whose owner has no way to add secrets can still release.
           GH_TOKEN: ${{ secrets.MIRAOS_RELEASES_REPO_TOKEN || secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ steps.release_meta.outputs.release_tag }}
+          RELEASE_SHA: ${{ steps.release_meta.outputs.release_sha }}
+          RELEASE_TITLE: ${{ steps.release_meta.outputs.release_title }}
+          PRERELEASE: ${{ inputs.prerelease }}
           RELEASE_GH_REPO: ${{ vars.MIRAOS_RELEASES_REPO || github.repository }}
         run: |
+          set -euo pipefail
+
           if [ -z "${GH_TOKEN}" ]; then
             echo "no GitHub token available for ${RELEASE_GH_REPO}; add MIRAOS_RELEASES_REPO_TOKEN or grant the workflow contents: write" >&2
             exit 1
@@ -481,6 +486,23 @@ jobs:
           # add or replace assets rather than fail on "already exists".
           if gh release view "${RELEASE_TAG}" --repo "${RELEASE_GH_REPO}" >/dev/null 2>&1; then
             echo "reusing existing release ${RELEASE_TAG} in ${RELEASE_GH_REPO}"
+          else
+            notes_path="$(mktemp)"
+            trap 'rm -f "${notes_path}"' EXIT
+            : > "${notes_path}"
+
+            prerelease_flag=()
+            if [ "${PRERELEASE}" = "true" ]; then
+              prerelease_flag+=(--prerelease)
+            fi
+
+            gh release create "${RELEASE_TAG}" \
+              --repo "${RELEASE_GH_REPO}" \
+              --target "${RELEASE_SHA}" \
+              --title "${RELEASE_TITLE}" \
+              --notes-file "${notes_path}" \
+              --draft \
+              "${prerelease_flag[@]}"
           fi
 
   release-linux-runtime:
@@ -1618,23 +1640,13 @@ jobs:
 
       - name: Publish validated GitHub release
         env:
-          GH_TOKEN: ${{ secrets.MIRAOS_RELEASES_REPO_TOKEN }}
+          GH_TOKEN: ${{ secrets.MIRAOS_RELEASES_REPO_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           notes_path="$(mktemp)"
           trap 'rm -f "${notes_path}"' EXIT
 
           if [ -z "${GH_TOKEN}" ]; then
-            echo "manual release publishing to ${RELEASE_GH_REPO} requires MIRAOS_RELEASES_REPO_TOKEN" >&2
-            exit 1
-          fi
-
-          if gh release view "${RELEASE_TAG}" --repo "${RELEASE_GH_REPO}" >/dev/null 2>&1; then
-            echo "release ${RELEASE_TAG} already exists in ${RELEASE_GH_REPO}" >&2
-            exit 1
-          fi
-
-          if git ls-remote --tags "https://github.com/${RELEASE_GH_REPO}.git" "refs/tags/${RELEASE_TAG}" | grep -q .; then
-            echo "release tag ${RELEASE_TAG} already exists in ${RELEASE_GH_REPO}" >&2
+            echo "no GitHub token available for ${RELEASE_GH_REPO}" >&2
             exit 1
           fi
 
@@ -1793,9 +1805,14 @@ jobs:
               --repo "${RELEASE_GH_REPO}" \
               --title "${RELEASE_TITLE}" \
               --notes-file "${notes_path}" \
+              --target "${RELEASE_SHA}" \
+              --draft \
               "${prerelease_flag[@]}" \
               "${upload_paths[@]}"
           fi
+          gh release edit "${RELEASE_TAG}" \
+            --repo "${RELEASE_GH_REPO}" \
+            --draft=false
 
       # Mirror every binary the previous step pushed to MiraOS-releases
       # up to a Cloudflare R2 bucket. GitHub Releases stay authoritative

@@ -7,8 +7,12 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const workflowPath = path.join(__dirname, "..", "..", ".github", "workflows", "publish-linux-runtime.yml");
 
+async function readWorkflow(filePath) {
+  return (await readFile(filePath, "utf8")).replace(/\r\n/g, "\n");
+}
+
 test("private Linux runtime workflow publishes backend-compatible release assets", async () => {
-  const source = await readFile(workflowPath, "utf8");
+  const source = await readWorkflow(workflowPath);
 
   assert.match(source, /^name: Publish Private Linux Runtime$/m);
   assert.match(source, /workflow_call:\n\s+inputs:\n\s+ref:/);
@@ -22,7 +26,10 @@ test("private Linux runtime workflow publishes backend-compatible release assets
   assert.match(source, /RUNTIME_ASSET_NAME: MiraOS-runtime-linux-x64\.tar\.gz/);
   assert.match(source, /RUNTIME_MANIFEST_NAME: MiraOS-runtime-linux-x64\.json/);
   assert.match(source, /RUNTIME_CHECKSUM_ASSET_NAME: MiraOS-runtime-linux-x64\.tar\.gz\.sha256/);
-  assert.match(source, /release_tag must match MiraOS-YYYY\.MDD\.R/);
+  assert.match(
+    source,
+    /release_tag must match MiraOS-YYYY\.MDD\.R or vX\.Y\.Z\[-suffix\]/,
+  );
   assert.match(source, /beta channel releases must be marked as prerelease/);
   assert.match(source, /latest channel releases must not be marked as prerelease/);
   assert.match(source, /Setup Node 24/);
@@ -53,7 +60,7 @@ test("private Linux runtime workflow publishes backend-compatible release assets
 
 test("manual CI release dispatch invokes the Linux runtime publish workflow", async () => {
   const ciWorkflowPath = path.join(__dirname, "..", "..", ".github", "workflows", "ci.yml");
-  const source = await readFile(ciWorkflowPath, "utf8");
+  const source = await readWorkflow(ciWorkflowPath);
 
   assert.match(source, /release-linux-runtime:/);
   assert.match(source, /uses: \.\/\.github\/workflows\/publish-linux-runtime\.yml/);

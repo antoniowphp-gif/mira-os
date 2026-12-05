@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const WORKFLOW_PATH = new URL("../../../.github/workflows/publish-macos-intel-desktop.yml", import.meta.url);
+async function readWorkflow() {
+  return (await readFile(WORKFLOW_PATH, "utf8")).replace(/\r\n/g, "\n");
+}
+
 function extractNamedStep(source, stepName) {
   const escapedStepName = stepName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = source.match(
@@ -12,7 +16,7 @@ function extractNamedStep(source, stepName) {
 }
 
 test("intel macOS desktop workflow publishes a notarized x64 DMG and updater assets", async () => {
-  const workflowSource = await readFile(WORKFLOW_PATH, "utf8");
+  const workflowSource = await readWorkflow();
   const uploadArtifactStep = extractNamedStep(
     workflowSource,
     "Upload Intel macOS release artifacts",
@@ -29,7 +33,14 @@ test("intel macOS desktop workflow publishes a notarized x64 DMG and updater ass
   assert.match(workflowSource, /release_tag:\n\s+description: Existing or new GitHub release tag in MiraOS-releases/);
   assert.match(workflowSource, /release_channel:\n\s+description: Desktop release channel metadata baked into the packaged config/);
   assert.match(workflowSource, /permissions:\n\s+contents: write/);
-  assert.match(workflowSource, /RELEASE_GH_REPO: miraos-ai\/MiraOS-releases/);
+  assert.match(
+    workflowSource,
+    /release_tag must match MiraOS-YYYY\.MDD\.R or vX\.Y\.Z\[-suffix\]/,
+  );
+  assert.match(
+    workflowSource,
+    /RELEASE_GH_REPO: \$\{\{ vars\.MIRAOS_RELEASES_REPO \|\| github\.repository \}\}/,
+  );
   assert.match(workflowSource, /DESKTOP_RELEASE_ASSET_NAME: MiraOS-macos-x64\.dmg/);
   assert.match(workflowSource, /runs-on: macos-15-intel/);
   assert.match(workflowSource, /publish-macos-intel-desktop requires an x64 runner; got \$\(uname -m\)/);
