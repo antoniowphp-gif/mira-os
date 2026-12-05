@@ -318,6 +318,9 @@ module.exports = {
   linux: {
     icon: "resources/icon.png",
     category: "Development",
+    // Required by electron-builder for the .deb package (it reads the author
+    // email from package.json otherwise, which this app does not set).
+    maintainer: "MiraOS <dev@miraos.ai>",
     // AppImage is the auto-update artifact (runs on any distro without a package
     // manager); .deb is produced alongside it for install-based desktops. The
     // update manifest is driven by the AppImage.
