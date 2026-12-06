@@ -1,7 +1,5 @@
-/* MiraOS — the brand-native theme. Quiet near-neutral grays with a cool
-   undertone and the miraos orange reserved for brand/CTA. Hairlines read
-   as page rhythm, not cell walls; surfaces (card, muted, accent) sit close
-   enough to background that elevation comes from structure rather than tint. */
+/* MiraOS — the brand-native theme. Light mode keeps the signature orange;
+   dark mode uses Vercel blue over near-black neutral surfaces. */
 
 /* Light mode */
 [data-theme="miraos-light"] {
@@ -61,44 +59,46 @@
 
 /* Dark mode */
 [data-theme="miraos-dark"] {
-  --background: oklch(0.16 0.003 250);
-  --foreground: oklch(0.97 0.002 250);
-  --card: oklch(0.235 0.003 250);
-  --card-foreground: oklch(0.97 0.002 250);
-  --popover: oklch(0.235 0.003 250);
-  --popover-foreground: oklch(0.97 0.002 250);
-  --primary: oklch(0.624 0.229 32);
-  --primary-foreground: oklch(0.98 0.01 32);
-  --secondary: oklch(0.27 0.003 250);
-  --secondary-foreground: oklch(0.97 0.002 250);
-  /* Muted reads as a soft mid-tone above background so surfaces using
-     bg-muted — tab list rails, code blocks, disabled fields, the user
-     chat bubble base mix — actually read on a dark page. */
-  --muted: oklch(0.205 0.003 250);
-  --muted-foreground: oklch(0.66 0.005 250);
-  --accent: oklch(0.30 0.003 250);
-  --accent-foreground: oklch(0.97 0.002 250);
-  --destructive: oklch(0.653 0.232 25.964);
-  --destructive-foreground: oklch(1 0 0);
-  /* Border sits clearly above card (0.235) so hairlines on cards are
-     visible without being loud against the page surface. */
-  --border: oklch(0.32 0.003 250);
-  --input: oklch(0.32 0.003 250);
-  --ring: oklch(0.624 0.229 32);
-  --chart-1: oklch(0.44 0.004 250);
-  --chart-2: oklch(0.56 0.004 250);
-  --chart-3: oklch(0.71 0.004 250);
-  --chart-4: oklch(0.87 0.004 250);
-  --chart-5: oklch(0.92 0.004 250);
+  --background: #000000;
+  --foreground: #ededed;
+  --card: #0a0a0a;
+  --card-foreground: #ededed;
+  --popover: #111111;
+  --popover-foreground: #ededed;
+  --primary: #0070f3;
+  --primary-foreground: #ffffff;
+  --secondary: #171717;
+  --secondary-foreground: #ededed;
+  --muted: #171717;
+  --muted-foreground: #888888;
+  --accent: #171717;
+  --accent-foreground: #ededed;
+  --destructive: #ef4444;
+  --destructive-foreground: #1a0505;
+  --border: #262626;
+  --input: #333333;
+  --ring: #0070f3;
+  --link: #3291ff;
+  --success: #22c55e;
+  --success-foreground: #05210f;
+  --warning: #f59e0b;
+  --warning-foreground: #1a1200;
+  --info: #38bdf8;
+  --info-foreground: #061923;
+  --chart-1: #0070f3;
+  --chart-2: #22c55e;
+  --chart-3: #f59e0b;
+  --chart-4: #a78bfa;
+  --chart-5: #f472b6;
   --radius: 0.675rem;
-  --sidebar: oklch(0.125 0.003 250);
-  --sidebar-foreground: oklch(0.97 0.002 250);
-  --sidebar-primary: oklch(0.624 0.229 32);
-  --sidebar-primary-foreground: oklch(0.97 0.002 250);
-  --sidebar-accent: oklch(0.20 0.003 250);
-  --sidebar-accent-foreground: oklch(0.97 0.002 250);
-  --sidebar-border: oklch(0.24 0.003 250);
-  --sidebar-ring: oklch(0.624 0.229 32);
+  --sidebar: #0a0a0a;
+  --sidebar-foreground: #ededed;
+  --sidebar-primary: #0070f3;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #171717;
+  --sidebar-accent-foreground: #ededed;
+  --sidebar-border: #262626;
+  --sidebar-ring: #0070f3;
   --font-sans: 'Inter Variable', sans-serif;
   --font-serif: Source Serif 4, serif;
   --font-mono: JetBrains Mono, monospace;

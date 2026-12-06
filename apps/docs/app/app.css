@@ -83,28 +83,28 @@
 }
 
 .dark {
-  --hb-bg: oklch(0.145 0 0);
-  --hb-bg-50: oklch(0.205 0 0);
-  --hb-bg-100: oklch(0.269 0 0);
-  --hb-bg-200: oklch(0.269 0 0);
-  --hb-bg-300: oklch(0.371 0 0);
-  --hb-bg-400: oklch(0.556 0 0);
-  --hb-bg-700: oklch(0.87 0 0);
+  --hb-bg: #000000;
+  --hb-bg-50: #0a0a0a;
+  --hb-bg-100: #171717;
+  --hb-bg-200: #171717;
+  --hb-bg-300: #262626;
+  --hb-bg-400: #333333;
+  --hb-bg-700: #ededed;
 
-  --hb-fg: oklch(0.985 0 0);
-  --hb-fg-muted: oklch(0.708 0 0);
-  --hb-fg-subtle: oklch(0.556 0 0);
+  --hb-fg: #ededed;
+  --hb-fg-muted: #888888;
+  --hb-fg-subtle: #888888;
 
-  --hb-border: oklch(1 0 0 / 10%);
-  --hb-border-strong: oklch(1 0 0 / 15%);
+  --hb-border: #262626;
+  --hb-border-strong: #333333;
 
-  --hb-accent: hsl(19, 99%, 50%);
-  --hb-accent-dark: hsl(19, 99%, 44%);
-  --hb-accent-fg: oklch(1 0 0);
+  --hb-accent: #0070f3;
+  --hb-accent-dark: #005bb5;
+  --hb-accent-fg: #ffffff;
 
-  --hb-grid-accent: oklch(0.22 0.04 38);
-  --hb-dot-color: oklch(0.556 0 0);
-  --hb-nav-bg: oklch(0.145 0 0 / 92%);
+  --hb-grid-accent: #171717;
+  --hb-dot-color: #888888;
+  --hb-nav-bg: rgb(0 0 0 / 92%);
 
   --hb-shadow-landing:
     0 1px 3px oklch(0 0 0 / 40%),
@@ -113,10 +113,12 @@
     0 22px 52px oklch(0 0 0 / 15%),
     0 35px 81px oklch(0 0 0 / 10%);
 
-  /* Fumadocs fd-* overrides re-bind to dark hb-* values automatically
-     via var() — but a few cards need deeper surfaces in dark mode. */
-  --color-fd-card: var(--hb-bg-50);
-  --color-fd-popover: var(--hb-bg-50);
+  /* Fumadocs chrome follows the shared dark roles with distinct link surfaces. */
+  --color-fd-primary: #3291ff;
+  --color-fd-primary-foreground: #000000;
+  --color-fd-ring: #0070f3;
+  --color-fd-card: #0a0a0a;
+  --color-fd-popover: #111111;
   --color-fd-secondary: var(--hb-bg-100);
 }
 
