@@ -114,6 +114,45 @@ test("runtime staging accepts explicit runtime sources and falls back to a local
   assert.doesNotMatch(source, /latest eligible release asset/);
 });
 
+test("Windows desktop release completes before Linux release jobs start", async () => {
+  const source = await readText(ciWorkflowPath);
+  const linuxRuntimeJob =
+    source.match(
+      /  release-linux-runtime:\n[\s\S]*?(?=\n  [a-z0-9_-]+:\n)/,
+    )?.[0] ?? "";
+  const linuxDesktopJob =
+    source.match(
+      /  release-linux-desktop:\n[\s\S]*?(?=\n  [a-z0-9_-]+:\n)/,
+    )?.[0] ?? "";
+  const windowsDesktopJob =
+    source.match(
+      /  release-windows-desktop:\n[\s\S]*?(?=\n  [a-z0-9_-]+:\n)/,
+    )?.[0] ?? "";
+  const publishReleaseJob =
+    source.match(/  publish-release:\n[\s\S]*$/)?.[0] ?? "";
+
+  assert.ok(linuxRuntimeJob, "Linux runtime release job must exist");
+  assert.ok(linuxDesktopJob, "Linux desktop release job must exist");
+  assert.ok(windowsDesktopJob, "Windows desktop release job must exist");
+  assert.ok(
+    windowsDesktopJob.includes("- name: Publish the Windows installer to the release"),
+    "Windows assets must be uploaded before the Windows job completes",
+  );
+  assert.match(
+    linuxRuntimeJob,
+    /needs:\s*\n\s+- ensure-release\s*\n\s+- release-windows-desktop/,
+  );
+  assert.match(
+    linuxDesktopJob,
+    /needs:\s*\n\s+- ensure-release\s*\n\s+- release-windows-desktop/,
+  );
+  assert.match(
+    publishReleaseJob,
+    /needs\.release-linux-desktop\.result == 'success'/,
+  );
+  assert.match(publishReleaseJob, /- release-linux-desktop/);
+});
+
 test("manual CI workflow publishes desktop installers without standalone runtime tar assets", async () => {
   const [source, builderConfig] = await Promise.all([
     readText(ciWorkflowPath),
@@ -236,8 +275,9 @@ test("manual CI workflow publishes desktop installers without standalone runtime
   assert.doesNotMatch(source, /raise "latest-mac\.yml path does not match uploaded zip"/);
   assert.doesNotMatch(source, /raise "beta-mac\.yml path does not match uploaded zip"/);
   assert.match(source, /publish-release:/);
+  assert.match(source, /needs\.release-linux-desktop\.result == 'success'/);
   assert.match(source, /needs\.release-macos-intel-desktop\.result == 'success'/);
-  assert.match(source, /needs:\n\s+- ensure-release\n\s+- release-linux-runtime\n\s+- release-macos-desktop\n\s+- release-macos-intel-desktop\n\s+- release-windows-desktop/);
+  assert.match(source, /needs:\n\s+- ensure-release\n\s+- release-linux-desktop\n\s+- release-linux-runtime\n\s+- release-macos-desktop\n\s+- release-macos-intel-desktop\n\s+- release-windows-desktop/);
   assert.match(source, /Download macOS desktop release artifacts/);
   assert.match(source, /name: miraos-desktop-macos-\$\{\{ inputs\.release_tag \}\}/);
   assert.match(source, /Download Intel macOS desktop release artifacts/);

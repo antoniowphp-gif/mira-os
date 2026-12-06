@@ -507,7 +507,9 @@ jobs:
 
   release-linux-runtime:
     if: ${{ github.event_name == 'workflow_dispatch' }}
-    needs: ensure-release
+    needs:
+      - ensure-release
+      - release-windows-desktop
     permissions:
       contents: write
     uses: ./.github/workflows/publish-linux-runtime.yml
@@ -1025,7 +1027,9 @@ jobs:
   # risking the existing release path.
   release-linux-desktop:
     if: ${{ github.event_name == 'workflow_dispatch' }}
-    needs: ensure-release
+    needs:
+      - ensure-release
+      - release-windows-desktop
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -1543,6 +1547,7 @@ jobs:
         always() &&
         github.event_name == 'workflow_dispatch' &&
         needs.ensure-release.result == 'success' &&
+        needs.release-linux-desktop.result == 'success' &&
         needs.release-linux-runtime.result == 'success' &&
         needs.release-macos-desktop.result == 'success' &&
         needs.release-macos-intel-desktop.result == 'success' &&
@@ -1550,6 +1555,7 @@ jobs:
       }}
     needs:
       - ensure-release
+      - release-linux-desktop
       - release-linux-runtime
       - release-macos-desktop
       - release-macos-intel-desktop
