@@ -55,6 +55,14 @@ rm -rf apps/desktop/out/runtime-<platform>
 npm run desktop:prepare-runtime:local
 ```
 
+## Packaged Windows reports an incomplete runtime
+
+Packaged Windows builds ship `resources/runtime-windows.tar.gz` and extract it under Electron's per-user `userData` directory on first launch. Check that the archive exists in the installed app, then inspect `runtime.log` in that app's `userData` directory for `[runtime-archive]` extraction errors.
+
+The extracted directory is versioned from the archive marker (`runtime-windows-<size>-<mtime>`). This is intentional: replacing or renaming the legacy `runtime-windows` directory can fail with `EPERM` when a runtime process still has files open. The new extraction uses a sibling directory and leaves the legacy tree untouched. Older versioned directories are not automatically removed because another process may still be using one.
+
+If the archive is missing from the installed app, investigate the Windows staging and packaging flow (`prepare:runtime:windows` and `prepare:runtime:archive:windows`) rather than deleting user data.
+
 ## The standalone or packaged runtime is on the wrong port
 
 The launch mode controls the default port:

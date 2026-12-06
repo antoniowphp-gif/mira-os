@@ -46,6 +46,8 @@ The desktop does not talk to the runtime through a vague helper. `apps/desktop/e
 
 If you are debugging runtime startup from desktop, inspect `runtime.log` and the `sandbox-host` directory under Electron `userData` before you change UI code.
 
+Packaged Windows builds carry `resources/runtime-windows.tar.gz`. `apps/desktop/electron/runtime-archive.ts` extracts each archive to a sibling `runtime-windows-<size>-<mtime>` directory under `userData`, then `main.ts` validates and launches from that returned path. Do not replace or rename the legacy `runtime-windows` directory during extraction: an open runtime process can make both operations fail with `EPERM`. Versioned directories are left in place rather than removed while another process could still use them.
+
 The embedded runtime port is not fixed anymore. `apps/desktop/electron/main.ts` resolves it from `MIRAOS_RUNTIME_API_PORT` or, when unset, from the resolved Electron `userData` path. Port `5060` is explicitly rejected, which is why older fixed-port assumptions are no longer reliable for diagnostics.
 
 Representative launch shape from `apps/desktop/electron/main.ts`:

@@ -149,7 +149,7 @@ function makeArchive(
 }
 
 test(
-  "a pre-existing target tree does not abort the extraction",
+  "extracts to a versioned path without replacing the legacy runtime tree",
   { skip: tarAvailable ? false : "no tar CLI available" },
   async () => {
     const sysTar =
@@ -164,12 +164,12 @@ test(
       });
 
       const userData = join(scratch, "userData");
-      const target = join(userData, "runtime-windows");
-      // The real failure mode: an INCOMPLETE tree already sits at the target
-      // (a runtime process held it, so rmSync threw EPERM and the app looped on
-      // "extracting → failed" forever).
-      mkdirSync(join(target, "runtime"), { recursive: true });
-      writeFileSync(join(target, "package-metadata.json"), '{"stale":true}\n');
+      const legacyTarget = join(userData, "runtime-windows");
+      mkdirSync(join(legacyTarget, "runtime"), { recursive: true });
+      writeFileSync(
+        join(legacyTarget, "package-metadata.json"),
+        '{"stale":true}\n',
+      );
 
       const root = await ensureExtractedWindowsRuntime({
         platform: "win32",
@@ -181,11 +181,16 @@ test(
       });
 
       assert.ok(root, "extraction must succeed with a pre-existing tree");
+      assert.notEqual(
+        root,
+        legacyTarget,
+        "extraction must not replace the legacy canonical runtime path",
+      );
       assert.ok(existsSync(join(root!, "bin", "runtime.sh")));
       assert.equal(
-        readFileSync(join(root!, "package-metadata.json"), "utf8").includes("stale"),
-        false,
-        "the stale tree must not survive at the canonical path",
+        readFileSync(join(legacyTarget, "package-metadata.json"), "utf8"),
+        '{"stale":true}\n',
+        "the legacy tree must remain untouched for any process still using it",
       );
     } finally {
       rmSync(scratch, { recursive: true, force: true });

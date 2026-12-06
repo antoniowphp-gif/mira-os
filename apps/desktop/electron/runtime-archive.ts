@@ -9,7 +9,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 /**
  * Windows runtime-bundle archive: ship the ~41k-file runtime tree as ONE
@@ -20,8 +20,9 @@ import { dirname, join } from "node:path";
  * Build side (scripts/archive-runtime-bundle.mjs) tars `out/runtime-windows/`
  * into `out/<ARCHIVE_BASENAME>`; electron-builder ships that single file into
  * `resources/`. This module (runtime side) extracts it once into a writable,
- * per-user, per-archive location under userData, and returns that path for
- * `resolveRuntimeRoot` to use.
+ * per-user, versioned location under userData, and returns that path for
+ * `resolveRuntimeRoot` to use. Versioned paths let a new build coexist with a
+ * runtime process that still has files open from the previous extraction.
  *
  * macOS/Linux are unaffected: their installers copy the app bundle wholesale
  * (no per-file NSIS extraction), so they keep shipping the loose tree and this
@@ -126,9 +127,8 @@ export function resetExtractionFailureLatch(): void {
  * build that still ships the loose tree). Callers fall back to their existing
  * resolution when null is returned, so this is strictly additive.
  *
- * Extraction is idempotent (marker-gated), atomic (temp dir + rename), and
- * self-healing (a partial/failed extraction leaves no marker, so the next
- * launch redoes it).
+ * Extraction is idempotent (marker-gated) and staged (temp dir + rename).
+ * Versioned targets avoid replacing a tree that another process may still use.
  */
 export async function ensureExtractedWindowsRuntime(
   opts: EnsureExtractedOptions,
@@ -143,9 +143,10 @@ export async function ensureExtractedWindowsRuntime(
     return null;
   }
 
-  const target = join(opts.userDataDir, opts.bundleDirName);
-  const markerPath = join(target, MARKER_FILENAME);
   const wantMarker = computeArchiveMarker(archivePath);
+  const targetName = `${opts.bundleDirName}-${wantMarker.replace(":", "-")}`;
+  const target = join(opts.userDataDir, targetName);
+  const markerPath = join(target, MARKER_FILENAME);
 
   let existingMarker: string | null = null;
   try {
@@ -172,51 +173,15 @@ export async function ensureExtractedWindowsRuntime(
   try {
     await extractTarGz(archivePath, tmpDir);
 
-    // Atomic-ish swap with a stale-tree fallback.
-    //
-    // `rmSync(target)` used to run unconditionally, and on Windows it throws
-    // EPERM whenever anything still holds a handle inside the tree — most often
-    // a runtime process from a previous launch that has not exited yet. That
-    // aborted the whole extraction, returned null, and the boot path retried on
-    // its next poll: an infinite "extracting… failed" loop in which the agent
-    // never started and no conversation could load.
-    //
-    // If the old tree cannot be removed, it is MOVED ASIDE instead. Renaming a
-    // directory needs no handle on its contents, so this succeeds where the
-    // delete cannot; the fresh tree then takes the canonical path. The stale
-    // copy is swept on a later run once whoever held it has exited.
-    let staleTreePath: string | null = null;
+    // The target name includes the archive marker, so this path is never the
+    // canonical/legacy runtime tree and a successful extraction needs no swap.
+    // Only an incomplete extraction of this exact archive can occupy it.
     if (existsSync(target)) {
-      try {
-        rmSync(target, { recursive: true, force: true });
-      } catch {
-        const aside = `${target}.stale-${Date.now()}`;
-        try {
-          renameSync(target, aside);
-          staleTreePath = aside;
-          log(`previous runtime tree still in use; moved aside → ${aside}`);
-        } catch (moveError) {
-          // Neither delete nor move: this extraction cannot land. Surface it
-          // rather than looping.
-          throw new Error(
-            `cannot replace ${target} (${moveError instanceof Error ? moveError.message : String(moveError)})`,
-          );
-        }
-      }
+      rmSync(target, { recursive: true, force: true });
     }
-    mkdirSync(dirname(target), { recursive: true });
     renameSync(tmpDir, target);
     writeFileSync(markerPath, wantMarker, "utf8");
     log("runtime bundle extracted");
-    if (staleTreePath) {
-      // Best effort: a tree that was still in use a moment ago may be free now.
-      try {
-        rmSync(staleTreePath, { recursive: true, force: true });
-        log("swept the stale runtime tree");
-      } catch {
-        // Leave it; the next successful extraction sweeps it.
-      }
-    }
     return target;
   } catch (error) {
     try {
