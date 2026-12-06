@@ -74,6 +74,7 @@ Most work context never makes it into a document. It's in a Slack thread, a Feis
 - **Integrations** — connect Gmail, Notion, Slack, GitHub, Linear and 50+ more with one-click OAuth. Agents read and act across your tools, no glue code — and every agent inherits the same connections.
 - **MCP** — plug in any Model Context Protocol server to give your agents new tools. Bring your own, or install community MCP servers in one click.
 - **Skills** — package a workflow once; any agent runs it on demand.
+- **Reverse Engineering** - connect a Ghidra MCP server (REA) to analyze binaries statically: decompile functions, list strings/procedures, resolve xrefs, and compare builds. See [docs/mcp-reverse-engineering.md](docs/mcp-reverse-engineering.md).
 - **Combos** — bundle skills and integrations into a single one-click install.
 
 <p align="center">
