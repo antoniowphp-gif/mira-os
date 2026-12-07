@@ -15,7 +15,7 @@ test("before-quit waits for embedded runtime cleanup before allowing Electron to
   assert.match(source, /let appUpdateInstallInProgress = false;/);
   assert.match(
     source,
-    /async function ensureAppQuitCleanup\(\): Promise<void> \{[\s\S]*Promise\.allSettled\(\[\s*stopDesktopBrowserService\(\),\s*stopEmbeddedRuntime\(\),\s*\]\)[\s\S]*appQuitCleanupFinished = true;[\s\S]*\}/,
+    /async function ensureAppQuitCleanup\(\): Promise<void> \{[\s\S]*?Promise\.allSettled\(\[\s*stopDesktopBrowserService\(\),\s*stopEmbeddedRuntime\(\),[\s\S]*?remoteSshSessions\.disconnectAll\(\),[\s\S]*?\]\)[\s\S]*?appQuitCleanupFinished = true;[\s\S]*?\}/,
   );
   assert.match(
     source,

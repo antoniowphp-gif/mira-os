@@ -8,7 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const mainSourcePath = path.join(__dirname, "main.ts");
 
 test("desktop runtime config prefers the bound MiraOS sandbox id when auth is present", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
   const readRuntimeConfigSection =
     source.match(
       /async function readRuntimeConfigFile\(\): Promise<Record<string, string>> \{[\s\S]*?\n}\n\nasync function readRuntimeConfigDocument/,
@@ -29,7 +29,7 @@ test("desktop runtime config prefers the bound MiraOS sandbox id when auth is pr
 });
 
 test("desktop runtime config writes MiraOS binding fields back into canonical runtime sections", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
   const writeRuntimeConfigSection =
     source.match(
       /async function writeRuntimeConfigFile\(update: RuntimeConfigUpdatePayload\) \{[\s\S]*?\n}\n\nfunction runtimeConfigField/,
@@ -138,7 +138,7 @@ test("desktop runtime config writes MiraOS binding fields back into canonical ru
 });
 
 test("desktop runtime treats missing managed MiraOS default sections as stale and backfills them", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
   const refreshCheckSection =
     source.match(
       /function runtimeBindingNeedsManagedMiraOSDefaultsRefresh\([\s\S]*?\n}\n\nfunction configuredProviderIdForRuntimeModelToken/,

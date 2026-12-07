@@ -12,6 +12,7 @@ import {
 } from "../../harnesses/src/model-routing.js";
 import { resolveRuntimeModelClient } from "./agent-runtime-config.js";
 import { buildRunnerEnv } from "./runner-worker.js";
+import { installBenignChildStdinGuard } from "./stdio-epipe.js";
 
 const ESTIMATED_BYTES_PER_TOKEN = 2;
 
@@ -375,6 +376,10 @@ function writeEncodedRequestToChildStdin(
     stdin.removeListener("error", handleError);
     onError(error);
   };
+  // Permanent guard: the `once` listener is removed once the write callback
+  // fires, so a later EPIPE/EOF on the already-closed pipe would surface as an
+  // unhandled 'error' event and kill the worker.
+  installBenignChildStdinGuard(stdin);
   stdin.once("error", handleError);
   stdin.end(encodedRequest, "utf8", () => {
     stdin.removeListener("error", handleError);

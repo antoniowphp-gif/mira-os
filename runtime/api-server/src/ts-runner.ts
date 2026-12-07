@@ -77,7 +77,7 @@ import {
 } from "./harness-registry.js";
 import { buildRunnerEnv } from "./runner-worker.js";
 import { effectiveHarnessRunTimeoutSeconds } from "./scheduled-run-timeout.js";
-import { installBenignStdioEpipeGuard } from "./stdio-epipe.js";
+import { installBenignChildStdinGuard, installBenignStdioEpipeGuard } from "./stdio-epipe.js";
 import {
   startWorkspaceMcpSidecar,
   type WorkspaceMcpSidecarCliRequest,
@@ -2168,6 +2168,10 @@ function writeEncodedRequestToChildStdin(
     stdin.removeListener("error", handleError);
     onError(error);
   };
+  // Keep a permanent guard installed: the `once` listener below is removed when
+  // the write callback fires, and a later EPIPE/EOF on the dead pipe would
+  // otherwise be an unhandled 'error' event that kills the worker.
+  installBenignChildStdinGuard(stdin);
   stdin.once("error", handleError);
   stdin.end(encodedRequest, "utf8", () => {
     stdin.removeListener("error", handleError);

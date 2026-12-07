@@ -20,8 +20,12 @@ import { RuntimeStateStore } from "./store.js";
 // prefers the autoindex. These tests pin both halves.
 
 const tempDirs: string[] = [];
+const tempStores: RuntimeStateStore[] = [];
 
 afterEach(() => {
+  for (const store of tempStores.splice(0)) {
+    store.close();
+  }
   for (const dir of tempDirs.splice(0)) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -35,6 +39,7 @@ function makeStore(): { store: RuntimeStateStore; root: string } {
     controlPlaneDbPath: path.join(root, "state", "control-plane.db"),
     workspaceRoot: path.join(root, "workspaces"),
   });
+  tempStores.push(store);
   return { store, root };
 }
 
@@ -108,6 +113,7 @@ test("ANALYZE is not re-run on every open", () => {
     controlPlaneDbPath: path.join(root, "state", "control-plane.db"),
     workspaceRoot: path.join(root, "workspaces"),
   });
+  tempStores.push(reopened);
   const db = openWorkspaceDb(reopened, root);
   try {
     const after = db

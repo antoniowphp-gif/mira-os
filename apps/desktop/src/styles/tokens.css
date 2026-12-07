@@ -76,6 +76,7 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-link: var(--link);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -387,6 +388,7 @@
   --popover: #EAE4D3;
   --popover-foreground: #1A1A18;
   --primary: #C96442;
+  --link: var(--primary);
   --primary-foreground: #FFFFFF;
   --secondary: #E5DECD;
   --secondary-foreground: #3D3A35;

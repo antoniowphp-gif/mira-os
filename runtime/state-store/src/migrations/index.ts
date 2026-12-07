@@ -17,9 +17,9 @@
  * the legacy `ensureRuntimeDbSchema` baseline. Migrations above this id are
  * applied to legacy DBs; migrations at or below are assumed already applied.
  *
- * Today: 13 migrations are registered. `LATEST_SEED_VERSION` remains 0 because
- * fresh installs still rely on the migration chain for tables/columns that the
- * legacy ensure-helpers do not create, such as `workspace_plugins`.
+ * `LATEST_SEED_VERSION` remains 0 because fresh installs still rely on the
+ * migration chain for tables/columns that the legacy ensure-helpers do not
+ * create, such as `workspace_plugins`.
  */
 import type { Migration, MigrationId } from "../migrations.js";
 import { migration as m001 } from "./001-workspace-plugins.js";

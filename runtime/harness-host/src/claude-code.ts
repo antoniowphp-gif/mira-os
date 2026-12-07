@@ -20,6 +20,7 @@ import {
 } from "./contracts.js";
 import { renderHarnessCliAttachments } from "../../harnesses/src/attachment-content.js";
 import { expandCliHarnessSkillReferences } from "./cli-skill-references.js";
+import { installBenignChildStdinGuard } from "./stdio-epipe.js";
 import { resolveWindowsCliInvocation } from "./windows-cli-invocation.js";
 
 /**
@@ -140,6 +141,9 @@ export async function runClaudeStreamHarness(
     env,
     stdio: ["pipe", "pipe", "pipe"],
   });
+  // Writing the prompt to a CLI that already exited must not crash the host:
+  // on Windows that surfaces asynchronously as `write EOF` on the stdin pipe.
+  installBenignChildStdinGuard(child.stdin);
 
   let sequence = 0;
   const emit = (eventType: RunnerEventType, payload: JsonObject): void => {

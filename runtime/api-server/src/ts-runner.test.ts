@@ -514,7 +514,7 @@ test("resolveTsRunnerBootstrapState uses the registered custom workspace path wi
   assert.equal(bootstrap.persistedHarnessSessionId, null);
 });
 
-test("resolveTsRunnerBootstrapState resumes a CLI harness from its captured binding id but not the turn-1 placeholder", () => {
+test("resolveTsRunnerBootstrapState leaves Pi session resume to the captured exec context", () => {
   const sandboxRoot = fs.mkdtempSync(
     path.join(os.tmpdir(), "hb-ts-runner-cli-resume-"),
   );
@@ -523,9 +523,7 @@ test("resolveTsRunnerBootstrapState resumes a CLI harness from its captured bind
     recursive: true,
   });
 
-  // Turn 2+: the per-session binding holds Claude Code's own captured session
-  // id (distinct from the runtime session id) → resume from it so the chat
-  // keeps its context. CLI harnesses read persisted_harness_session_id.
+  // Pi resumes from its captured session id in the exec context.
   const resumed = resolveTsRunnerBootstrapState({
     workspace_id: "workspace-1",
     session_id: "session-1",
@@ -533,18 +531,19 @@ test("resolveTsRunnerBootstrapState resumes a CLI harness from its captured bind
     instruction: "hello",
     context: {
       _sandbox_runtime_exec_v1: {
-        harness: "claude-code",
-        harness_session_id: "claude-real-session-id",
+        harness: "pi",
+        harness_session_id: "pi-captured-session-id",
       },
     },
     model: null,
     debug: false,
   });
-  assert.equal(resumed.harness, "claude-code");
-  assert.equal(resumed.persistedHarnessSessionId, "claude-real-session-id");
+  assert.equal(resumed.harness, "pi");
+  assert.equal(resumed.requestedHarnessSessionId, "pi-captured-session-id");
+  assert.equal(resumed.persistedHarnessSessionId, null);
 
-  // Turn 1: the binding is still the runtime session-id placeholder
-  // (=== session_id), which the CLI won't recognize → start fresh, no resume.
+  // Turn 1: the binding is the runtime session-id placeholder; Pi still
+  // receives it through the exec context and does not use a workspace fallback.
   const fresh = resolveTsRunnerBootstrapState({
     workspace_id: "workspace-1",
     session_id: "session-1",
@@ -552,7 +551,7 @@ test("resolveTsRunnerBootstrapState resumes a CLI harness from its captured bind
     instruction: "hello",
     context: {
       _sandbox_runtime_exec_v1: {
-        harness: "claude-code",
+        harness: "pi",
         harness_session_id: "session-1",
       },
     },
@@ -1388,7 +1387,7 @@ test("runTsRunnerCli only advertises structured output when the selected harness
         runStartedPayload.request_snapshot_fingerprint,
       capability_manifest_fingerprint:
         runStartedPayload.capability_manifest_fingerprint,
-      mcp_server_ids: [],
+      mcp_server_ids: ["miraos_agent_desktop"],
       mcp_server_mappings: [],
       workspace_mcp_sidecar_reused: false,
       structured_output_enabled: false,
@@ -5518,7 +5517,7 @@ test(
       assert.deepEqual(
         (capturedProjectRequest as { resolved_mcp_server_ids: string[] })
           .resolved_mcp_server_ids,
-        ["context7"],
+        ["context7", "miraos_agent_desktop"],
       );
       assert.deepEqual(
         (
@@ -5533,7 +5532,7 @@ test(
         (
           capturedHarnessRequest as { mcp_servers: Array<{ name: string }> }
         ).mcp_servers.map((server) => server.name),
-        ["context7"],
+        ["context7", "miraos_agent_desktop"],
       );
       assert.deepEqual(
         (capturedHarnessRequest as { mcp_tool_refs: unknown[] }).mcp_tool_refs,

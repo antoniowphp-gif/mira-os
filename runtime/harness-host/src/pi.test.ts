@@ -5235,7 +5235,10 @@ test("buildPiPromptPayload expands leading slash skill references into quoted sk
     });
 
     assert.match(prompt.text, /Quoted workspace skills:/);
-    assert.match(prompt.text, /<skill name="customer_lookup" location=".*customer_lookup\/SKILL\.md">/);
+    assert.match(
+      prompt.text.replace(/\\/g, "/"),
+      /<skill name="customer_lookup" location=".*customer_lookup\/SKILL\.md">/,
+    );
     assert.match(prompt.text, /References are relative to .*customer_lookup/);
     assert.match(prompt.text, /Check the customer profile before writing the response\./);
     assert.match(prompt.text, /Draft the follow-up email\./);
@@ -5321,8 +5324,9 @@ test("wrapToolWithOutputCap writes oversized results to tmp/.tool-results and re
     // A text payload is offloaded verbatim as .txt (not the result envelope) so
     // `read` returns directly usable content, and the stub carries a head
     // preview so the agent usually needn't open the file at all.
-    assert.match(actual.content[0].text, /tmp\/\.tool-results\/gmail_fetch_emails_-call_overflow\.txt/);
-    assert.match(actual.content[0].text, /--- first .*KB of .*KB ---/);
+    const outputStub = actual.content[0].text.replace(/\\/g, "/");
+    assert.match(outputStub, /tmp\/\.tool-results\/gmail_fetch_emails_-call_overflow\.txt/);
+    assert.match(outputStub, /--- first .*KB of .*KB ---/);
     const overflowPath = path.join(workspaceDir, "tmp", ".tool-results", "gmail_fetch_emails_-call_overflow.txt");
     assert.equal(fs.existsSync(overflowPath), true);
     const persisted = fs.readFileSync(overflowPath, "utf8");

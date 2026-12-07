@@ -23,6 +23,7 @@ import {
 import { renderHarnessCliAttachments } from "../../harnesses/src/attachment-content.js";
 import type { HarnessSupportedModel } from "../../harnesses/src/types.js";
 import { expandCliHarnessSkillReferences } from "./cli-skill-references.js";
+import { installBenignChildStdinGuard } from "./stdio-epipe.js";
 import { resolveWindowsCliInvocation } from "./windows-cli-invocation.js";
 
 /**
@@ -84,6 +85,9 @@ export async function runCodex(request: HarnessHostCodexRequest): Promise<number
     env,
     stdio: ["pipe", "pipe", "pipe"],
   });
+  // Codex can exit before the first JSON-RPC frame lands; a late write must
+  // not crash the host with an unhandled stdin 'error' (`write EOF` on Windows).
+  installBenignChildStdinGuard(child.stdin);
 
   let sequence = 0;
   const emit = (eventType: RunnerEventType, payload: JsonObject): void => {
@@ -730,6 +734,7 @@ export async function discoverCodexModels(cwd: string): Promise<HarnessSupported
     env: process.env,
     stdio: ["pipe", "pipe", "pipe"],
   });
+  installBenignChildStdinGuard(child.stdin);
   return await new Promise<HarnessSupportedModel[]>((resolve) => {
     let settled = false;
     const finish = (models: HarnessSupportedModel[]): void => {
@@ -930,7 +935,11 @@ function seedCodexAuthAndSessions(codexHome: string): void {
   const sessionsSrc = join(sharedHome, "sessions");
   try {
     mkdirSync(sessionsSrc, { recursive: true });
-    symlinkSync(sessionsSrc, join(codexHome, "sessions"), "dir");
+    symlinkSync(
+      sessionsSrc,
+      join(codexHome, "sessions"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
   } catch {
     // best effort — resume just won't persist if this fails
   }

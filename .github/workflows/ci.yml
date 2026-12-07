@@ -183,10 +183,22 @@ jobs:
       # would just trade a flake for silent loss of coverage.
       # pi already accepts Debian's `fdfind` as a system name for fd, so no
       # symlink is needed here.
-      # macOS and Windows runners already ship both binaries (Homebrew's rg/fd on
-      # macOS, the Git-Bash toolchain's rg on Windows). Verify rather than install:
-      # a missing one is a real test dependency, so fail loudly instead of letting
-      # pi.test.ts discover it as a confusing assertion failure.
+      # The hosted macOS and Windows images do not guarantee both binaries.
+      # Install them with each platform's native package manager before verifying.
+      - name: Install search tools (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install ripgrep fd --yes --no-progress
+          $chocoBin = Join-Path $env:ChocolateyInstall "bin"
+          Add-Content -Path $env:GITHUB_PATH -Value $chocoBin
+          $env:Path = "$chocoBin;$env:Path"
+
+      - name: Install search tools (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: brew install ripgrep fd
+
       - name: Verify search tools (rg, fd)
         if: runner.os != 'Linux'
         shell: bash

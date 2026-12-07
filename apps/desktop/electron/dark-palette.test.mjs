@@ -56,7 +56,7 @@ const sharedThemeFile = path.resolve(
   "miraos.css",
 );
 const darkPalette = {
-  "--background": "#000000",
+  "--background": "#080808",
   "--foreground": "#ededed",
   "--card": "#0a0a0a",
   "--card-foreground": "#ededed",

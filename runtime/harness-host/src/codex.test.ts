@@ -259,8 +259,13 @@ test("prepareCodexHome symlinks auth.json from the shared home when present", ()
       }),
     );
     assert.ok(prep);
-    assert.ok(lstatSync(join(prep.codexHome, "auth.json")).isSymbolicLink());
-    assert.equal(readFileSync(join(prep.codexHome, "auth.json"), "utf8"), '{"token":"x"}');
+    const authPath = join(prep.codexHome, "auth.json");
+    const authStat = lstatSync(authPath);
+    assert.ok(
+      authStat.isSymbolicLink() ||
+        (process.platform === "win32" && authStat.isFile()),
+    );
+    assert.equal(readFileSync(authPath, "utf8"), '{"token":"x"}');
     prep.cleanup();
   });
 });

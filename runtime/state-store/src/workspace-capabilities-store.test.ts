@@ -9,8 +9,12 @@ import Database from "better-sqlite3";
 import { RuntimeStateStore } from "./store.js";
 
 const tempDirs: string[] = [];
+const tempStores: RuntimeStateStore[] = [];
 
 afterEach(() => {
+  for (const store of tempStores.splice(0)) {
+    store.close();
+  }
   for (const dir of tempDirs.splice(0)) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -99,6 +103,7 @@ function makeStore(): { store: RuntimeStateStore; workspaceId: string } {
   const workspaceRoot = path.join(root, "workspace");
   seedWorkspacesRegistry(dbPath);
   const store = new RuntimeStateStore({ dbPath, workspaceRoot });
+  tempStores.push(store);
   const workspaceId = "workspace-1";
   insertWorkspaceRow(store, workspaceId, "Acme");
   return { store, workspaceId };

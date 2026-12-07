@@ -1,10 +1,35 @@
 const STDIO_EPIPE_GUARD_SYMBOL = Symbol.for("miraos.harnessHost.stdioEpipeGuard");
 
-function isEpipeError(error: unknown): error is NodeJS.ErrnoException {
-  return Boolean(error) && typeof error === "object" && (error as { code?: unknown }).code === "EPIPE";
+// A peer that goes away mid-write surfaces asynchronously on the stream, not
+// as a thrown error: EPIPE on POSIX pipes, `EOF` (errno -4095) on Windows
+// named pipes, and the stream-state codes below when the pipe was already
+// torn down. None of them are actionable — the child's exit handler reports
+// the real failure — but an unhandled 'error' event kills the host process.
+const BENIGN_STREAM_CLOSE_CODES = new Set([
+  "EPIPE",
+  "EOF",
+  "ECONNRESET",
+  "EPROTO",
+  "ERR_STREAM_DESTROYED",
+  "ERR_STREAM_WRITE_AFTER_END",
+  "ERR_STREAM_PREMATURE_CLOSE",
+]);
+
+function isBenignStreamCloseError(error: unknown): error is NodeJS.ErrnoException {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const candidate = error as NodeJS.ErrnoException;
+  if (typeof candidate.code === "string" && BENIGN_STREAM_CLOSE_CODES.has(candidate.code)) {
+    return true;
+  }
+  return candidate.errno === -4095 && candidate.syscall === "write";
 }
 
-function installGuardOnStream(stream: NodeJS.WritableStream | null | undefined): void {
+function attachErrorGuard(
+  stream: NodeJS.WritableStream | null | undefined,
+  onUnexpected: (error: unknown) => void,
+): void {
   if (!stream || typeof (stream as { on?: unknown }).on !== "function") {
     return;
   }
@@ -14,10 +39,10 @@ function installGuardOnStream(stream: NodeJS.WritableStream | null | undefined):
   }
   guardedStream[STDIO_EPIPE_GUARD_SYMBOL] = true;
   guardedStream.on("error", (error: unknown) => {
-    if (isEpipeError(error)) {
+    if (isBenignStreamCloseError(error)) {
       return;
     }
-    throw error instanceof Error ? error : new Error(String(error));
+    onUnexpected(error);
   });
 }
 
@@ -25,6 +50,24 @@ export function installBenignStdioEpipeGuard(io: {
   stdout?: NodeJS.WritableStream | null;
   stderr?: NodeJS.WritableStream | null;
 } = {}): void {
-  installGuardOnStream(io.stdout ?? process.stdout);
-  installGuardOnStream(io.stderr ?? process.stderr);
+  const rethrow = (error: unknown): void => {
+    throw error instanceof Error ? error : new Error(String(error));
+  };
+  attachErrorGuard(io.stdout ?? process.stdout, rethrow);
+  attachErrorGuard(io.stderr ?? process.stderr, rethrow);
+}
+
+/**
+ * Guards a child process stdin pipe. Write failures against a dead child are
+ * routine (the CLI exits while a frame is in flight), so they are swallowed;
+ * anything unexpected is logged instead of crashing the host, whose own
+ * `run_failed` event still carries the real cause.
+ */
+export function installBenignChildStdinGuard(
+  stdin: NodeJS.WritableStream | null | undefined,
+): void {
+  attachErrorGuard(stdin, (error) => {
+    const message = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`[harness-host] child stdin error: ${message}\n`);
+  });
 }

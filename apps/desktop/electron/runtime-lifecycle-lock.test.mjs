@@ -8,7 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const mainSourcePath = path.join(__dirname, "main.ts");
 
 test("desktop runtime start and stop are serialized behind lifecycle lock", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
   const lifecycleSection =
     source.match(
       /let runtimeLifecycleChain: Promise<void> = Promise.resolve\(\);[\s\S]*?async function getRuntimeConfig\(\): Promise<RuntimeConfigPayload>/,

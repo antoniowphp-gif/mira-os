@@ -150,6 +150,7 @@ import {
   BrowserWindow,
   Menu,
   Notification,
+  safeStorage,
   Tray,
   clipboard,
   dialog,
@@ -175,7 +176,14 @@ import {
   spawn,
   type ChildProcessWithoutNullStreams,
 } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+  randomUUID,
+  scryptSync,
+} from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -1768,7 +1776,26 @@ interface PackagedDesktopConfig {
   appUpdateEnabled?: boolean;
   macWebAuthnKeychainAccessGroup?: string;
   updateChannel?: string;
+  // ── user-owned secrets (Settings → Integrações) ────────────────────────
+  // Encrypted at rest, never plaintext. `githubToken` holds the
+  // AES-256-GCM envelope; the key lives in the OS credential manager
+  // (safeStorage) when available, otherwise in a machine-local key file.
+  // `githubTokenStorage` records WHICH of the two produced the ciphertext so
+  // a machine that moved from safeStorage to the fallback still decrypts.
+  githubToken?: EncryptedSecret;
+  /** "safeStorage" | "machineKey" | "plain" (plain only when neither worked). */
+  githubTokenStorage?: SecretStorageMode;
 }
+
+/** Auth-encrypted envelope for a user secret persisted inside the user config. */
+interface EncryptedSecret {
+  /** base64(iv[12] || ciphertext || authTag). */
+  payload: string;
+  /** Monotonic counter used only as a sanity check after decrypt. */
+  v: number;
+}
+
+type SecretStorageMode = "safeStorage" | "machineKey" | "plain";
 
 interface ElectronWebAuthnApp {
   configureWebAuthn?: (options: {
@@ -1781,6 +1808,63 @@ interface ElectronWebAuthnApp {
 interface RuntimeLaunchSpec {
   command: string;
   args: string[];
+}
+
+// ── User-level runtime configuration ──────────────────────────────────────
+// A user-owned counterpart to the build-time `miraos-config.json` (resources)
+// that the packaging step bakes in. It lives in the Electron userData dir
+// (%APPDATA%\miraos-local\miraos-config.json on Windows) and is the
+// runtime-writable store the Settings → Integrações modal reads and writes.
+//
+// Precedence for every key it holds (see `configuredRemoteBaseUrl`) is
+// USER > ENV > PACKAGED, so a non-technical operator can point the desktop at
+// an auth/backend host — or supply a GitHub token — without editing .env or
+// setting OS environment variables by hand.
+//
+// Secrets are never written verbatim: they are encrypted before hitting disk
+// (see `encryptSecret` / `decryptSecret`).
+function userDesktopConfigPath(): string {
+  return path.join(
+    app.getPath("appData"),
+    DESKTOP_USER_DATA_DIR,
+    "miraos-config.json",
+  );
+}
+
+function readUserDesktopConfigFile(): PackagedDesktopConfig {
+  const configPath = userDesktopConfigPath();
+  try {
+    if (!existsSync(configPath)) {
+      return {};
+    }
+    return JSON.parse(
+      readFileSync(configPath, "utf-8"),
+    ) as PackagedDesktopConfig;
+  } catch {
+    // A corrupt or half-written file must never brick the app: fall back to
+    // env/packaged config so the desktop still launches.
+    return {};
+  }
+}
+
+function writeUserDesktopConfigFile(config: PackagedDesktopConfig): void {
+  const configPath = userDesktopConfigPath();
+  try {
+    mkdirSync(path.dirname(configPath), { recursive: true });
+    writeFileSync(
+      configPath,
+      `${JSON.stringify(config, null, 2)}
+`,
+      "utf-8",
+    );
+  } catch (error) {
+    console.error("[desktop] Failed to write user config:", error);
+    throw error;
+  }
+}
+
+function loadUserDesktopConfig(): PackagedDesktopConfig {
+  return readUserDesktopConfigFile();
 }
 
 function loadPackagedDesktopConfig(): PackagedDesktopConfig {
@@ -1802,6 +1886,21 @@ function loadPackagedDesktopConfig(): PackagedDesktopConfig {
 }
 
 const packagedDesktopConfig = loadPackagedDesktopConfig();
+const userPackagedDesktopConfig = loadUserDesktopConfig();
+
+// Applies the just-persisted user config to the live process (and the embedded
+// runtime it spawns) so a save takes effect without a full app relaunch.
+// Returns whether the embedded runtime had to be restarted.
+function applyUserDesktopConfig(next: PackagedDesktopConfig): void {
+  AUTH_BASE_URL = configuredRemoteBaseUrl(
+    ["MIRAOS_AUTH_BASE_URL"],
+    packagedDesktopConfig.authBaseUrl,
+    next.authBaseUrl,
+  );
+  // Keep the child-process environment in sync so the NEXT runtime spawn —
+  // and any launcher that inherits process.env — sees the new host.
+  process.env.MIRAOS_AUTH_BASE_URL = AUTH_BASE_URL;
+}
 
 function configuredMacWebAuthnKeychainAccessGroup(): string {
   return (
@@ -1880,9 +1979,14 @@ function internalOverride(envName: string): string {
 function publicRuntimeEnv(envName: string): string {
   return process.env[envName]?.trim() || "";
 }
+// Precedence: internal dev override > env var > user config (app-data) >
+// packaged default. User config is written by the Settings > Integrations
+// modal, so a non-technical user can point the desktop at an auth/backend
+// host without touching .env or OS env vars.
 function configuredRemoteBaseUrl(
   envNames: string[],
   packagedValue?: string,
+  userValue?: string,
 ): string {
   for (const envName of envNames) {
     const value = normalizeBaseUrl(
@@ -1892,14 +1996,18 @@ function configuredRemoteBaseUrl(
       return value;
     }
   }
+  if (userValue) {
+    return normalizeBaseUrl(userValue);
+  }
   if (packagedValue) {
     return normalizeBaseUrl(packagedValue);
   }
   return "";
 }
-const AUTH_BASE_URL = configuredRemoteBaseUrl(
+let AUTH_BASE_URL = configuredRemoteBaseUrl(
   ["MIRAOS_AUTH_BASE_URL"],
   packagedDesktopConfig.authBaseUrl,
+  userPackagedDesktopConfig.authBaseUrl,
 );
 const BACKEND_BASE_URL = configuredRemoteBaseUrl(
   ["MIRAOS_BACKEND_BASE_URL"],
@@ -26586,6 +26694,12 @@ function createMainWindow() {
     void win.loadURL(RESOLVED_DEV_SERVER_URL);
   } else {
     void win.loadFile(path.join(__dirname, "../dist/index.html"));
+  }
+
+  // Dev mode always opens the console so boot stalls (splash/runtime) can be
+  // diagnosed without hunting through menu roles.
+  if (isDev) {
+    win.webContents.openDevTools({ mode: "detach" });
   }
 
   win.on("focus", () => {

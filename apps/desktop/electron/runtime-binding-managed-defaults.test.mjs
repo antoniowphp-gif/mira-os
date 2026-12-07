@@ -8,7 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const mainSourcePath = path.join(__dirname, "main.ts");
 
 test("desktop runtime binding refreshes when managed MiraOS defaults are still missing", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
   const provisionFunction =
     source.match(
       /async function provisionRuntimeBindingForAuthenticatedUser\([\s\S]*?\n}\n\nasync function ensureRuntimeBindingReadyForWorkspaceFlow/,

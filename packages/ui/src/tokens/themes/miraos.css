@@ -59,7 +59,7 @@
 
 /* Dark mode */
 [data-theme="miraos-dark"] {
-  --background: #000000;
+  --background: #080808;
   --foreground: #ededed;
   --card: #0a0a0a;
   --card-foreground: #ededed;

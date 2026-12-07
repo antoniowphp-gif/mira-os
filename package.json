@@ -87,5 +87,8 @@
     "runtime/harness-host",
     "runtime/harnesses",
     "runtime/state-store"
-  ]
+  ],
+  "dependencies": {
+    "better-sqlite3": "^13.2.0"
+  }
 }

@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
+import { installBenignChildStdinGuard } from "./stdio-epipe.js";
+
 /**
  * Live connection test for a harness. Runs the harness's real runner
  * (`run-<id>`) with a tiny throwaway prompt and watches its event stream for a
@@ -144,6 +146,7 @@ export async function testHarnessConnection(opts: {
       });
       return;
     }
+    installBenignChildStdinGuard(child.stdin);
 
     const timer = setTimeout(() => {
       finish({

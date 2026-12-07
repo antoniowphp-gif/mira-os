@@ -6,7 +6,7 @@
 [data-theme="one-dark-pro-dark"],
 [data-theme="gruvbox-dark"],
 [data-theme="vitesse-dark"] {
-  --background: #000000;
+  --background: #080808;
   --foreground: #EDEDED;
   --card: #0A0A0A;
   --card-foreground: #EDEDED;

@@ -240,8 +240,13 @@ async function runFdFindJob(params: {
   signal?: AbortSignal;
 }): Promise<{ absolutePaths: string[]; timedOut: boolean }> {
   return new Promise((resolve, reject) => {
+    const fullPathGlobPattern = path
+      .join(params.searchPath, params.globPattern)
+      .split(path.sep)
+      .join("/");
     const args = [
       "--glob",
+      "--full-path",
       "--color=never",
       "--absolute-path",
       "--max-results",
@@ -255,7 +260,7 @@ async function runFdFindJob(params: {
     }
     // `--` terminates fd flag parsing so a glob pattern / search path that
     // begins with a dash can't be interpreted as an fd option.
-    args.push("--", params.globPattern, params.searchPath);
+    args.push("--", fullPathGlobPattern, params.searchPath);
 
     const child = spawn(params.fdPath, args, { stdio: ["ignore", "pipe", "pipe"] });
     const collectedPaths: string[] = [];

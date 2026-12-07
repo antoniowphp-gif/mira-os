@@ -8,7 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const mainSourcePath = path.join(__dirname, "main.ts");
 
 test("desktop runtime binding keeps the existing binding on any non-forced refresh failure", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
   const refreshSection =
     source.match(
       /function hasRecentTransientRuntimeBindingRefreshFailure[\s\S]*?async function clearRuntimeBindingSecrets/,

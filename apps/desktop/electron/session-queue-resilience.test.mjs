@@ -8,7 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const mainSourcePath = path.join(__dirname, "main.ts");
 
 test("session queue keeps the existing binding when auth session lookup fails transiently", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
   const ensureBindingFunction =
     source.match(
       /async function ensureRuntimeBindingReadyForWorkspaceFlow\([\s\S]*?\n}\n\nfunction nearestPackageJsonDirectory/,
@@ -29,7 +29,7 @@ test("session queue keeps the existing binding when auth session lookup fails tr
 });
 
 test("session queue retries transient runtime post failures with an idempotency key", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
   const queueFunction =
     source.match(
       /async function queueSessionInput\([\s\S]*?\n}\n\nasync function pauseSessionRun/,

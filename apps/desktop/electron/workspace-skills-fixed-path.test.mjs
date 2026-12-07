@@ -8,14 +8,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const mainSourcePath = path.join(__dirname, "main.ts");
 
 test("desktop workspace skill discovery uses fixed skills folder", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
 
   assert.match(source, /const skillsPath = path\.resolve\(workspaceRoot, "skills"\);/);
   assert.doesNotMatch(source, /scope === "skills\.path"/);
 });
 
 test("desktop empty workspace scaffold omits skills.path config", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
 
   const emptyScaffoldMatch = source.match(
     /function renderEmptyWorkspaceYaml\(\) \{[\s\S]*?return \[[\s\S]*?\]\.join\("\\n"\);\n\}/,
