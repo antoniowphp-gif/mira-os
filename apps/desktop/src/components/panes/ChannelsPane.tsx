@@ -40,6 +40,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { ApiAnythingCards } from "./ApiAnythingCards";
 import { ChannelSessionMirror } from "./ChannelSessionMirror";
 import { ChannelBrandIcon, hasChannelBrandIcon } from "@/lib/channelBrandIcon";
 import { remoteApiQuery } from "@/lib/remoteApiQuery";
@@ -713,6 +714,13 @@ export function ChannelsPane({ embedded = false }: { embedded?: boolean }) {
           </div>
         </div>
       )}
+
+      {workspaceId ? (
+        <div className="grid gap-2.5">
+          {sectionLabel("Site connectors")}
+          <ApiAnythingCards />
+        </div>
+      ) : null}
 
       <ConnectTelegramDialog
         onConnected={invalidate}

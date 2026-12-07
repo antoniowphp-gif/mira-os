@@ -2,7 +2,7 @@
   "name": "miraos-local",
   "productName": "MiraOS",
   "private": true,
-  "version": "0.2.4",
+  "version": "0.2.5",
   "repository": {
     "type": "git",
     "url": "https://github.com/antoniowphp-gif/mira-os.git"
@@ -11,8 +11,8 @@
   "scripts": {
     "clean": "node ../scripts/remove-paths.mjs out build",
     "rebuild:native": "node scripts/rebuild-native.mjs",
-    "predev": "node scripts/ensure-app-host.mjs && node scripts/ensure-app-sdk.mjs && node scripts/ensure-runtime-client.mjs && node scripts/ensure-editor.mjs && node scripts/ensure-remote-api.mjs && node scripts/validate-dev-env.mjs && kill-port 5173 && npm run rebuild:native && node scripts/ensure-electron-install.mjs && node scripts/ensure-runtime-bundle.mjs && node scripts/patch-electron-plist.mjs",
-    "prebuild": "node scripts/ensure-app-host.mjs && node scripts/ensure-app-sdk.mjs && node scripts/ensure-runtime-client.mjs && node scripts/ensure-editor.mjs && node scripts/ensure-remote-api.mjs",
+    "predev": "node scripts/ensure-app-host.mjs && node scripts/ensure-app-sdk.mjs && node scripts/ensure-runtime-client.mjs && node scripts/ensure-editor.mjs && node scripts/ensure-remote-api.mjs && node scripts/validate-dev-env.mjs && kill-port 5173 && npm run rebuild:native && node scripts/ensure-electron-install.mjs && node scripts/ensure-runtime-bundle.mjs && node scripts/patch-electron-plist.mjs && node scripts/stage-api-anything.mjs --soft",
+    "prebuild": "node scripts/ensure-app-host.mjs && node scripts/ensure-app-sdk.mjs && node scripts/ensure-runtime-client.mjs && node scripts/ensure-editor.mjs && node scripts/ensure-remote-api.mjs && node scripts/stage-api-anything.mjs",
     "pretypecheck": "node scripts/ensure-app-host.mjs && node scripts/ensure-app-sdk.mjs && node scripts/ensure-runtime-client.mjs && node scripts/ensure-editor.mjs && node scripts/ensure-remote-api.mjs",
     "dev": "node scripts/run-dev.mjs",
     "dev:cp:local": "cross-env MIRAOS_INTERNAL_DEV=1 npm run dev",

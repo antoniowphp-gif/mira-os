@@ -194,6 +194,14 @@ const extraResources = [
     from: "out/miraos-config.json",
     to: "miraos-config.json"
   },
+  {
+    // Bundled api-anything package (staged by scripts/stage-api-anything.mjs):
+    // electron/main.ts launches <resources>/api-anything/node_modules/api-anything
+    // /dist/cli.js with ELECTRON_RUN_AS_NODE, so no system Node/npm is needed.
+    from: "out/api-anything",
+    to: "api-anything",
+    filter: ["node_modules/**/*", "package.json", "package-lock.json"]
+  },
   runtimeArchiveEnabled
     ? {
         from: runtimeArchivePath,

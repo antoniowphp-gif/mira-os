@@ -2660,6 +2660,15 @@ declare global {
 					ownerAppId: string;
 				}[],
 			): Promise<void>;
+			/** Attach/replace or detach the bundled LOCAL api-anything stdio MCP
+			 *  server (Channels › site connectors). Resolves with main's verdict:
+			 *  `ok: false` when the build is missing the bundled CLI. */
+			attachLocalApiAnything(config: {
+				enabled: boolean;
+				sites: string[];
+				allowWrites: boolean;
+				allowLearn: boolean;
+			}): Promise<{ ok: boolean; detail?: string }>;
 		};
 		host: {
 			onOpenChat(listener: (payload: HostOpenChatPayload) => void): () => void;

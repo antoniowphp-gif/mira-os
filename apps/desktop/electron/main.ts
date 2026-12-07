@@ -1,5 +1,11 @@
 // miraos-2026.616.1 bundle cycle: cdhash 1ee72b15 stuck in Apple notary; bump bytes to force fresh ticket.
 import { loadDesktopEnv } from "./desktopEnv";
+import {
+  API_ANYTHING_SERVER_ID,
+  API_ANYTHING_TIMEOUT_MS,
+  buildApiAnythingInvocation,
+  normalizeApiAnythingConfig,
+} from "./api-anything";
 import { applyLoginShellPathToEnv } from "./shell-path";
 import { ensureExtractedWindowsRuntime } from "./runtime-archive";
 import {
@@ -20264,6 +20270,117 @@ async function attachHostedMcpServer(
   }
 }
 
+// ── api-anything (bundled local stdio MCP) ────────────────────────────────────
+// Driven by the Channels page's site-connector cards. The package ships with the
+// app (out/api-anything → resources/api-anything) and runs on Electron's own Node
+// (ELECTRON_RUN_AS_NODE), so the child needs no system Node install and no
+// network fetch. Config is static here: the entry persists in workspace.yaml, so
+// there is nothing to refresh per turn (unlike a hosted server's bearer).
+function resolveApiAnythingCliPath(): string | null {
+  const relative = path.join("node_modules", "api-anything", "dist", "cli.js");
+  const candidates = app.isPackaged
+    ? [path.join(process.resourcesPath, "api-anything", relative)]
+    : [
+        path.join(app.getAppPath(), "out", "api-anything", relative),
+        // Fallback for a plain workspace install (`bun add api-anything`).
+        path.join(app.getAppPath(), "node_modules", "api-anything", "dist", "cli.js"),
+      ];
+  return candidates.find((candidate) => existsSync(candidate)) ?? null;
+}
+
+// Write (or replace) a LOCAL stdio MCP server entry. Local tools are discovered at
+// run time, so no `server.tool` ids are enumerated for it — and stale ones are
+// dropped, since ANY explicit allowlist would filter its tools out before they
+// are known.
+async function writeLocalMcpServerEntry(params: {
+  workspaceId: string;
+  id: string;
+  command: string[];
+  environment: Record<string, string>;
+  timeoutMs: number;
+}): Promise<void> {
+  const workspaceDir = await resolveWorkspaceDir(params.workspaceId);
+  const yamlPath = path.join(workspaceDir, "workspace.yaml");
+  if (!existsSync(yamlPath)) {
+    throw new Error(`workspace.yaml not found for ${params.workspaceId}`);
+  }
+  const data = asYamlRecord(parseYaml(await fs.readFile(yamlPath, "utf-8")));
+  const registry = asYamlRecord(data.mcp_registry);
+  const servers = asYamlRecord(registry.servers);
+  servers[params.id] = {
+    type: "local",
+    command: params.command,
+    enabled: true,
+    timeout_ms: params.timeoutMs,
+    ...(Object.keys(params.environment).length > 0
+      ? { environment: params.environment }
+      : {}),
+  };
+  registry.servers = servers;
+  const allowlist = asYamlRecord(registry.allowlist);
+  if (Array.isArray(allowlist.tool_ids)) {
+    allowlist.tool_ids = allowlist.tool_ids.filter(
+      (toolId) =>
+        typeof toolId === "string" && !toolId.startsWith(`${params.id}.`),
+    );
+    registry.allowlist = allowlist;
+  }
+  data.mcp_registry = registry;
+  await fs.writeFile(
+    yamlPath,
+    `${stringifyYaml(data, { defaultStringType: "QUOTE_DOUBLE" }).trimEnd()}\n`,
+    "utf-8",
+  );
+}
+
+// Apply the renderer's api-anything choices: attach/replace the local server, or
+// detach it entirely when disabled. Returns a verdict so the card section can say
+// "this build is missing the CLI" instead of silently attaching a dead server.
+async function syncApiAnythingServer(
+  raw: unknown,
+): Promise<{ ok: boolean; detail?: string }> {
+  const config = normalizeApiAnythingConfig(raw);
+  try {
+    if (!config.enabled) {
+      await detachCustomMcpServer(ROOT_WORKSPACE_ID, API_ANYTHING_SERVER_ID);
+      return { ok: true };
+    }
+    const cliPath = resolveApiAnythingCliPath();
+    if (!cliPath) {
+      return {
+        ok: false,
+        detail:
+          "The api-anything CLI is missing from this build — reinstall MiraOS.",
+      };
+    }
+    const invocation = buildApiAnythingInvocation({
+      execPath: process.execPath,
+      cliPath,
+      config,
+    });
+    if (!invocation) {
+      return { ok: false, detail: "Invalid api-anything configuration." };
+    }
+    await writeLocalMcpServerEntry({
+      workspaceId: ROOT_WORKSPACE_ID,
+      id: API_ANYTHING_SERVER_ID,
+      command: invocation.command,
+      environment: invocation.environment,
+      timeoutMs: API_ANYTHING_TIMEOUT_MS,
+    });
+    console.log(
+      `[api-anything] attached local server (${config.sites.length} promoted sites)`,
+    );
+    return { ok: true };
+  } catch (err) {
+    console.warn("[api-anything] failed to sync the local server:", err);
+    return {
+      ok: false,
+      detail: err instanceof Error ? err.message : "Request failed.",
+    };
+  }
+}
+
 // Re-attach every installed marketplace MCP before a turn (refreshing the session bearer for
 // hosted servers) — mirrors ensureWebMiraAppMcpAttached. Best-effort + idempotent.
 async function ensureMarketplaceMcpAttached(workspaceId: string): Promise<void> {
@@ -29103,6 +29220,15 @@ app.whenReady().then(async () => {
         : [];
       await syncInstalledMarketplaceMcps(list);
     },
+  );
+  // api-anything site connectors (Channels page): attach/replace or detach the
+  // bundled LOCAL stdio server. The payload is non-secret (site ids + two flags);
+  // nothing leaves the machine. Returns a verdict so the UI can report a build
+  // that is missing the bundled CLI.
+  handleTrustedIpc(
+    "mcpMarketplace:apiAnything",
+    ["main"],
+    async (_event, config: unknown) => syncApiAnythingServer(config),
   );
   handleTrustedIpc(
     "appSurface:setBounds",

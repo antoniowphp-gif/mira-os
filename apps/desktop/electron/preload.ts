@@ -2104,6 +2104,20 @@ contextBridge.exposeInMainWorld("electronAPI", {
 				"mcpMarketplace:syncAppOwned",
 				configs,
 			) as Promise<void>,
+		// api-anything site connectors (Channels page). Attaches/detaches the
+		// bundled LOCAL stdio MCP server; the payload is non-secret site ids plus
+		// two CLI flags. Resolves with main's verdict so the UI can report a build
+		// that is missing the bundled CLI.
+		attachLocalApiAnything: (config: {
+			enabled: boolean;
+			sites: string[];
+			allowWrites: boolean;
+			allowLearn: boolean;
+		}) =>
+			ipcRenderer.invoke("mcpMarketplace:apiAnything", config) as Promise<{
+				ok: boolean;
+				detail?: string;
+			}>,
 	},
 	// Shell-side receiver for the host bridge: main emits HOST_RENDERER_EVENT
 	// after a hosted MiraApp page calls window.__miraosHost.chat.start, having
