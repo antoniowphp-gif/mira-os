@@ -198,9 +198,13 @@ const extraResources = [
     // Bundled api-anything package (staged by scripts/stage-api-anything.mjs):
     // electron/main.ts launches <resources>/api-anything/node_modules/api-anything
     // /dist/cli.js with ELECTRON_RUN_AS_NODE, so no system Node/npm is needed.
-    from: "out/api-anything",
-    to: "api-anything",
-    filter: ["node_modules/**/*", "package.json", "package-lock.json"]
+    // NOTE: `from` is the staged node_modules itself, not `out/api-anything`.
+    // electron-builder's copy filter always rejects a mapping whose source root
+    // contains a top-level `node_modules` entry (fileMatcher/util/filter.js
+    // returns false for relative === "node_modules"), so pointing at the parent
+    // silently ships nothing.
+    from: "out/api-anything/node_modules",
+    to: "api-anything/node_modules"
   },
   runtimeArchiveEnabled
     ? {

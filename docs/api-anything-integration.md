@@ -13,7 +13,7 @@ configurable cards under **Settings › Channels › Site connectors**.
 | Renderer state + IPC | `apps/desktop/src/lib/apiAnything.ts` |
 | Card UI | `apps/desktop/src/components/panes/ApiAnythingCards.tsx` |
 | Electron main (workspace.yaml write) | `apps/desktop/electron/main.ts` (`syncApiAnythingServer`) |
-| Bundled npm package | `apps/desktop/out/api-anything` → `<resources>/api-anything` |
+| Bundled npm package | `apps/desktop/out/api-anything/node_modules` → `<resources>/api-anything/node_modules` |
 
 The catalog is generated from the upstream `sites/*.json` specs:
 
@@ -28,9 +28,9 @@ node scripts/generate-api-anything-catalog.mjs --check  # CI: fail when stale
 ## How it runs
 
 `apps/desktop/scripts/stage-api-anything.mjs` installs the pinned npm package into
-`apps/desktop/out/api-anything` (cached by version). electron-builder copies it to
-`<resources>/api-anything`, and the main process writes a **local** MCP server
-entry into the workspace `workspace.yaml`:
+`apps/desktop/out/api-anything` (cached by version). electron-builder copies the
+staged `node_modules` to `<resources>/api-anything/node_modules`, and the main
+process writes a **local** MCP server entry into the workspace `workspace.yaml`:
 
 ```yaml
 mcp_registry:

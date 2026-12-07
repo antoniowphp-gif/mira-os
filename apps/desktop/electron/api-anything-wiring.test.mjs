@@ -39,7 +39,13 @@ test("preload exposes the api-anything bridge method", async () => {
 
 test("packaged app ships the bundled api-anything package", async () => {
   const builder = await read("electron-builder.config.cjs");
-  assert.match(builder, /from:\s*"out\/api-anything",\s*to:\s*"api-anything"/);
+  // `from` must be the staged node_modules: electron-builder drops a mapping
+  // whose source root has a top-level node_modules entry.
+  assert.match(
+    builder,
+    /from:\s*"out\/api-anything\/node_modules",\s*to:\s*"api-anything\/node_modules"/,
+  );
+  assert.doesNotMatch(builder, /from:\s*"out\/api-anything",\s*to:\s*"api-anything"/);
   const pkg = JSON.parse(await read("package.json"));
   assert.match(pkg.scripts.prebuild, /stage-api-anything\.mjs/);
   assert.match(pkg.scripts.predev, /stage-api-anything\.mjs/);

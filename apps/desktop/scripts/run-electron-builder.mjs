@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -148,10 +149,63 @@ const child = spawn(command, commandArgs, {
   stdio: "inherit"
 });
 
+/**
+ * Fail the build when the staged api-anything package is missing from the
+ * packaged app.
+ *
+ * electron-builder's copy filter silently drops a resource mapping whose source
+ * root contains a top-level `node_modules` entry, so a wrong `from` ships a
+ * build whose api-anything CLI can never be found — and no size change or
+ * warning points at it. Checking the produced app is the only honest evidence.
+ */
+function verifyBundledApiAnything() {
+  const cliParts = ["api-anything", "node_modules", "api-anything", "dist", "cli.js"];
+  const resourceDirs = findPackagedResourceDirs(path.join(desktopRoot, "out"));
+  const packaged = resourceDirs.filter((dir) => existsSync(path.join(dir, "app.asar")));
+  if (packaged.length === 0) {
+    return true;
+  }
+  const missing = packaged.filter((dir) => !existsSync(path.join(dir, ...cliParts)));
+  if (missing.length === 0) {
+    process.stdout.write(
+      `[electron-builder] verified bundled api-anything in ${packaged.length} packaged app(s)\n`,
+    );
+    return true;
+  }
+  for (const dir of missing) {
+    process.stderr.write(
+      `[electron-builder] bundled api-anything is MISSING from ${path.join(dir, ...cliParts)}\n`,
+    );
+  }
+  return false;
+}
+
+function findPackagedResourceDirs(root, depth = 0) {
+  if (depth > 4 || !existsSync(root)) {
+    return [];
+  }
+  const found = [];
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory()) {
+      continue;
+    }
+    const full = path.join(root, entry.name);
+    if (entry.name.toLowerCase() === "resources") {
+      found.push(full);
+      continue;
+    }
+    found.push(...findPackagedResourceDirs(full, depth + 1));
+  }
+  return found;
+}
+
 child.on("exit", (code, signal) => {
   if (signal) {
     process.kill(process.pid, signal);
     return;
+  }
+  if (code === 0 && !verifyBundledApiAnything()) {
+    process.exit(1);
   }
   process.exit(code ?? 1);
 });
