@@ -112,6 +112,24 @@ export const RUNTIME_AGENT_TOOL_DEFINITIONS = [
     policy: "mutate"
   },
   {
+    id: "desktop_snapshot",
+    description:
+      "Capture an accessibility-tree snapshot of a desktop app's UI (Windows/macOS/Linux). Returns role, name, value, state, and stable ref ids (e.g. `@<snapshot_id>:e5`) for every interactive element, so you can target desktop_act without guessing coordinates. Call this FIRST whenever the user asks you to interact with a native app (click a button, fill a form, open a menu, type into a window) — refs go stale after UI changes, so always take a fresh snapshot right before acting. Optional `app` narrows to one application by name; `surface` selects focused window (default), menus, taskbar, system tray, start menu, etc. Works on the desktop host only.",
+    policy: "inspect"
+  },
+  {
+    id: "desktop_act",
+    description:
+      "Perform ONE semantic action on a desktop UI element by ref id from desktop_snapshot (e.g. `@<snapshot_id>:e5`): Click, DoubleClick, RightClick, SetValue, TypeText, PressKey, Scroll, Expand, Collapse, Select, Toggle, Check, Uncheck, Clear, Hover. Actions are accessibility-backed (no mouse telepathy): pass `text` for SetValue/TypeText, `key` is not needed for typing — use TypeText. Prefer headless policy (default) which refuses actions that would steal focus or move the cursor — if a call fails with policy_denied, the element requires focus-changing interaction; say so instead of forcing headed mode. Take a FRESH snapshot before every act; refs from earlier snapshots are rejected as stale. Desktop host only.",
+    policy: "mutate"
+  },
+  {
+    id: "desktop_status",
+    description:
+      "Report desktop-control availability on the current host: whether the native agent-desktop bridge loaded, which library file backs it, and the platform permission state. Call this when desktop_snapshot or desktop_act fails, to distinguish a missing library / ungranted OS permission from a UI problem. Desktop host only.",
+    policy: "inspect"
+  },
+  {
     id: "write_report",
     description:
       "Create an HTML report artifact for the current workspace session, save it under outputs/reports/, and return the created report metadata.",

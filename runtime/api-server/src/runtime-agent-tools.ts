@@ -52,6 +52,20 @@ import { generateWorkspaceVideo } from "./video-generation.js";
 import { searchPublicWeb } from "./native-web-search.js";
 import { killChildProcess, spawnShellCommand } from "./runtime-shell.js";
 import { resolveSubagentExecutionProfile } from "./subagent-model.js";
+import {
+  AGENT_DESKTOP_ACTION_KINDS,
+  AGENT_DESKTOP_POLICIES,
+  AGENT_DESKTOP_SNAPSHOT_SURFACES,
+  AgentDesktopNativeError,
+  agentDesktopNativeAct,
+  agentDesktopNativeAvailability,
+  agentDesktopNativeSnapshot,
+  agentDesktopNativeStatus,
+  agentDesktopNativeVersion,
+  type AgentDesktopActionKind,
+  type AgentDesktopInteractionPolicy,
+  type AgentDesktopSnapshotSurface,
+} from "./agent-desktop-native.js";
 import { resolveProductRuntimeConfig } from "./runtime-config.js";
 import { ssrfSafeFetch } from "./ssrf-guard.js";
 import {
@@ -1452,6 +1466,24 @@ export const RUNTIME_AGENT_TOOL_DEFINITIONS: RuntimeAgentToolDefinition[] = [
     description: runtimeToolBaseDefinition("open_macos_settings").description
   },
   {
+    id: runtimeToolBaseDefinition("desktop_snapshot").id,
+    method: "POST",
+    path: "/api/v1/capabilities/runtime-tools/desktop/snapshot",
+    description: runtimeToolBaseDefinition("desktop_snapshot").description
+  },
+  {
+    id: runtimeToolBaseDefinition("desktop_act").id,
+    method: "POST",
+    path: "/api/v1/capabilities/runtime-tools/desktop/act",
+    description: runtimeToolBaseDefinition("desktop_act").description
+  },
+  {
+    id: runtimeToolBaseDefinition("desktop_status").id,
+    method: "GET",
+    path: "/api/v1/capabilities/runtime-tools/desktop/status",
+    description: runtimeToolBaseDefinition("desktop_status").description
+  },
+  {
     id: runtimeToolBaseDefinition("write_report").id,
     method: "POST",
     path: "/api/v1/capabilities/runtime-tools/reports",
@@ -1650,6 +1682,23 @@ interface SessionInputAttachmentPayload {
 
 function normalizedString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
+}
+
+const DESKTOP_ACTION_LOOKUP: Record<string, AgentDesktopActionKind> = (() => {
+  const lookup: Record<string, AgentDesktopActionKind> = {};
+  for (const kind of Object.keys(AGENT_DESKTOP_ACTION_KINDS) as AgentDesktopActionKind[]) {
+    lookup[kind.toLowerCase()] = kind;
+  }
+  return lookup;
+})();
+
+/** Accepts `Click`, `click`, `double_click`, `double-click`, `Double Click`, … */
+function resolveDesktopActionKind(value: string): AgentDesktopActionKind | null {
+  const key = normalizedString(value).toLowerCase().replace(/[\s_-]+/g, "");
+  if (!key) {
+    return null;
+  }
+  return DESKTOP_ACTION_LOOKUP[key] ?? null;
 }
 
 /**
@@ -6142,6 +6191,169 @@ export class RuntimeAgentToolsService {
       // config unavailable — no bridge, caller falls back to host `open`
     }
     return null;
+  }
+
+  async desktopSnapshot(params: {
+    app?: string | null;
+    surface?: string | null;
+    maxDepth?: number;
+    interactiveOnly?: boolean;
+    compact?: boolean;
+  }): Promise<JsonObject> {
+    const availability = agentDesktopNativeAvailability();
+    if (!availability.available) {
+      throw new RuntimeAgentToolsServiceError(
+        503,
+        "desktop_control_unavailable",
+        availability.reason ?? "Desktop control is not available on this host.",
+      );
+    }
+    const surface = normalizedString(params.surface ?? "") || "focused";
+    if (!Object.prototype.hasOwnProperty.call(AGENT_DESKTOP_SNAPSHOT_SURFACES, surface)) {
+      throw new RuntimeAgentToolsServiceError(
+        400,
+        "invalid_surface",
+        `Unknown snapshot surface '${surface}'. Valid: ${Object.keys(
+          AGENT_DESKTOP_SNAPSHOT_SURFACES,
+        ).join(", ")}.`,
+      );
+    }
+    try {
+      const result = await agentDesktopNativeSnapshot({
+        app: normalizedString(params.app ?? "") || null,
+        surface: surface as AgentDesktopSnapshotSurface,
+        maxDepth: params.maxDepth ?? 8,
+        interactiveOnly: params.interactiveOnly ?? true,
+        compact: params.compact ?? false,
+      });
+      return {
+        snapshot_id: result.snapshotId,
+        app: result.app,
+        window: result.window,
+        ref_count: result.refCount,
+        complete: result.complete,
+        tree: result.tree,
+      } as JsonObject;
+    } catch (error) {
+      throw this.mapDesktopError(error);
+    }
+  }
+
+  async desktopAct(params: {
+    refId: string;
+    action: string;
+    text?: string | null;
+    policy?: string | null;
+    timeoutMs?: number;
+  }): Promise<JsonObject> {
+    const availability = agentDesktopNativeAvailability();
+    if (!availability.available) {
+      throw new RuntimeAgentToolsServiceError(
+        503,
+        "desktop_control_unavailable",
+        availability.reason ?? "Desktop control is not available on this host.",
+      );
+    }
+    const refId = normalizedString(params.refId);
+    if (!refId) {
+      throw new RuntimeAgentToolsServiceError(400, "invalid_ref", "ref_id is required.");
+    }
+    const kind = resolveDesktopActionKind(params.action);
+    if (!kind) {
+      throw new RuntimeAgentToolsServiceError(
+        400,
+        "invalid_action",
+        `Unknown action '${params.action}'. Valid: ${Object.keys(AGENT_DESKTOP_ACTION_KINDS).join(", ")}.`,
+      );
+    }
+    const policy = (normalizedString(params.policy ?? "") || "headless") as AgentDesktopInteractionPolicy;
+    if (!Object.prototype.hasOwnProperty.call(AGENT_DESKTOP_POLICIES, policy)) {
+      throw new RuntimeAgentToolsServiceError(
+        400,
+        "invalid_policy",
+        `Unknown policy '${policy}'. Valid: ${Object.keys(AGENT_DESKTOP_POLICIES).join(", ")}.`,
+      );
+    }
+    try {
+      const result = await agentDesktopNativeAct({
+        refId,
+        action: { kind, text: normalizedString(params.text ?? "") || null },
+        policy,
+        timeoutMs: params.timeoutMs,
+      });
+      return {
+        ok: result.ok,
+        action: result.action,
+        ref_id: result.refId,
+        disposition: result.disposition,
+        steps: result.steps,
+      } as JsonObject;
+    } catch (error) {
+      throw this.mapDesktopError(error);
+    }
+  }
+
+  async desktopStatus(): Promise<JsonObject> {
+    const availability = agentDesktopNativeAvailability();
+    if (!availability.available) {
+      return {
+        available: false,
+        library_path: availability.libraryPath,
+        reason: availability.reason,
+        platform: process.platform,
+        arch: process.arch,
+      } as JsonObject;
+    }
+    try {
+      const status = await agentDesktopNativeStatus();
+      let version: Record<string, unknown> | null = null;
+      try {
+        version = await agentDesktopNativeVersion();
+      } catch {
+        version = null;
+      }
+      return {
+        available: true,
+        library_path: availability.libraryPath,
+        platform: process.platform,
+        arch: process.arch,
+        status,
+        version,
+      } as JsonObject;
+    } catch (error) {
+      throw this.mapDesktopError(error);
+    }
+  }
+
+  private mapDesktopError(error: unknown): RuntimeAgentToolsServiceError {
+    if (error instanceof AgentDesktopNativeError) {
+      const statusCode =
+        error.code === "INVALID_ARGS"
+          ? 400
+          : error.code === "PERM_DENIED" || error.code === "POLICY_DENIED"
+            ? 403
+            : error.code === "PLATFORM_NOT_SUPPORTED"
+              ? 501
+              : error.code === "TIMEOUT"
+                ? 504
+                : error.code === "ELEMENT_NOT_FOUND" ||
+                    error.code === "STALE_REF" ||
+                    error.code === "WINDOW_NOT_FOUND" ||
+                    error.code === "APP_NOT_FOUND" ||
+                    error.code === "SNAPSHOT_NOT_FOUND"
+                  ? 404
+                  : 502;
+      return new RuntimeAgentToolsServiceError(
+        statusCode,
+        `desktop_${error.code.toLowerCase()}`,
+        error.message,
+      );
+    }
+    return new RuntimeAgentToolsServiceError(
+      500,
+      "desktop_control_failed",
+      error instanceof Error ? error.message : String(error),
+    );
   }
 
   async downloadUrl(params: RuntimeAgentToolsDownloadUrlParams): Promise<JsonObject> {

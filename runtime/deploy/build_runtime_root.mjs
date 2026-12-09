@@ -17,6 +17,8 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { stageAgentDesktopFfi } from "../../scripts/stage-agent-desktop-ffi.mjs";
+
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const runtimeRoot = path.resolve(scriptDir, "..");
 const repoRoot = path.resolve(runtimeRoot, "..");
@@ -172,6 +174,7 @@ const STAGED_TRUSTED_DEPENDENCIES = [
   "agent-desktop",
   "better-sqlite3",
   "@napi-rs/canvas",
+  "koffi",
 ];
 
 function rewriteStagedPackageJson(targetPackageJsonPath) {
@@ -307,7 +310,7 @@ function stageSourcePackage(outputRoot, packageDir, outputName) {
   }
 }
 
-export function buildRuntimeRoot(outputRootArg = path.join(repoRoot, "out", "runtime-root")) {
+export async function buildRuntimeRoot(outputRootArg = path.join(repoRoot, "out", "runtime-root")) {
   const outputRoot = path.resolve(outputRootArg);
   const runtimeVersion = resolveRuntimeVersion();
   const metadata = {
@@ -331,6 +334,14 @@ export function buildRuntimeRoot(outputRootArg = path.join(repoRoot, "out", "run
   // (noExternal) build to resolve and inline it.
   stageNodePackage(outputRoot, path.join(runtimeRoot, "channel-gateway"), "channel-gateway");
   stageNodePackage(outputRoot, path.join(runtimeRoot, "api-server"), "api-server");
+  // The agent-desktop cdylib is not part of the npm package; stage it from the
+  // upstream release and place it under api-server/vendor so
+  // agent-desktop-native.ts resolves it beside the compiled dist/.
+  await stageAgentDesktopFfi();
+  copyIfPresent(
+    path.join(repoRoot, "vendor", "agent-desktop-ffi"),
+    path.join(outputRoot, "api-server", "vendor", "agent-desktop-ffi"),
+  );
   copyIfPresent(path.join(scriptDir, "bootstrap"), path.join(outputRoot, "bootstrap"));
 
   writeFileSync(path.join(outputRoot, "metadata.json"), `${JSON.stringify(metadata, null, 2)}\n`);
@@ -343,5 +354,5 @@ function isDirectRun() {
 }
 
 if (isDirectRun()) {
-  buildRuntimeRoot(process.argv[2]);
+  await buildRuntimeRoot(process.argv[2]);
 }

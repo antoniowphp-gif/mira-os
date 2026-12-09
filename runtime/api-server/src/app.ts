@@ -568,6 +568,19 @@ function optionalInteger(value: unknown, defaultValue: number): number {
   return defaultValue;
 }
 
+function booleanOrUndefined(value: unknown): boolean | undefined {
+  if (typeof value === "boolean") {
+    return value;
+  }
+  if (value === "true") {
+    return true;
+  }
+  if (value === "false") {
+    return false;
+  }
+  return undefined;
+}
+
 function appSetupTimeoutMs(): number {
   const rawValue = process.env.HB_APP_SETUP_TIMEOUT_MS ?? process.env.APP_SETUP_TIMEOUT_MS;
   if (typeof rawValue === "string" && rawValue.trim().length > 0) {
@@ -7075,6 +7088,77 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
         return sendError(reply, error.statusCode, error.message);
       }
       return sendError(reply, 400, error instanceof Error ? error.message : "runtime download failed");
+    }
+  });
+
+  app.post("/api/v1/capabilities/runtime-tools/desktop/snapshot", async (request, reply) => {
+    if (!isRecord(request.body)) {
+      return sendError(reply, 400, "request body must be an object");
+    }
+    try {
+      return await runtimeAgentToolsService.desktopSnapshot({
+        app: nullableString(request.body.app) ?? undefined,
+        surface: nullableString(request.body.surface) ?? undefined,
+        maxDepth: hasOwn(request.body, "max_depth")
+          ? optionalInteger(request.body.max_depth, 0) || 8
+          : undefined,
+        interactiveOnly: hasOwn(request.body, "interactive_only")
+          ? booleanOrUndefined(request.body.interactive_only)
+          : undefined,
+        compact: hasOwn(request.body, "compact")
+          ? booleanOrUndefined(request.body.compact)
+          : undefined,
+      });
+    } catch (error) {
+      if (error instanceof RuntimeAgentToolsServiceError) {
+        return sendError(reply, error.statusCode, error.message);
+      }
+      return sendError(
+        reply,
+        500,
+        error instanceof Error ? error.message : "desktop snapshot failed",
+      );
+    }
+  });
+
+  app.post("/api/v1/capabilities/runtime-tools/desktop/act", async (request, reply) => {
+    if (!isRecord(request.body)) {
+      return sendError(reply, 400, "request body must be an object");
+    }
+    try {
+      return await runtimeAgentToolsService.desktopAct({
+        refId: requiredString(request.body.ref_id, "ref_id"),
+        action: requiredString(request.body.action, "action"),
+        text: nullableString(request.body.text) ?? undefined,
+        policy: nullableString(request.body.policy) ?? undefined,
+        timeoutMs: hasOwn(request.body, "timeout_ms")
+          ? optionalInteger(request.body.timeout_ms, 0) || undefined
+          : undefined,
+      });
+    } catch (error) {
+      if (error instanceof RuntimeAgentToolsServiceError) {
+        return sendError(reply, error.statusCode, error.message);
+      }
+      return sendError(
+        reply,
+        500,
+        error instanceof Error ? error.message : "desktop act failed",
+      );
+    }
+  });
+
+  app.get("/api/v1/capabilities/runtime-tools/desktop/status", async (request, reply) => {
+    try {
+      return await runtimeAgentToolsService.desktopStatus();
+    } catch (error) {
+      if (error instanceof RuntimeAgentToolsServiceError) {
+        return sendError(reply, error.statusCode, error.message);
+      }
+      return sendError(
+        reply,
+        500,
+        error instanceof Error ? error.message : "desktop status failed",
+      );
     }
   });
 

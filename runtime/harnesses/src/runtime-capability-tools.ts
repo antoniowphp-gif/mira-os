@@ -835,6 +835,113 @@ function runtimeToolParameters(toolId: RuntimeAgentToolId): Record<string, unkno
         required: ["pane"],
         additionalProperties: false,
       };
+    case "desktop_snapshot":
+      return {
+        type: "object",
+        properties: {
+          app: {
+            type: "string",
+            description:
+              "Optional app name or bundle/executable identifier to scope the tree to one application. Omit to snapshot the focused window.",
+          },
+          surface: literalStringUnion(
+            [
+              "window",
+              "focused",
+              "menu",
+              "menubar",
+              "sheet",
+              "popover",
+              "alert",
+              "desktop",
+              "taskbar",
+              "system_tray",
+              "quick_settings",
+              "notification_center",
+              "toolbar",
+              "dock",
+              "spotlight",
+              "menu_bar_extras",
+              "system_tray_overflow",
+              "start_menu",
+              "action_center",
+            ] as const,
+            "Which UI surface to capture. Defaults to `focused`. Menus, trays, docks and OS surfaces each have their own surface value.",
+          ),
+          max_depth: {
+            type: "integer",
+            description: "Optional maximum tree depth. Omit for the full depth.",
+          },
+          interactive_only: {
+            type: "boolean",
+            description:
+              "When true, only elements that advertise actions are returned. Prefer this on large windows to keep the tree small.",
+          },
+          compact: {
+            type: "boolean",
+            description: "When true, request a reduced tree representation from the desktop layer.",
+          },
+        },
+        additionalProperties: false,
+      };
+    case "desktop_act":
+      return {
+        type: "object",
+        properties: {
+          ref_id: {
+            type: "string",
+            description:
+              "Snapshot-qualified element ref from the most recent desktop_snapshot, e.g. `@<snapshot_id>:e12`. Refs go stale after any UI change — always re-snapshot before acting.",
+          },
+          action: literalStringUnion(
+            [
+              "Click",
+              "DoubleClick",
+              "RightClick",
+              "TripleClick",
+              "SetValue",
+              "SetFocus",
+              "Expand",
+              "Collapse",
+              "Select",
+              "Toggle",
+              "Check",
+              "Uncheck",
+              "Scroll",
+              "ScrollTo",
+              "PressKey",
+              "KeyDown",
+              "KeyUp",
+              "TypeText",
+              "Clear",
+              "Hover",
+              "Drag",
+            ] as const,
+            "Single semantic action to perform on the ref. Pass `text` for SetValue and TypeText. SetFocus and PressKey usually need `policy: focus_fallback` or `headed` because they move window focus; with the default headless policy they return policy_denied instead of stealing focus.",
+          ),
+          text: {
+            type: "string",
+            description: "Text payload for SetValue and TypeText actions. Ignored by the other actions.",
+          },
+          policy: literalStringUnion(
+            ["headless", "focus_fallback", "headed"] as const,
+            "Interaction policy. Defaults to `headless`, which never steals focus; focus_fallback tolerates focus movement; headed takes the foreground.",
+          ),
+          timeout_ms: {
+            type: "integer",
+            description:
+              "Optional per-action timeout in milliseconds. Omit for the default auto-wait; 0 disables auto-wait.",
+          },
+        },
+        required: ["ref_id", "action"],
+        additionalProperties: false,
+      };
+    case "desktop_status":
+      return {
+        type: "object",
+        properties: {},
+        additionalProperties: false,
+      };
     case "write_report":
       return {
         type: "object",

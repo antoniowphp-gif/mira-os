@@ -19,6 +19,9 @@ const RUNTIME_TOOLS_IMAGE_GENERATE_PATH = "/api/v1/capabilities/runtime-tools/im
 const RUNTIME_TOOLS_VIDEO_GENERATE_PATH = "/api/v1/capabilities/runtime-tools/videos/generate";
 const RUNTIME_TOOLS_DOWNLOADS_PATH = "/api/v1/capabilities/runtime-tools/downloads";
 const RUNTIME_TOOLS_MACOS_SETTINGS_PATH = "/api/v1/capabilities/runtime-tools/macos-settings";
+const RUNTIME_TOOLS_DESKTOP_SNAPSHOT_PATH = "/api/v1/capabilities/runtime-tools/desktop/snapshot";
+const RUNTIME_TOOLS_DESKTOP_ACT_PATH = "/api/v1/capabilities/runtime-tools/desktop/act";
+const RUNTIME_TOOLS_DESKTOP_STATUS_PATH = "/api/v1/capabilities/runtime-tools/desktop/status";
 const RUNTIME_TOOLS_REPORTS_PATH = "/api/v1/capabilities/runtime-tools/reports";
 const RUNTIME_TOOLS_SEND_FILE_PATH = "/api/v1/capabilities/runtime-tools/send-file";
 const RUNTIME_TOOLS_WEB_SEARCH_PATH = "/api/v1/capabilities/runtime-tools/web-search";
@@ -410,6 +413,28 @@ function createOpenMacosSettingsBody(toolParams: unknown): Record<string, unknow
   const params = isRecord(toolParams) ? toolParams : {};
   return {
     ...(optionalString(params.pane) ? { pane: optionalString(params.pane) } : {}),
+  };
+}
+
+function createDesktopSnapshotBody(toolParams: unknown): Record<string, unknown> {
+  const params = isRecord(toolParams) ? toolParams : {};
+  return {
+    ...(optionalString(params.app) ? { app: optionalString(params.app) } : {}),
+    ...(optionalString(params.surface) ? { surface: optionalString(params.surface) } : {}),
+    ...(typeof params.max_depth === "number" ? { max_depth: params.max_depth } : {}),
+    ...(typeof params.interactive_only === "boolean" ? { interactive_only: params.interactive_only } : {}),
+    ...(typeof params.compact === "boolean" ? { compact: params.compact } : {}),
+  };
+}
+
+function createDesktopActBody(toolParams: unknown): Record<string, unknown> {
+  const params = isRecord(toolParams) ? toolParams : {};
+  return {
+    ref_id: String(params.ref_id ?? ""),
+    action: String(params.action ?? ""),
+    ...(optionalString(params.text) ? { text: optionalString(params.text) } : {}),
+    ...(optionalString(params.policy) ? { policy: optionalString(params.policy) } : {}),
+    ...(typeof params.timeout_ms === "number" ? { timeout_ms: params.timeout_ms } : {}),
   };
 }
 
@@ -862,6 +887,12 @@ function requestPlan(
       };
     case "open_macos_settings":
       return { method: "POST", requestPath: RUNTIME_TOOLS_MACOS_SETTINGS_PATH, body: createOpenMacosSettingsBody(toolParams) };
+    case "desktop_snapshot":
+      return { method: "POST", requestPath: RUNTIME_TOOLS_DESKTOP_SNAPSHOT_PATH, body: createDesktopSnapshotBody(toolParams) };
+    case "desktop_act":
+      return { method: "POST", requestPath: RUNTIME_TOOLS_DESKTOP_ACT_PATH, body: createDesktopActBody(toolParams) };
+    case "desktop_status":
+      return { method: "GET", requestPath: RUNTIME_TOOLS_DESKTOP_STATUS_PATH };
     case "write_report":
       return { method: "POST", requestPath: RUNTIME_TOOLS_REPORTS_PATH, body: createWriteReportBody(toolParams) };
     case "web_search":

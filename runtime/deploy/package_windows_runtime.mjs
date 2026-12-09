@@ -261,7 +261,7 @@ export async function packageWindowsRuntime(
         }
       });
     } else {
-      buildRuntimeRoot(runtimeStagingRoot);
+      await buildRuntimeRoot(runtimeStagingRoot);
     }
 
     // Windows keeps transient handles on freshly written files (AV scan, a
