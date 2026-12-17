@@ -15,9 +15,33 @@ import { useWorkspaceSelection } from "@/lib/workspaceSelection";
  *  - Otherwise (focused but different workspace) → surface as in-app toast.
  */
 
-const POLL_INTERVAL_MS = 3000;
+const POLL_INTERVAL_MS = 5000;
 const MAX_TOAST_NOTIFICATIONS = 4;
 const NATIVE_NOTIFICATION_RETRY_WINDOW_MS = 15_000;
+const HANDLED_NOTIFICATION_CAP = 400;
+
+function sameToastList(
+  left: RuntimeNotificationRecordPayload[],
+  right: RuntimeNotificationRecordPayload[],
+): boolean {
+  if (left === right) return true;
+  if (left.length !== right.length) return false;
+  for (let index = 0; index < left.length; index += 1) {
+    const a = left[index];
+    const b = right[index];
+    if (
+      a?.id !== b?.id ||
+      a?.state !== b?.state ||
+      a?.title !== b?.title ||
+      a?.message !== b?.message ||
+      a?.created_at !== b?.created_at ||
+      a?.workspace_id !== b?.workspace_id
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
 
 function notificationMetadataString(
   notification: RuntimeNotificationRecordPayload,
@@ -240,7 +264,24 @@ export function useShellNotifications(): UseShellNotificationsResult {
 
         const visible = toasts.slice(0, MAX_TOAST_NOTIFICATIONS);
         byIdRef.current = new Map(visible.map((item) => [item.id, item]));
-        setNotifications(visible);
+        setNotifications((current) =>
+          sameToastList(current, visible) ? current : visible,
+        );
+        // Prune bookkeeping so long-running sessions don't retain every
+        // notification id they have ever routed.
+        if (handledIdsRef.current.size > HANDLED_NOTIFICATION_CAP) {
+          handledIdsRef.current = new Set(
+            Array.from(handledIdsRef.current).slice(-HANDLED_NOTIFICATION_CAP / 2),
+          );
+        }
+        if (nativeAttemptedAtRef.current.size > HANDLED_NOTIFICATION_CAP) {
+          const cutoff = Date.now() - NATIVE_NOTIFICATION_RETRY_WINDOW_MS * 4;
+          for (const [id, at] of nativeAttemptedAtRef.current) {
+            if (at < cutoff) {
+              nativeAttemptedAtRef.current.delete(id);
+            }
+          }
+        }
       } catch {
         // Transient API failures are non-fatal — next tick reconciles.
       }

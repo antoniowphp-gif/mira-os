@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   buildSshConnectOptions,
   describeSshError,
+  parseLsOutput,
   resolveRemotePath,
 } from "./remote-ssh-session.js";
 
@@ -110,4 +111,58 @@ test("auth failures read as guidance, not as raw ssh2 internals", () => {
 test("an unrecognised error keeps its own message rather than being swallowed", () => {
   assert.equal(describeSshError(new Error("something odd")), "something odd");
   assert.equal(describeSshError(undefined), "SSH connection failed.");
+});
+
+test("an SFTP subsystem refusal explains what to enable instead of leaking ssh2 internals", () => {
+  // This is the exact wording ssh2 raises when the server refuses "sftp".
+  const message = describeSshError(
+    new Error("Received exit code 1 while establishing SFTP session"),
+  );
+  assert.match(message, /refused the SFTP subsystem/i);
+  assert.match(message, /Subsystem sftp/i);
+  assert.doesNotMatch(message, /exit code/);
+});
+
+test("parseLsOutput reads stat fields and keeps dotfiles, kinds, and sizes", () => {
+  const entries = parseLsOutput(
+    [
+      "directory|4096|1797176368|/home/u/etc",
+      "regular file|141|1765620361|/home/u/.bash_profile",
+      "symbolic link|12|1765620361|/home/u/current",
+    ].join("\n"),
+    "/home/u",
+  );
+
+  assert.deepEqual(
+    entries.map((entry) => [entry.name, entry.isDirectory, entry.size]),
+    [
+      // Directories sort first, matching the SFTP path the caller replaces.
+      ["etc", true, 4096],
+      [".bash_profile", false, 141],
+      ["current", false, 12],
+    ],
+  );
+  // A directory of the same name must not sort above these; the mtime is kept.
+  assert.equal(entries[1].path, "/home/u/.bash_profile");
+  assert.equal(
+    entries[0].modifiedAt,
+    new Date(1797176368 * 1000).toISOString(),
+  );
+});
+
+test("parseLsOutput skips '.' and '..' and survives non-numeric fields", () => {
+  const entries = parseLsOutput(
+    [
+      "directory|0|0|/home/u/.",
+      "directory|0|0|/home/u/..",
+      "directory|-|not-a-number|/home/u/odd",
+    ].join("\n"),
+    "/home/u",
+  );
+  assert.deepEqual(
+    entries.map((entry) => entry.name),
+    ["odd"],
+  );
+  assert.equal(entries[0].size, 0);
+  assert.equal(entries[0].modifiedAt, null);
 });

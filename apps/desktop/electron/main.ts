@@ -26813,9 +26813,10 @@ function createMainWindow() {
     void win.loadFile(path.join(__dirname, "../dist/index.html"));
   }
 
-  // Dev mode always opens the console so boot stalls (splash/runtime) can be
-  // diagnosed without hunting through menu roles.
-  if (isDev) {
+  // Detached DevTools spawn a second renderer process (~200MB) that sits in
+  // the background for the whole session. They are now opt-in for debugging:
+  // set MIRAOS_OPEN_DEVTOOLS=1 or use the app menu's Developer Tools item.
+  if (isDev && process.env.MIRAOS_OPEN_DEVTOOLS === "1") {
     win.webContents.openDevTools({ mode: "detach" });
   }
 

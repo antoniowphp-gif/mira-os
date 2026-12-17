@@ -11,6 +11,15 @@ const POLL_INTERVAL_MS = 5_000;
 const POLL_INTERVAL_SLOW_MS = 30_000;
 const POLL_INTERVAL_MEDIUM_MS = 15_000;
 
+function sameSerializedValue(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  try {
+    return JSON.stringify(left) === JSON.stringify(right);
+  } catch {
+    return false;
+  }
+}
+
 // OS-clutter files that should never surface in user-facing lists. Filter
 // defensively at the consumer boundary because they can sneak in through
 // runtime sync paths that pre-date the renderer-side dotfile guards in
@@ -57,7 +66,13 @@ export function useWorkspaceSkills(workspaceId: string | null) {
       try {
         const response =
           await window.electronAPI.workspace.listSkills(workspaceId);
-        if (!cancelled) setSkills(response.skills);
+        if (!cancelled) {
+          setSkills((current) =>
+            sameSerializedValue(current, response.skills)
+              ? current
+              : response.skills,
+          );
+        }
       } catch {
         // tolerate transient errors — sidebar count just stays at last known
       }
@@ -66,7 +81,9 @@ export function useWorkspaceSkills(workspaceId: string | null) {
     // Skills change rarely (user edits SKILL.md). 30s is generous enough
     // to absorb workspace.yaml writes without burning IPC every 5s for
     // the sidebar count badge.
-    const timer = window.setInterval(load, POLL_INTERVAL_SLOW_MS);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, POLL_INTERVAL_SLOW_MS);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
@@ -95,14 +112,22 @@ export function useWorkspaceOutputFolders(workspaceId: string | null) {
       try {
         const response =
           await window.electronAPI.workspace.listOutputFolders(workspaceId);
-        if (!cancelled) setFolders(response.items ?? []);
+        if (!cancelled) {
+          setFolders((current) =>
+            sameSerializedValue(current, response.items ?? [])
+              ? current
+              : (response.items ?? []),
+          );
+        }
       } catch {
         // tolerate transient errors
       }
     };
     void load();
     // Output folders are user-created and change slowly.
-    const timer = window.setInterval(load, POLL_INTERVAL_MEDIUM_MS);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, POLL_INTERVAL_MEDIUM_MS);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
@@ -151,13 +176,17 @@ export function useWorkspaceArtifacts(
             !isOsClutterPath(item.file_path) &&
             !isAbsoluteOutputPath(item.file_path),
         );
-        setOutputs(cleaned);
+        setOutputs((current) =>
+          sameSerializedValue(current, cleaned) ? current : cleaned,
+        );
       } catch {
         // tolerate transient errors — sidebar stays at last known list
       }
     };
     void load();
-    const timer = window.setInterval(load, POLL_INTERVAL_MS);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, POLL_INTERVAL_MS);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
@@ -231,7 +260,9 @@ export function useWorkspaceCronjobs(workspaceId: string | null) {
     void load();
     // Cronjobs are added / edited at human pace; 15s keeps the
     // automations list responsive without flooding IPC.
-    const timer = window.setInterval(load, POLL_INTERVAL_MEDIUM_MS);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, POLL_INTERVAL_MEDIUM_MS);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
@@ -326,8 +357,13 @@ export function useWorkspaceMainSessions(
       return;
     }
     let cancelled = false;
+    let loadedOnce = false;
     const load = async () => {
-      setIsLoading(true);
+      // Only show the loading state for the initial fetch; toggling it on
+      // every 5s poll re-rendered every sidebar consumer twice per tick.
+      if (!loadedOnce) {
+        setIsLoading(true);
+      }
       try {
         const response = await window.electronAPI.workspace.listMainSessions(
           workspaceId,
@@ -341,13 +377,16 @@ export function useWorkspaceMainSessions(
       } catch {
         // tolerate transient fetch failures
       } finally {
-        if (!cancelled) {
+        if (!cancelled && !loadedOnce) {
+          loadedOnce = true;
           setIsLoading(false);
         }
       }
     };
     void load();
-    const timer = window.setInterval(load, POLL_INTERVAL_MS);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, POLL_INTERVAL_MS);
 
     // One reload is enough: the session is titled at creation now, so it is
     // listable by the time this fires. The staggered follow-ups that used to be
@@ -433,8 +472,11 @@ export function useWorkspaceProjects(workspaceId: string | null) {
       return;
     }
     let cancelled = false;
+    let loadedOnce = false;
     const load = async () => {
-      setIsLoading(true);
+      if (!loadedOnce) {
+        setIsLoading(true);
+      }
       try {
         const response =
           await window.electronAPI.workspace.listProjects(workspaceId);
@@ -449,13 +491,16 @@ export function useWorkspaceProjects(workspaceId: string | null) {
       } catch {
         // tolerate transient fetch failures
       } finally {
-        if (!cancelled) {
+        if (!cancelled && !loadedOnce) {
+          loadedOnce = true;
           setIsLoading(false);
         }
       }
     };
     void load();
-    const timer = window.setInterval(load, POLL_INTERVAL_MS);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, POLL_INTERVAL_MS);
     return () => {
       cancelled = true;
       window.clearInterval(timer);

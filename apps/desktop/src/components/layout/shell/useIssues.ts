@@ -4,6 +4,15 @@ export interface SidebarIssueListItem {
   issue: IssueRecordPayload;
 }
 
+function sameSerializedValue(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  try {
+    return JSON.stringify(left) === JSON.stringify(right);
+  } catch {
+    return false;
+  }
+}
+
 export function useIssueWorkspaceData(workspaceId: string | null) {
   const [issues, setIssues] = useState<IssueRecordPayload[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -21,13 +30,17 @@ export function useIssueWorkspaceData(workspaceId: string | null) {
       try {
         const issueResponse = await window.electronAPI.workspace.listIssues(workspaceId);
         if (signal.cancelled) return;
-        setIssues(issueResponse.issues);
-        setStatusMessage("");
+        setIssues((current) =>
+          sameSerializedValue(current, issueResponse.issues)
+            ? current
+            : issueResponse.issues,
+        );
+        setStatusMessage((current) => (current === "" ? current : ""));
       } catch (error) {
         if (!signal.cancelled) {
-          setStatusMessage(
-            error instanceof Error ? error.message : "Failed to load issues",
-          );
+          const message =
+            error instanceof Error ? error.message : "Failed to load issues";
+          setStatusMessage((current) => (current === message ? current : message));
         }
       } finally {
         if (!signal.cancelled) {
@@ -53,7 +66,9 @@ export function useIssueWorkspaceData(workspaceId: string | null) {
     setIsLoading(true);
     void refresh(signal);
     const timer = window.setInterval(() => {
-      setIsLoading(true);
+      if (document.visibilityState !== "visible") {
+        return;
+      }
       void refresh(signal);
     }, 5000);
 

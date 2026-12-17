@@ -43,12 +43,40 @@ type LiveSession = {
   info: RemoteSshSessionInfo;
   sftp: SFTPWrapper | null;
   sftpPending: Promise<SFTPWrapper> | null;
+  sftpUnavailable: boolean;
   closed: boolean;
 };
 
 type RemoteSshSessionChangeListener = (
   session: RemoteSshSessionInfo,
 ) => void;
+
+/**
+ * Turns ssh2's error into something a user can act on. Auth failures in
+ * particular arrive as a bare "All configured authentication methods failed",
+ * which reads like a bug rather than a wrong password.
+ */
+/**
+ * fsutil-style parsing helper.
+ *
+ * `ls -la` output:
+ *   drwxr-xr-x  4 user group  4096 Jan  1 12:00 name
+ * `find -printf '%y|%p|%s|%T@'` output:
+ *   d|/home/user/docs|4096|1735689600.0000000000
+ *
+ * Both are covered so the fallback works on busybox (where `ls` has no `--`)
+ * and on hosts where `ls -la` is refused entirely.
+ */
+const SFTP_UNAVAILABLE_MESSAGE =
+  "The SSH server refused the SFTP subsystem, so file browsing over SFTP is unavailable on this host. Ask the administrator to enable it in sshd_config (\"Subsystem sftp /usr/lib/openssh/sftp-server\"). Directory listing falls back to shell commands where the server allows them.";
+
+/**
+ * `ls -la` prints an unanchored, right-padded mtime ("Dec 13 11:58"). Matching
+ * it as a unit lets us slice the name off the tail without counting columns,
+ * which matters because owner/group can be numeric IDs (cPanel jailshells)
+ * with collapsed padding.
+ */
+const LS_MTIME_TOKEN = /([A-Z][a-z]{2} +\d{1,2} +\d{2}:\d{2})\s/;
 
 /**
  * Turns ssh2's error into something a user can act on. Auth failures in
@@ -82,6 +110,12 @@ export function describeSshError(error: unknown): string {
   if (source?.code === "EHOSTUNREACH" || source?.code === "ENETUNREACH") {
     return "Host unreachable. Check the network route.";
   }
+  if (
+    lower.includes("establishing sftp session") ||
+    /received exit code \d+/.test(lower)
+  ) {
+    return SFTP_UNAVAILABLE_MESSAGE;
+  }
   if (lower.includes("keepalive") || lower.includes("not connected")) {
     return "The connection dropped. Reconnect to continue.";
   }
@@ -97,6 +131,102 @@ function expandHome(input: string): string {
     return path.join(os.homedir(), trimmed.slice(2));
   }
   return trimmed;
+}
+
+/**
+ * fsutil-style parsing helper.
+ *
+ * `ls -la` output:
+ *   drwxr-xr-x  4 user group  4096 Jan  1 12:00 name
+ * `find -printf '%y|%p|%s|%T@'` output:
+ *   d|/home/user/docs|4096|1735689600.0000000000
+ *
+ * Both are covered so the fallback works on busybox (where `ls` has no `--`)
+ * and on hosts where `ls -la` is refused entirely.
+ */
+export function parseLsOutput(
+  output: string,
+  target: string,
+): RemoteSshDirectoryEntry[] {
+  const base = target.replace(/\/+$/, "");
+  const entries: RemoteSshDirectoryEntry[] = [];
+
+  for (const rawLine of output.split("\n")) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("total ")) {
+      continue;
+    }
+
+    if (line.includes("|")) {
+      // stat: "%F|%s|%Y|%n" — e.g. "directory|4096|1765620000|/home/u/docs"
+      // find: "%y|%p|%s|%T@" — e.g. "d|/home/u/docs|4096|1765620000.0"
+      // Both carry type, size, mtime, path; only the column order differs, so
+      // decide by whether the first field is a full "%F" word or a single
+      // `%y` character.
+      const fields = line.split("|");
+      const looksLikeStat = fields.length >= 4 && fields[0].length > 1;
+      const [typeField, sizeField, mtimeField, pathField] = looksLikeStat
+        ? [fields[0], fields[1], fields[2], fields[3]]
+        : [fields[0], fields[2], fields[3], fields[1]];
+      const name = pathField?.split("/").pop();
+      if (!typeField || !name || name === "." || name === "..") {
+        continue;
+      }
+      const seconds = Number(mtimeField?.split(".")[0]);
+      entries.push({
+        name,
+        path: `${base}/${name}`,
+        isDirectory: /^d/.test(typeField),
+        size: Number.isFinite(Number(sizeField)) ? Number(sizeField) : 0,
+        modifiedAt: Number.isFinite(seconds)
+          ? new Date(seconds * 1000).toISOString()
+          : null,
+      });
+      continue;
+    }
+
+    // Skip the leading "total N" line and anything without a mode string.
+    const match = /^([dlbcps-])([rwxst-]{9})\s/.exec(line);
+    if (!match) {
+      continue;
+    }
+    const mode = `${match[1]}${match[2]}`;
+    // The regex only eats one whitespace, so the remainder can start with the
+    // column padding (" 1   3469 ...") — otherwise the first split token is
+    // an empty string and every field shifts left.
+    const rest = line.slice(match[0].length).trimStart();
+    // Anchor on the date instead of counting columns: owner and group may be
+    // names, or numeric IDs that cPanel jailshells print with collapsed
+    // padding. Everything after the mtime must be the (space-containing) name.
+    if (!LS_MTIME_TOKEN.test(rest)) {
+      continue;
+    }
+    const sizeToken = rest.split(/\s+/)[1];
+    const matchedDate = LS_MTIME_TOKEN.exec(rest);
+    if (!matchedDate) {
+      continue;
+    }
+    const parsedTime = Date.parse(`${matchedDate[1]} UTC`);
+    const size = Number(sizeToken);
+    const name = rest.slice(matchedDate.index + matchedDate[0].length).trim();
+
+    entries.push({
+      name,
+      path: `${base}/${name}`,
+      isDirectory: mode.startsWith("d"),
+      size: Number.isFinite(size) ? size : 0,
+      modifiedAt: Number.isNaN(parsedTime)
+        ? null
+        : new Date(parsedTime).toISOString(),
+    });
+  }
+
+  return entries.sort((left, right) => {
+    if (left.isDirectory !== right.isDirectory) {
+      return left.isDirectory ? -1 : 1;
+    }
+    return left.name.localeCompare(right.name);
+  });
 }
 
 function quoteRemotePath(value: string): string {
@@ -233,6 +363,7 @@ export class RemoteSshSessionManager {
       info,
       sftp: null,
       sftpPending: null,
+      sftpUnavailable: false,
       closed: false,
     };
     this.sessions.set(config.sessionId, live);
@@ -304,6 +435,7 @@ export class RemoteSshSessionManager {
     session.info.state = "closed";
     session.sftp = null;
     session.sftpPending = null;
+    session.sftpUnavailable = false;
     this.sessions.delete(sessionId);
     this.emitSessionChange(session.info);
     try {
@@ -391,6 +523,11 @@ export class RemoteSshSessionManager {
     if (session.sftp) {
       return session.sftp;
     }
+    // A server that refused the subsystem once will refuse it again; failing
+    // fast keeps the renderer from paying a round-trip per file operation.
+    if (session.sftpUnavailable) {
+      throw new Error(SFTP_UNAVAILABLE_MESSAGE);
+    }
     if (session.sftpPending) {
       return session.sftpPending;
     }
@@ -398,6 +535,7 @@ export class RemoteSshSessionManager {
       session.client.sftp((error, sftp) => {
         session.sftpPending = null;
         if (error) {
+          session.sftpUnavailable = true;
           reject(new Error(describeSshError(error)));
           return;
         }
@@ -420,15 +558,40 @@ export class RemoteSshSessionManager {
     const home = session.info.homeDir ?? "/";
     const target = resolveRemotePath(home, remotePath);
 
-    const sftp = await this.openSftp(session);
+    const sftp = await this.openSftpOrNull(session);
+    const entries = sftp
+      ? await this.listDirectoryViaSftp(sftp, target)
+      : await this.listDirectoryViaShell(this, sessionId, target);
 
+    const parentPath =
+      target === "/" ? null : path.posix.dirname(target) || "/";
+
+    return { path: target, parentPath, entries };
+  }
+
+  /**
+   * SFTP is preferred (atomic, no parsing), but hosts that disable the
+   * subsystem still let you browse through shell commands.
+   */
+  private async openSftpOrNull(
+    session: LiveSession,
+  ): Promise<SFTPWrapper | null> {
+    try {
+      return await this.openSftp(session);
+    } catch {
+      return null;
+    }
+  }
+
+  private async listDirectoryViaSftp(
+    sftp: SFTPWrapper,
+    target: string,
+  ): Promise<RemoteSshDirectoryEntry[]> {
     const rows = await new Promise<FileEntryWithStats[]>((resolve, reject) => {
       sftp.readdir(target, (error, list) => {
         if (error) {
           reject(
-            new Error(
-              `Could not open ${target}: ${describeSshError(error)}`,
-            ),
+            new Error(`Could not open ${target}: ${describeSshError(error)}`),
           );
           return;
         }
@@ -436,7 +599,7 @@ export class RemoteSshSessionManager {
       });
     });
 
-    const entries: RemoteSshDirectoryEntry[] = rows
+    return rows
       .filter((row) => row.filename !== "." && row.filename !== "..")
       .map((row) => {
         const attrs = row.attrs;
@@ -445,7 +608,7 @@ export class RemoteSshSessionManager {
         return {
           name: row.filename,
           path: `${target.replace(/\/+$/, "")}/${row.filename}`,
-          isDirectory: row.attrs.isDirectory(),
+          isDirectory: attrs.isDirectory(),
           size: typeof attrs.size === "number" ? attrs.size : 0,
           modifiedAt:
             modifiedSeconds === null
@@ -459,11 +622,42 @@ export class RemoteSshSessionManager {
         }
         return left.name.localeCompare(right.name);
       });
+  }
 
-    const parentPath =
-      target === "/" ? null : path.posix.dirname(target) || "/";
-
-    return { path: target, parentPath, entries };
+  /**
+   * Fallback for servers without an `sftp` subsystem: `ls -la` gives us the
+   * same fields, one entry per line. `find` covers the case where `ls` is only
+   * a shell builtin with no flags.
+   */
+  private async listDirectoryViaShell(
+    manager: RemoteSshSessionManager,
+    sessionId: string,
+    target: string,
+  ): Promise<RemoteSshDirectoryEntry[]> {
+    // `ls -la` parsing is a trap: owner/group can be numeric IDs (cPanel
+    // jailshells) or names with spaces, and it omits the year. `stat` gives
+    // exact fields, one per line, so no column guessing is involved.
+    const script =
+      `d=${quoteRemotePath(target)}; ` +
+      `if stat -c '%F|%s|%Y|%n' -- $d/* $d/.[!.]* $d/..?* >/dev/null 2>&1; then ` +
+      `stat -c '%F|%s|%Y|%n' -- $d/* $d/.[!.]* $d/..?* 2>/dev/null; ` +
+      `elif stat -c '%F|%s|%Y|%n' $d/* $d/.[!.]* $d/..?* >/dev/null 2>&1; then ` +
+      `stat -c '%F|%s|%Y|%n' $d/* $d/.[!.]* $d/..?* 2>/dev/null; ` +
+      `else ` +
+      `find $d -mindepth 1 -maxdepth 1 -printf '%y|%p|%s|%T@\\n' 2>/dev/null; ` +
+      `fi`;
+    const result = await manager.exec(sessionId, script);
+    if (result.exitCode !== null && result.exitCode !== 0) {
+      throw new Error(
+        `Could not open ${target}: ${result.stderr.trim() || SFTP_UNAVAILABLE_MESSAGE}`,
+      );
+    }
+    if (!result.stdout.trim()) {
+      throw new Error(
+        `Could not open ${target}: ${result.stderr.trim() || SFTP_UNAVAILABLE_MESSAGE}`,
+      );
+    }
+    return parseLsOutput(result.stdout, target);
   }
 
   async exists(sessionId: string, remotePath: string): Promise<boolean> {

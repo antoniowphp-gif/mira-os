@@ -379,10 +379,26 @@ export function WorkspaceDesktopProvider({ children }: { children: ReactNode }) 
       workspaceStatus !== "error" &&
       workspaceStatus !== "deleted";
 
-    setInstalledApps(hydratedApps);
+    // This runs on a 3s poll. Keeping prior references when the payload is
+    // identical stops every consumer of the workspace context re-rendering
+    // three times a minute for no change.
+    setInstalledApps((current) => {
+      if (current.length !== hydratedApps.length) return hydratedApps;
+      for (let index = 0; index < current.length; index += 1) {
+        if (JSON.stringify(current[index]) !== JSON.stringify(hydratedApps[index])) {
+          return hydratedApps;
+        }
+      }
+      return current;
+    });
     setWorkspaceLifecycleWorkspaceId(lifecycle.workspace.id);
     setWorkspaceAppsReadyState(noAppsRequireStartup || lifecycle.ready);
-    setWorkspaceBlockingReasonState(noAppsRequireStartup ? "" : (lifecycle.phase_detail || lifecycle.reason || "").trim());
+    const nextBlockingReason = noAppsRequireStartup
+      ? ""
+      : (lifecycle.phase_detail || lifecycle.reason || "").trim();
+    setWorkspaceBlockingReasonState((current) =>
+      current === nextBlockingReason ? current : nextBlockingReason,
+    );
     upsertWorkspaceRecord(lifecycle.workspace);
   }
 
@@ -392,9 +408,13 @@ export function WorkspaceDesktopProvider({ children }: { children: ReactNode }) 
       if (existingIndex === -1) {
         return [nextWorkspace, ...current];
       }
+      const existing = current[existingIndex];
+      const merged = { ...existing, ...nextWorkspace };
+      if (existing && JSON.stringify(existing) === JSON.stringify(merged)) {
+        return current;
+      }
       const next = [...current];
-      const existing = next[existingIndex];
-      next[existingIndex] = { ...existing, ...nextWorkspace };
+      next[existingIndex] = merged;
       return next;
     });
   }
@@ -1091,6 +1111,9 @@ export function WorkspaceDesktopProvider({ children }: { children: ReactNode }) 
 
     let cancelled = false;
     const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") {
+        return;
+      }
       void window.electronAPI.workspace
         .getWorkspaceLifecycle(selectedWorkspaceId)
         .then((response) => {
@@ -1099,7 +1122,7 @@ export function WorkspaceDesktopProvider({ children }: { children: ReactNode }) 
           }
         })
         .catch(() => undefined);
-    }, 3000);
+    }, 5000);
 
     return () => {
       cancelled = true;

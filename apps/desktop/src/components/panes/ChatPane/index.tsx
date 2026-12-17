@@ -14,7 +14,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal, flushSync } from "react-dom";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -1687,6 +1687,35 @@ function mergeUniqueByKey<T>(
     merged.set(key, item);
   }
   return Array.from(merged.values());
+}
+
+function sameSerializedValue(left: unknown, right: unknown): boolean {
+  if (left === right) {
+    return true;
+  }
+  try {
+    return JSON.stringify(left) === JSON.stringify(right);
+  } catch {
+    return false;
+  }
+}
+
+function sameStringList(
+  left: readonly string[],
+  right: readonly string[],
+): boolean {
+  if (left === right) {
+    return true;
+  }
+  if (left.length !== right.length) {
+    return false;
+  }
+  for (let index = 0; index < left.length; index += 1) {
+    if (left[index] !== right[index]) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function mergeSessionOutputEvents(
@@ -4096,7 +4125,19 @@ export function ChatPane({
   // Snap through very large backlogs (resume replay / paste / huge burst)
   // instead of animating through thousands of chars.
   const LIVE_REVEAL_JUMP_THRESHOLD = 600;
+  // Cap live text repaints at ~30fps instead of every animation frame; the
+  // reveal loop still updates timing on the skipped frames without paying a
+  // full ChatPane re-render each 16ms tick while text streams.
+  const LIVE_REVEAL_MIN_FRAME_MS = 33;
+  // Providers emit thinking_delta per token. Rendering each delta
+  // synchronously (flushSync) blocked the main thread through long thinking
+  // phases, so deltas are buffered and flushed in short batches instead.
+  const LIVE_THINKING_FLUSH_INTERVAL_MS = 80;
   const liveExecutionItemsRef = useRef<ChatExecutionTimelineItem[]>([]);
+  const pendingThinkingDeltasRef = useRef<
+    { delta: string; order: number }[]
+  >([]);
+  const pendingThinkingFlushTimerRef = useRef<number | null>(null);
   const historyViewportGenerationRef = useRef(0);
   const skeletonMinDisplayTimeoutRef = useRef<number | null>(null);
   const skeletonStartedAtRef = useRef(0);
@@ -4405,6 +4446,8 @@ export function ChatPane({
 
   function resetLiveTurn() {
     cancelLiveAssistantFlush();
+    cancelPendingThinkingFlush();
+    pendingThinkingDeltasRef.current = [];
     liveAssistantSegmentsRef.current = [];
     liveAssistantTextRef.current = "";
     liveAssistantRevealedRef.current = 0;
@@ -4907,7 +4950,11 @@ export function ChatPane({
           outputEvents: artifacts.outputEvents,
           outputs: artifacts.outputs,
         });
-        while (cache.size > 24) {
+        // The cached payload holds every output event for the session; keeping
+        // 24 of them (hundreds of MB once parsed) was a large part of the
+        // renderer's memory footprint. Three recent sessions are enough for
+        // instant back-and-forth switching.
+        while (cache.size > 3) {
           const oldestKey = cache.keys().next().value;
           if (oldestKey === undefined) {
             break;
@@ -5142,6 +5189,27 @@ export function ChatPane({
     playMainSessionCompletionChime();
   }
 
+  function cancelPendingThinkingFlush() {
+    if (pendingThinkingFlushTimerRef.current !== null) {
+      window.clearTimeout(pendingThinkingFlushTimerRef.current);
+      pendingThinkingFlushTimerRef.current = null;
+    }
+  }
+
+  function flushPendingThinkingDeltas() {
+    cancelPendingThinkingFlush();
+    const pending = pendingThinkingDeltasRef.current;
+    if (pending.length === 0) {
+      return;
+    }
+    pendingThinkingDeltasRef.current = [];
+    let next = liveExecutionItemsRef.current;
+    for (const item of pending) {
+      next = appendExecutionTimelineThinkingDelta(next, item.delta, item.order);
+    }
+    setLiveExecutionItemsState(next);
+  }
+
   function flushLiveAssistantOutputSegment(
     tone: ChatMessage["tone"] = "default",
   ) {
@@ -5149,37 +5217,32 @@ export function ChatPane({
       return;
     }
     cancelLiveAssistantFlush();
-    flushSync(() => {
-      setLiveAssistantSegmentsState(
-        appendAssistantOutputSegment(
-          liveAssistantSegmentsRef.current,
-          // The full received text (not the revealed slice) — the committed
-          // segment snaps to complete, so pacing never drops trailing chars.
-          liveAssistantTextRef.current,
-          tone,
-        ),
-      );
-      liveAssistantTextRef.current = "";
-      liveAssistantRevealedRef.current = 0;
-      stopLiveReveal();
-      setLiveAssistantText("");
-    });
+    const nextSegments = appendAssistantOutputSegment(
+      liveAssistantSegmentsRef.current,
+      // The full received text (not the revealed slice) — the committed
+      // segment snaps to complete, so pacing never drops trailing chars.
+      liveAssistantTextRef.current,
+      tone,
+    );
+    liveAssistantTextRef.current = "";
+    liveAssistantRevealedRef.current = 0;
+    stopLiveReveal();
+    setLiveAssistantSegmentsState(nextSegments);
+    setLiveAssistantText("");
   }
 
   function flushLiveExecutionSegment() {
+    flushPendingThinkingDeltas();
     if (liveExecutionItemsRef.current.length === 0) {
       return;
     }
-    flushSync(() => {
-      setLiveAssistantSegmentsState(
-        appendAssistantExecutionSegment(
-          liveAssistantSegmentsRef.current,
-          liveExecutionItemsRef.current,
-        ),
-      );
-      liveExecutionItemsRef.current = [];
-      setLiveExecutionItems([]);
-    });
+    const nextSegments = appendAssistantExecutionSegment(
+      liveAssistantSegmentsRef.current,
+      liveExecutionItemsRef.current,
+    );
+    liveExecutionItemsRef.current = [];
+    setLiveAssistantSegmentsState(nextSegments);
+    setLiveExecutionItems([]);
   }
 
   function cancelLiveAssistantFlush() {
@@ -5213,6 +5276,11 @@ export function ChatPane({
         return;
       }
       const last = liveRevealLastFrameRef.current;
+      if (last !== 0 && now - last < LIVE_REVEAL_MIN_FRAME_MS) {
+        liveAssistantFlushFrameRef.current =
+          window.requestAnimationFrame(step);
+        return;
+      }
       const dt =
         last === 0 ? 16 : Math.min(now - last, LIVE_REVEAL_MAX_FRAME_MS);
       liveRevealLastFrameRef.current = now;
@@ -5256,13 +5324,13 @@ export function ChatPane({
 
   function appendLiveThinkingDelta(delta: string, order: number) {
     flushLiveAssistantOutputSegment();
-    flushSync(() => {
-      setLiveExecutionItems((prev) => {
-        const next = appendExecutionTimelineThinkingDelta(prev, delta, order);
-        liveExecutionItemsRef.current = next;
-        return next;
-      });
-    });
+    pendingThinkingDeltasRef.current.push({ delta, order });
+    if (pendingThinkingFlushTimerRef.current === null) {
+      pendingThinkingFlushTimerRef.current = window.setTimeout(() => {
+        pendingThinkingFlushTimerRef.current = null;
+        flushPendingThinkingDeltas();
+      }, LIVE_THINKING_FLUSH_INTERVAL_MS);
+    }
   }
 
   /** Returns the committed message id, or null when there was nothing to
@@ -5272,6 +5340,7 @@ export function ChatPane({
     fallbackText?: string;
     tone?: ChatMessage["tone"];
   }): string | null {
+    flushPendingThinkingDeltas();
     const messageId =
       activeAssistantMessageIdRef.current ?? `assistant-${Date.now()}`;
     let nextSegments = liveAssistantSegmentsRef.current;
@@ -5534,6 +5603,7 @@ export function ChatPane({
   }
 
   function upsertLiveTraceStep(step: ChatTraceStep) {
+    flushPendingThinkingDeltas();
     flushLiveAssistantOutputSegment();
     const nextSegments = upsertAssistantExecutionTraceStep(
       liveAssistantSegmentsRef.current,
@@ -5553,6 +5623,7 @@ export function ChatPane({
   function finalizeLiveTraceSteps(
     status: Extract<ChatTraceStepStatus, "completed" | "error" | "waiting">,
   ) {
+    flushPendingThinkingDeltas();
     setLiveAssistantSegmentsState(
       finalizeAssistantExecutionSegments(
         liveAssistantSegmentsRef.current,
@@ -5755,26 +5826,44 @@ export function ChatPane({
         const activeCapabilities = capabilitiesResult.capabilities.filter(
           (capability) => capability.status === "active",
         );
-        setAvailableWorkspaceSkills(skillsResult.skills);
-        setAvailableWorkspaceCapabilities(activeCapabilities);
-        setQuotedSkillIds((current) =>
-          current.filter((skillId) =>
-            skillsResult.skills.some((skill) => skill.skill_id === skillId),
-          ),
+        // Skills/capabilities change at human pace; reconcile every poll so an
+        // unchanged list doesn't re-render the 11k-line ChatPane.
+        setAvailableWorkspaceSkills((current) =>
+          sameSerializedValue(current, skillsResult.skills)
+            ? current
+            : skillsResult.skills,
         );
-        setQuotedCapabilityIds((current) =>
-          current.filter((capabilityId) =>
+        setAvailableWorkspaceCapabilities((current) =>
+          sameSerializedValue(current, activeCapabilities)
+            ? current
+            : activeCapabilities,
+        );
+        setQuotedSkillIds((current) => {
+          const next = current.filter((skillId) =>
+            skillsResult.skills.some((skill) => skill.skill_id === skillId),
+          );
+          return sameStringList(current, next) ? current : next;
+        });
+        setQuotedCapabilityIds((current) => {
+          const next = current.filter((capabilityId) =>
             activeCapabilities.some(
               (capability) => capability.capabilityId === capabilityId,
             ),
-          ),
-        );
+          );
+          return sameStringList(current, next) ? current : next;
+        });
       } catch {
         if (!cancelled) {
-          setAvailableWorkspaceSkills([]);
-          setAvailableWorkspaceCapabilities([]);
-          setQuotedSkillIds([]);
-          setQuotedCapabilityIds([]);
+          setAvailableWorkspaceSkills((current) =>
+            current.length === 0 ? current : [],
+          );
+          setAvailableWorkspaceCapabilities((current) =>
+            current.length === 0 ? current : [],
+          );
+          setQuotedSkillIds((current) => (current.length === 0 ? current : []));
+          setQuotedCapabilityIds((current) =>
+            current.length === 0 ? current : [],
+          );
         }
       } finally {
         requestInFlight = false;
@@ -5789,9 +5878,11 @@ export function ChatPane({
     };
 
     void loadAvailableWorkspaceSkills();
+    // Was 1.2s: that made the composer re-render the whole chat pane ~50×/min
+    // for data that changes only when a skill is installed or edited.
     const intervalId = window.setInterval(() => {
       refreshVisibleWorkspaceSkills();
-    }, 1200);
+    }, 15_000);
     window.addEventListener("focus", refreshVisibleWorkspaceSkills);
     document.addEventListener(
       "visibilitychange",
@@ -6454,11 +6545,15 @@ export function ChatPane({
         const response =
           await window.electronAPI.workspace.listIssues(workspaceId);
         if (!signal?.cancelled) {
-          setWorkspaceIssues(response.issues);
+          setWorkspaceIssues((current) =>
+            sameSerializedValue(current, response.issues)
+              ? current
+              : response.issues,
+          );
         }
       } catch {
         if (!signal?.cancelled) {
-          setWorkspaceIssues([]);
+          setWorkspaceIssues((current) => (current.length === 0 ? current : []));
         }
       }
     },
@@ -6475,8 +6570,11 @@ export function ChatPane({
     const signal = { cancelled: false };
     void refreshWorkspaceIssues(selectedWorkspaceId, signal);
     const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") {
+        return;
+      }
       void refreshWorkspaceIssues(selectedWorkspaceId, signal);
-    }, 5000);
+    }, 30_000);
     return () => {
       signal.cancelled = true;
       window.clearInterval(timer);
@@ -7228,9 +7326,10 @@ export function ChatPane({
     };
 
     void poll();
+    // Immediate on mount; interval is only the fallback behind the SSE stream.
     const timer = window.setInterval(() => {
       void poll();
-    }, 2000);
+    }, 4000);
 
     return () => {
       cancelled = true;
@@ -7292,7 +7391,7 @@ export function ChatPane({
     void pollForAutonomousMainSessionReply();
     const intervalId = window.setInterval(() => {
       void pollForAutonomousMainSessionReply();
-    }, 2500);
+    }, 5000);
     const refreshVisibleMainSession = () => {
       void pollForAutonomousMainSessionReply();
     };
@@ -7321,6 +7420,8 @@ export function ChatPane({
   useEffect(() => {
     return () => {
       cancelLiveAssistantFlush();
+      cancelPendingThinkingFlush();
+      pendingThinkingDeltasRef.current = [];
       const activeStreamId = activeStreamIdRef.current;
       if (activeStreamId) {
         void closeStreamWithReason(activeStreamId, "chatpane_unmount");

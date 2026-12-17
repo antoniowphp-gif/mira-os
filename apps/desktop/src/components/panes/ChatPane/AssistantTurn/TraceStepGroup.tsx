@@ -52,6 +52,17 @@ export function TraceStepGroup({
   // Default collapsed — even live — so an in-progress turn stays compact.
   // The summary line still reflects live status; users expand to follow.
   const [groupExpanded, setGroupExpanded] = useState(false);
+  // Mount the body only once the group has been opened. The body stays in the
+  // DOM (hidden via the collapsed grid row) while collapsed, so previously
+  // every live/committed trace parsed all of its thinking markdown on each
+  // render even though nothing was visible. Keeping it mounted after the first
+  // expand preserves the collapse animation and toggle state.
+  const [bodyMounted, setBodyMounted] = useState(false);
+  useEffect(() => {
+    if (groupExpanded) {
+      setBodyMounted(true);
+    }
+  }, [groupExpanded]);
   const previousLiveRef = useRef(live);
   const previousLiveOutputStartedRef = useRef(liveOutputStarted);
   const previousForceExpandTokenRef = useRef(forceExpandToken);
@@ -155,33 +166,37 @@ export function TraceStepGroup({
             groupExpanded ? "opacity-100" : "opacity-0"
           }`}
         >
-          <div className="ml-1.5 mt-1.5 space-y-0.5 border-l border-border/60 pl-3.5">
-            {visibleItems.map((item) =>
-              item.kind === "thinking" ? (
-                <ExecutionTimelineThinkingEntry
-                  key={item.id}
-                  text={item.text}
-                  onLinkClick={onLinkClick}
-                  onLocalLinkClick={onLocalLinkClick}
-                />
-              ) : (
-                <TraceTimelineStepEntry
-                  key={item.id}
-                  step={item.step}
-                  collapsedByStepId={collapsedByStepId}
-                  onToggleStep={onToggleStep}
-                />
-              ),
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={handleCollapseFromBottom}
-            className="mt-1.5 ml-5 flex cursor-pointer items-center gap-1 py-0.5 text-xs text-muted-foreground/70 transition-colors hover:text-foreground"
-          >
-            <ChevronUp className="size-3 shrink-0" />
-            Collapse
-          </button>
+          {bodyMounted ? (
+            <>
+              <div className="ml-1.5 mt-1.5 space-y-0.5 border-l border-border/60 pl-3.5">
+                {visibleItems.map((item) =>
+                  item.kind === "thinking" ? (
+                    <ExecutionTimelineThinkingEntry
+                      key={item.id}
+                      text={item.text}
+                      onLinkClick={onLinkClick}
+                      onLocalLinkClick={onLocalLinkClick}
+                    />
+                  ) : (
+                    <TraceTimelineStepEntry
+                      key={item.id}
+                      step={item.step}
+                      collapsedByStepId={collapsedByStepId}
+                      onToggleStep={onToggleStep}
+                    />
+                  ),
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={handleCollapseFromBottom}
+                className="mt-1.5 ml-5 flex cursor-pointer items-center gap-1 py-0.5 text-xs text-muted-foreground/70 transition-colors hover:text-foreground"
+              >
+                <ChevronUp className="size-3 shrink-0" />
+                Collapse
+              </button>
+            </>
+          ) : null}
         </div>
       </div>
     </div>
