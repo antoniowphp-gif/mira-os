@@ -2086,7 +2086,12 @@ function safeToolFilenamePart(value: string): string {
   return value.replace(SAFE_TOOL_NAME_PART_REGEXP, "_").slice(0, 80) || "tool";
 }
 
-function writeToolOverflowFile(params: {
+type ToolOverflowRemoteWriter = {
+  writeFile(absolutePath: string, content: string | Buffer): Promise<void>;
+  ensureDirectory(dir: string): Promise<void>;
+};
+
+async function writeToolOverflowFile(params: {
   /**
    * Root dir under which `tmp/.tool-results/<file>.json` is written.
    * Must be the agent's cwd, NOT the workspace runtime dir — the stub the
@@ -2099,10 +2104,10 @@ function writeToolOverflowFile(params: {
   toolName: string;
   toolCallId: string;
   result: unknown;
-}): { relativePath: string; absolutePath: string } | null {
+  /** SSH writer — overflow must land on the host, never the local machine. */
+  remote?: ToolOverflowRemoteWriter | null;
+}): Promise<{ relativePath: string; absolutePath: string } | null> {
   try {
-    const overflowDir = path.join(params.rootDir, TOOL_OUTPUT_OVERFLOW_DIR);
-    fs.mkdirSync(overflowDir, { recursive: true });
     const safeTool = safeToolFilenamePart(params.toolName);
     const safeCallId = safeToolFilenamePart(params.toolCallId || `unknown-${Date.now()}`);
     // Write the tool's TEXT payload verbatim when there is one, rather than the
@@ -2113,11 +2118,21 @@ function writeToolOverflowFile(params: {
     const filename = payloadText
       ? `${safeTool}-${safeCallId}.txt`
       : `${safeTool}-${safeCallId}.json`;
+    const content = payloadText ?? JSON.stringify(params.result, null, 2);
+    if (params.remote) {
+      const relativePath = `tmp/.tool-results/${filename}`;
+      const normalized = params.rootDir.replace(/\\/g, "/").replace(/\/+$/, "");
+      const win = /^[A-Za-z]:\/(.*)$/.exec(normalized);
+      const root = win ? `/${win[1] ?? ""}` : normalized.startsWith("/") ? normalized : `/${normalized}`;
+      const absolutePath = `${root}/${relativePath}`;
+      await params.remote.ensureDirectory(`${root}/tmp/.tool-results`);
+      await params.remote.writeFile(absolutePath, content);
+      return { relativePath, absolutePath };
+    }
+    const overflowDir = path.join(params.rootDir, TOOL_OUTPUT_OVERFLOW_DIR);
+    fs.mkdirSync(overflowDir, { recursive: true });
     const absolutePath = path.join(overflowDir, filename);
-    fs.writeFileSync(
-      absolutePath,
-      payloadText ?? JSON.stringify(params.result, null, 2),
-    );
+    fs.writeFileSync(absolutePath, content);
     return {
       relativePath: path.join(TOOL_OUTPUT_OVERFLOW_DIR, filename),
       absolutePath,
@@ -2212,6 +2227,8 @@ export function wrapToolWithOutputCap<TTool extends { name: string; execute: (..
    * applies) — used by tests and any single-tool caller.
    */
   capState: ToolOutputCapState = createToolOutputCapState(),
+  /** Remote writer for SSH runs. */
+  remote: ToolOverflowRemoteWriter | null = null,
 ): TTool {
   const originalExecute = tool.execute.bind(tool);
   const wrapped: TTool = {
@@ -2227,11 +2244,12 @@ export function wrapToolWithOutputCap<TTool extends { name: string; execute: (..
         return result;
       }
       const toolCallId = typeof args[0] === "string" ? args[0] : "";
-      const written = writeToolOverflowFile({
+      const written = await writeToolOverflowFile({
         rootDir,
         toolName: tool.name,
         toolCallId,
         result,
+        remote,
       });
       const sizeLabel = `${(measured / 1024).toFixed(1)}KB`;
       const capLabel = `${(maxBytes / 1024).toFixed(0)}KB`;
@@ -3528,11 +3546,14 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
           wrapToolWithSkillWidening(
             // Innermost: only the real spawn sees the temp-script rewrite; the
             // skill-widening and output-cap layers above still see the original command.
-            wrapBashToolForWindowsCommandLimit(tool),
+            // Never rewrite a remote bash command to a local temp script: the
+            // SSH host cannot see C:/…/miraos-bash/cmd-*.sh (exit 127).
+            remoteOperations ? tool : wrapBashToolForWindowsCommandLimit(tool),
             skillWideningState,
           ),
           agentCwd,
           toolOutputCapState,
+          remoteTransport,
         )
       )
     )
@@ -3547,6 +3568,7 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
             wrapToolWithSkillWidening(tool, skillWideningState),
             agentCwd,
             toolOutputCapState,
+            remoteTransport,
           )
         )
       )
@@ -3558,6 +3580,7 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
             tool,
             agentCwd,
             toolOutputCapState,
+            remoteTransport,
           )
         )
       )
