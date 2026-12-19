@@ -309,6 +309,57 @@ export class DesktopBrowserToolServiceError extends Error {
   }
 }
 
+const BROWSER_FILE_PREVIEW_EXTENSIONS = new Set([
+  ".html",
+  ".htm",
+  ".xhtml",
+  ".svg",
+  ".pdf",
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".gif",
+  ".webp",
+  ".bmp",
+  ".avif",
+  ".mp4",
+  ".webm",
+  ".ogg",
+  ".mp3",
+  ".wav",
+]);
+
+/**
+ * Reading local source/text files does not belong in the browser. file:// is
+ * allowed only for renderable previews; text files must go through the local
+ * host file tools so their content lands directly in the chat.
+ */
+function ensureBrowserFileUrlAllowedForPreview(rawUrl: string): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return;
+  }
+  if (parsed.protocol !== "file:") {
+    return;
+  }
+  let pathname = parsed.pathname;
+  try {
+    pathname = decodeURIComponent(pathname);
+  } catch {
+    // Keep the raw pathname if it contains malformed escapes.
+  }
+  const extension = path.posix.extname(pathname).toLowerCase();
+  if (!BROWSER_FILE_PREVIEW_EXTENSIONS.has(extension)) {
+    throw new DesktopBrowserToolServiceError(
+      400,
+      "file_url_requires_host_file_tool",
+      "file:// tabs are only for visual previews (HTML/PDF/images/media). To read local text or source files, use host_read_file instead of opening the browser.",
+    );
+  }
+}
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
@@ -2746,6 +2797,7 @@ export class DesktopBrowserToolService implements DesktopBrowserToolServiceLike 
       case "browser_navigate": {
         const startedAt = Date.now();
         const url = requiredString(args.url, "url");
+        ensureBrowserFileUrlAllowedForPreview(url);
         const result = await this.#browserFetch(config, {
           method: "POST",
           path: "/navigate",
@@ -2767,6 +2819,7 @@ export class DesktopBrowserToolService implements DesktopBrowserToolServiceLike 
       case "browser_open_tab": {
         const startedAt = Date.now();
         const url = requiredString(args.url, "url");
+        ensureBrowserFileUrlAllowedForPreview(url);
         const result = await this.#browserFetch(config, {
           method: "POST",
           path: "/tabs",

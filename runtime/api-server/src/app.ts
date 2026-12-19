@@ -215,6 +215,13 @@ import {
   RuntimeAgentToolsServiceError,
   withCronjobAgentTimeHints,
 } from "./runtime-agent-tools.js";
+import {
+  HostFileToolError,
+  listHostDirectory,
+  readHostFile,
+  searchHostFiles,
+  writeHostFile,
+} from "./host-file-tools.js";
 import { resolveSubagentExecutionModel } from "./subagent-model.js";
 import {
   capabilityToolResultModeFromHeaders,
@@ -7164,6 +7171,85 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
         500,
         error instanceof Error ? error.message : "desktop status failed",
       );
+    }
+  });
+
+  app.post("/api/v1/capabilities/runtime-tools/host/read", async (request, reply) => {
+    if (!isRecord(request.body)) {
+      return sendError(reply, 400, "request body must be an object");
+    }
+    try {
+      return await readHostFile({
+        path: typeof request.body.path === "string" ? request.body.path : "",
+        offset: hasOwn(request.body, "offset") ? request.body.offset : undefined,
+        limit: hasOwn(request.body, "limit") ? request.body.limit : undefined,
+      });
+    } catch (error) {
+      if (error instanceof HostFileToolError) {
+        return sendError(reply, error.statusCode, error.message);
+      }
+      return sendError(reply, 500, error instanceof Error ? error.message : "host_read_file failed");
+    }
+  });
+
+  app.post("/api/v1/capabilities/runtime-tools/host/list", async (request, reply) => {
+    if (!isRecord(request.body)) {
+      return sendError(reply, 400, "request body must be an object");
+    }
+    try {
+      return await listHostDirectory({
+        path: typeof request.body.path === "string" ? request.body.path : "",
+        max_entries: hasOwn(request.body, "max_entries") ? request.body.max_entries : undefined,
+      });
+    } catch (error) {
+      if (error instanceof HostFileToolError) {
+        return sendError(reply, error.statusCode, error.message);
+      }
+      return sendError(reply, 500, error instanceof Error ? error.message : "host_list_dir failed");
+    }
+  });
+
+  app.post("/api/v1/capabilities/runtime-tools/host/search", async (request, reply) => {
+    if (!isRecord(request.body)) {
+      return sendError(reply, 400, "request body must be an object");
+    }
+    try {
+      return await searchHostFiles({
+        path: typeof request.body.path === "string" ? request.body.path : "",
+        pattern: typeof request.body.pattern === "string" ? request.body.pattern : "",
+        case_sensitive: hasOwn(request.body, "case_sensitive")
+          ? request.body.case_sensitive
+          : undefined,
+        max_results: hasOwn(request.body, "max_results") ? request.body.max_results : undefined,
+      });
+    } catch (error) {
+      if (error instanceof HostFileToolError) {
+        return sendError(reply, error.statusCode, error.message);
+      }
+      return sendError(reply, 500, error instanceof Error ? error.message : "host_search_files failed");
+    }
+  });
+
+  app.post("/api/v1/capabilities/runtime-tools/host/write", async (request, reply) => {
+    if (!isRecord(request.body)) {
+      return sendError(reply, 400, "request body must be an object");
+    }
+    if (typeof request.body.content !== "string") {
+      return sendError(reply, 400, "content must be a string");
+    }
+    try {
+      return await writeHostFile({
+        path: typeof request.body.path === "string" ? request.body.path : "",
+        content: request.body.content,
+        create_directories: hasOwn(request.body, "create_directories")
+          ? request.body.create_directories
+          : undefined,
+      });
+    } catch (error) {
+      if (error instanceof HostFileToolError) {
+        return sendError(reply, error.statusCode, error.message);
+      }
+      return sendError(reply, 500, error instanceof Error ? error.message : "host_write_file failed");
     }
   });
 

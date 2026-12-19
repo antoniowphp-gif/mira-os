@@ -130,6 +130,30 @@ export const RUNTIME_AGENT_TOOL_DEFINITIONS = [
     policy: "inspect"
   },
   {
+    id: "host_read_file",
+    description:
+      "Read a UTF-8 text file from the LOCAL desktop host (the machine running MiraOS, e.g. D:\\cli-agente\\mira-os\\file.ts), independent of any remote SSH workspace. Use this whenever the user refers to local files/folders while the session is on a remote SSH host; never open file:// browser tabs just to read source or text files. Supports offset (1-based line) and limit for paging and returns the content directly into the chat.",
+    policy: "inspect"
+  },
+  {
+    id: "host_list_dir",
+    description:
+      "List the entries in a directory on the LOCAL desktop host (Windows/macOS/Linux), returning name, full path, type, size and modification time. Use it to navigate a local project before calling host_read_file or host_search_files; never use the browser to browse local folders.",
+    policy: "inspect"
+  },
+  {
+    id: "host_search_files",
+    description:
+      "Search text files on the LOCAL desktop host recursively using a JavaScript regular expression. Skips node_modules/.git/dist/build/out/vendor by default and returns path, line, column and a short line preview for each match. Use host_read_file for surrounding context; never use the browser or file:// tabs to grep local files.",
+    policy: "inspect"
+  },
+  {
+    id: "host_write_file",
+    description:
+      "Write or overwrite a UTF-8 text file on the LOCAL desktop host with exact content. Set create_directories=true when the parent directory must be created. Use only for local-host files (read first with host_read_file when editing), and prefer the normal workspace edit tools when the workspace itself is local.",
+    policy: "mutate"
+  },
+  {
     id: "write_report",
     description:
       "Create an HTML report artifact for the current workspace session, save it under outputs/reports/, and return the created report metadata.",

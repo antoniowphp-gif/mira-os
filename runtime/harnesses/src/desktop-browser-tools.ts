@@ -44,7 +44,7 @@ export const DESKTOP_BROWSER_TOOL_DEFINITIONS: DesktopBrowserToolDefinition[] = 
   {
     id: "browser_navigate",
     description:
-      "Navigate a browser profile to a URL for direct inspection or interaction on a live site when search results are not enough. Optional `browser_profile`: which of the user's Browser Profiles to drive — its name, its number (e.g. \"#1\" from browser_list_profiles), or its id. Pass it when the user named or clearly implied a specific browser; OMIT it to auto-pick the user's pinned default, else a currently-open browser, else the only/first profile. Never use a third-party tool like AdsPower. The chosen profile becomes the active target for the follow-up browser tools this session.",
+      "Navigate a browser profile to a URL for direct inspection or interaction on a live site when search results are not enough. Optional `browser_profile`: which of the user's Browser Profiles to drive — its name, its number (e.g. \"#1\" from browser_list_profiles), or its id. Pass it when the user named or clearly implied a specific browser; OMIT it to auto-pick the user's pinned default, else a currently-open browser, else the only/first profile. Never use file:// URLs or browser_evaluate to read local source/text files — use host_read_file/host_list_dir/host_search_files instead (file:// is only for renderable previews like HTML, PDF, images or media). Never use a third-party tool like AdsPower. The chosen profile becomes the active target for the follow-up browser tools this session.",
     policy: "mutate",
     session_scope: "all_sessions",
     input_schema: {
@@ -59,7 +59,7 @@ export const DESKTOP_BROWSER_TOOL_DEFINITIONS: DesktopBrowserToolDefinition[] = 
   {
     id: "browser_open_tab",
     description:
-      "Open a URL in a new tab of a browser profile so you can inspect or compare live pages without losing the current page state. Optional `browser_profile`: which Browser Profile to drive — its name, its number (e.g. \"#1\"), or its id. Omit it to auto-pick the user's pinned default, else a currently-open browser.",
+      "Open a URL in a new tab of a browser profile so you can inspect or compare live pages without losing the current page state. Do not open file:// URLs to read local source/text files — use host_read_file/host_list_dir/host_search_files instead (file:// is only for renderable previews such as HTML, PDF, images or media). Optional `browser_profile`: which Browser Profile to drive — its name, its number (e.g. \"#1\"), or its id. Omit it to auto-pick the user's pinned default, else a currently-open browser.",
     policy: "mutate",
     session_scope: "all_sessions",
     input_schema: {

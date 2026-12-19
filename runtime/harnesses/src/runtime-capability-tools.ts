@@ -942,6 +942,94 @@ function runtimeToolParameters(toolId: RuntimeAgentToolId): Record<string, unkno
         properties: {},
         additionalProperties: false,
       };
+    case "host_read_file":
+      return {
+        type: "object",
+        properties: {
+          path: {
+            type: "string",
+            description:
+              "Absolute path on the LOCAL desktop host (e.g. D:\\cli-agente\\mira-os\\file.ts or /Users/me/project/file.ts). `~` expands to the user's home directory.",
+          },
+          offset: {
+            type: "integer",
+            minimum: 1,
+            description: "1-based line number to start reading from. Defaults to 1.",
+          },
+          limit: {
+            type: "integer",
+            minimum: 1,
+            maximum: 2000,
+            description: "Maximum number of lines to return. Defaults to 400; the result is also capped at 24 KB per call with next_offset for paging.",
+          },
+        },
+        required: ["path"],
+        additionalProperties: false,
+      };
+    case "host_list_dir":
+      return {
+        type: "object",
+        properties: {
+          path: {
+            type: "string",
+            description: "Absolute directory path on the LOCAL desktop host (or `~`).",
+          },
+          max_entries: {
+            type: "integer",
+            minimum: 1,
+            maximum: 1000,
+            description: "Maximum entries to return. Defaults to 200.",
+          },
+        },
+        required: ["path"],
+        additionalProperties: false,
+      };
+    case "host_search_files":
+      return {
+        type: "object",
+        properties: {
+          path: {
+            type: "string",
+            description: "Absolute file or directory path on the LOCAL desktop host to search.",
+          },
+          pattern: {
+            type: "string",
+            description: "JavaScript regular expression to match against each text line.",
+          },
+          case_sensitive: {
+            type: "boolean",
+            description: "Match case-sensitively. Defaults to false (case-insensitive).",
+          },
+          max_results: {
+            type: "integer",
+            minimum: 1,
+            maximum: 200,
+            description: "Maximum matches to return. Defaults to 50.",
+          },
+        },
+        required: ["path", "pattern"],
+        additionalProperties: false,
+      };
+    case "host_write_file":
+      return {
+        type: "object",
+        properties: {
+          path: {
+            type: "string",
+            description: "Absolute path on the LOCAL desktop host to write (or `~`).",
+          },
+          content: {
+            type: "string",
+            description: "Exact UTF-8 text content to write. The file is created or fully overwritten.",
+          },
+          create_directories: {
+            type: "boolean",
+            description: "Create missing parent directories before writing. Defaults to false.",
+          },
+        },
+        required: ["path", "content"],
+        additionalProperties: false,
+      };
     case "write_report":
       return {
         type: "object",
@@ -1544,6 +1632,19 @@ function runtimeToolPromptGuidelines(toolId: RuntimeAgentToolId): string[] {
       "Use `title` only as a short heading; do not rely on `title` alone when you can provide a clearer `prompt`.",
       "Use `allow_freeform: true` when the user may answer in their own words instead of only choosing an option.",
       "Keep question decks short and tightly related, usually 2-5 questions.",
+    ];
+  }
+  if (
+    toolId === "host_read_file" ||
+    toolId === "host_list_dir" ||
+    toolId === "host_search_files" ||
+    toolId === "host_write_file"
+  ) {
+    return [
+      "These tools operate on the LOCAL desktop host — the machine running MiraOS (Windows/macOS/Linux), not the remote SSH server. Use them whenever the user asks about local paths such as D:\\... or /Users/... while the current workspace/terminal is bound to a remote host.",
+      "Read local source/text files with host_read_file, list folders with host_list_dir, and search with host_search_files. Never open the browser to file:// URLs or use browser_evaluate to read local files — content must come directly through these tools into the chat.",
+      "Pass absolute paths. Use offset and limit (or next_offset from the previous result) to page through larger files; results are capped at about 24 KB per call.",
+      "Use host_write_file only when you actually need to change a local-host file and the normal workspace edit tools cannot reach it; read the file first and keep the edit exact.",
     ];
   }
   if (toolId === "download_url") {

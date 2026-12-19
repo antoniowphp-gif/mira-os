@@ -1484,6 +1484,30 @@ export const RUNTIME_AGENT_TOOL_DEFINITIONS: RuntimeAgentToolDefinition[] = [
     description: runtimeToolBaseDefinition("desktop_status").description
   },
   {
+    id: runtimeToolBaseDefinition("host_read_file").id,
+    method: "POST",
+    path: "/api/v1/capabilities/runtime-tools/host/read",
+    description: runtimeToolBaseDefinition("host_read_file").description
+  },
+  {
+    id: runtimeToolBaseDefinition("host_list_dir").id,
+    method: "POST",
+    path: "/api/v1/capabilities/runtime-tools/host/list",
+    description: runtimeToolBaseDefinition("host_list_dir").description
+  },
+  {
+    id: runtimeToolBaseDefinition("host_search_files").id,
+    method: "POST",
+    path: "/api/v1/capabilities/runtime-tools/host/search",
+    description: runtimeToolBaseDefinition("host_search_files").description
+  },
+  {
+    id: runtimeToolBaseDefinition("host_write_file").id,
+    method: "POST",
+    path: "/api/v1/capabilities/runtime-tools/host/write",
+    description: runtimeToolBaseDefinition("host_write_file").description
+  },
+  {
     id: runtimeToolBaseDefinition("write_report").id,
     method: "POST",
     path: "/api/v1/capabilities/runtime-tools/reports",

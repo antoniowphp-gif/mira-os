@@ -195,6 +195,10 @@ const MAIN_SESSION_RUNTIME_TOOL_IDS = new Set([
   "miraos_workspace_integrations_set_default_account",
   "mcp_connect",
   "mcp_refresh",
+  "host_read_file",
+  "host_list_dir",
+  "host_search_files",
+  "host_write_file",
 ]);
 void MAIN_SESSION_RUNTIME_TOOL_IDS;
 

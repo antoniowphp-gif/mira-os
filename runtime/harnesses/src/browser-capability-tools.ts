@@ -380,7 +380,7 @@ function browserToolParameters(toolId: DesktopBrowserToolId): Record<string, unk
           browser_profile: browserProfileParamSchema(),
           url: {
             type: "string",
-            description: "The URL to open in the browser profile window.",
+            description: "The URL to open in the browser profile window. Do not use file:// URLs to read local source/text files; use host_read_file instead.",
             minLength: 1,
           },
         },
@@ -394,7 +394,7 @@ function browserToolParameters(toolId: DesktopBrowserToolId): Record<string, unk
           browser_profile: browserProfileParamSchema(),
           url: {
             type: "string",
-            description: "The URL to open in a new tab of the browser profile window.",
+            description: "The URL to open in a new tab of the browser profile window. Do not use file:// URLs to read local source/text files; use host_read_file instead.",
             minLength: 1,
           },
           background: {

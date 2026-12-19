@@ -22,6 +22,10 @@ const RUNTIME_TOOLS_MACOS_SETTINGS_PATH = "/api/v1/capabilities/runtime-tools/ma
 const RUNTIME_TOOLS_DESKTOP_SNAPSHOT_PATH = "/api/v1/capabilities/runtime-tools/desktop/snapshot";
 const RUNTIME_TOOLS_DESKTOP_ACT_PATH = "/api/v1/capabilities/runtime-tools/desktop/act";
 const RUNTIME_TOOLS_DESKTOP_STATUS_PATH = "/api/v1/capabilities/runtime-tools/desktop/status";
+const RUNTIME_TOOLS_HOST_READ_PATH = "/api/v1/capabilities/runtime-tools/host/read";
+const RUNTIME_TOOLS_HOST_LIST_PATH = "/api/v1/capabilities/runtime-tools/host/list";
+const RUNTIME_TOOLS_HOST_SEARCH_PATH = "/api/v1/capabilities/runtime-tools/host/search";
+const RUNTIME_TOOLS_HOST_WRITE_PATH = "/api/v1/capabilities/runtime-tools/host/write";
 const RUNTIME_TOOLS_REPORTS_PATH = "/api/v1/capabilities/runtime-tools/reports";
 const RUNTIME_TOOLS_SEND_FILE_PATH = "/api/v1/capabilities/runtime-tools/send-file";
 const RUNTIME_TOOLS_WEB_SEARCH_PATH = "/api/v1/capabilities/runtime-tools/web-search";
@@ -893,6 +897,58 @@ function requestPlan(
       return { method: "POST", requestPath: RUNTIME_TOOLS_DESKTOP_ACT_PATH, body: createDesktopActBody(toolParams) };
     case "desktop_status":
       return { method: "GET", requestPath: RUNTIME_TOOLS_DESKTOP_STATUS_PATH };
+    case "host_read_file": {
+      const params = isRecord(toolParams) ? toolParams : {};
+      return {
+        method: "POST",
+        requestPath: RUNTIME_TOOLS_HOST_READ_PATH,
+        body: {
+          path: String(params.path ?? ""),
+          ...(typeof params.offset === "number" ? { offset: params.offset } : {}),
+          ...(typeof params.limit === "number" ? { limit: params.limit } : {}),
+        },
+      };
+    }
+    case "host_list_dir": {
+      const params = isRecord(toolParams) ? toolParams : {};
+      return {
+        method: "POST",
+        requestPath: RUNTIME_TOOLS_HOST_LIST_PATH,
+        body: {
+          path: String(params.path ?? ""),
+          ...(typeof params.max_entries === "number" ? { max_entries: params.max_entries } : {}),
+        },
+      };
+    }
+    case "host_search_files": {
+      const params = isRecord(toolParams) ? toolParams : {};
+      return {
+        method: "POST",
+        requestPath: RUNTIME_TOOLS_HOST_SEARCH_PATH,
+        body: {
+          path: String(params.path ?? ""),
+          pattern: String(params.pattern ?? ""),
+          ...(typeof params.case_sensitive === "boolean"
+            ? { case_sensitive: params.case_sensitive }
+            : {}),
+          ...(typeof params.max_results === "number" ? { max_results: params.max_results } : {}),
+        },
+      };
+    }
+    case "host_write_file": {
+      const params = isRecord(toolParams) ? toolParams : {};
+      return {
+        method: "POST",
+        requestPath: RUNTIME_TOOLS_HOST_WRITE_PATH,
+        body: {
+          path: String(params.path ?? ""),
+          content: String(params.content ?? ""),
+          ...(typeof params.create_directories === "boolean"
+            ? { create_directories: params.create_directories }
+            : {}),
+        },
+      };
+    }
     case "write_report":
       return { method: "POST", requestPath: RUNTIME_TOOLS_REPORTS_PATH, body: createWriteReportBody(toolParams) };
     case "web_search":
