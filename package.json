@@ -36,6 +36,8 @@
     "runtime:logs": "bash scripts/runtime-logs.sh",
     "runtime:start:evals": "node scripts/runtime-start-isolated.mjs --namespace evals --default-name memory-evals",
     "runtime:harnesses:install": "bun install",
+    "runtime:remote-transport:build": "cargo build --release --manifest-path runtime/remote-ssh-rs/Cargo.toml",
+    "runtime:remote-transport:test": "cargo test --manifest-path runtime/remote-ssh-rs/Cargo.toml",
     "runtime:harness-host:install": "bun install",
     "runtime:harness-host:build": "bun --filter=@miraos/runtime-harness-host run build",
     "runtime:harness-host:test": "bun --filter=@miraos/runtime-harness-host run test",

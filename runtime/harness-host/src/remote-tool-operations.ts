@@ -51,6 +51,16 @@ export interface RemoteTransport {
   readdir(absolutePath: string): Promise<string[]>;
 }
 
+/**
+ * A live remote workspace connection. Both the historical ssh2 transport and
+ * the Rust sidecar implement this same surface, so the harness can switch
+ * between them behind a feature flag without touching any tool code.
+ */
+export interface RemoteWorkspaceTransport extends RemoteTransport {
+  connect(): Promise<void>;
+  close(): Promise<void>;
+}
+
 /** POSIX single-quote escaping — safe for paths with spaces, quotes, `$`. */
 export function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;

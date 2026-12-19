@@ -11,7 +11,7 @@
 
 import { Client, type SFTPWrapper } from "ssh2";
 
-import type { RemoteTransport } from "./remote-tool-operations.js";
+import type { RemoteWorkspaceTransport } from "./remote-tool-operations.js";
 
 export interface SshTransportConfig {
   host: string;
@@ -49,7 +49,7 @@ function quote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
-export class SshRemoteTransport implements RemoteTransport {
+export class SshRemoteTransport implements RemoteWorkspaceTransport {
   private client: Client | null = null;
   private sftp: SFTPWrapper | null = null;
   private connecting: Promise<void> | null = null;
@@ -317,7 +317,7 @@ export class SshRemoteTransport implements RemoteTransport {
 }
 
 export async function preflightRemoteWorkspace(
-  transport: Pick<SshRemoteTransport, "connect" | "statType" | "close">,
+  transport: Pick<RemoteWorkspaceTransport, "connect" | "statType" | "close">,
   remotePath: string,
 ): Promise<void> {
   try {

@@ -122,11 +122,10 @@ import { createPiSearchToolDefinition } from "./pi-search-tool.js";
 import {
   createRemoteToolOperations,
   type RemoteTransport,
+  type RemoteWorkspaceTransport,
 } from "./remote-tool-operations.js";
-import {
-  preflightRemoteWorkspace,
-  SshRemoteTransport,
-} from "./remote-ssh-transport.js";
+import { preflightRemoteWorkspace } from "./remote-ssh-transport.js";
+import { createRemoteSshTransport } from "./remote-transport-factory.js";
 import { consolidateRuntimeToolFamilies } from "./consolidate-tool-family.js";
 import { installBenignStdioEpipeGuard } from "./stdio-epipe.js";
 import {
@@ -295,7 +294,7 @@ export interface PiSessionHandle {
    * upload this turn's attachments to the host over the SAME session the tools
    * use — no second connection, no second authentication.
    */
-  remoteTransport?: SshRemoteTransport | null;
+  remoteTransport?: RemoteWorkspaceTransport | null;
   unavailableMcpServers?: PiMcpServerUnavailableInfo[];
   /** Toolkits whose inline Composio tools could not be resolved this turn. The
    *  MCP path has surfaced its unavailable servers for a while; this is the
@@ -861,7 +860,7 @@ export async function buildPiPromptPayload(
    * host first and the prompt references those remote paths — otherwise the
    * agent would be told about files that only exist on this machine.
    */
-  remoteTransport?: SshRemoteTransport | null,
+  remoteTransport?: RemoteWorkspaceTransport | null,
 ): Promise<PiPromptPayload> {
   const sections: string[] = [];
   const imageLines: string[] = [];
@@ -1052,21 +1051,21 @@ export async function buildPiPromptPayload(
 
 export async function promptTextForRequest(
   request: HarnessHostPiRequest,
-  remoteTransport?: SshRemoteTransport | null,
+  remoteTransport?: RemoteWorkspaceTransport | null,
 ): Promise<string> {
   return (await buildPiPromptPayload(request, remoteTransport)).text;
 }
 
 export async function promptImagesForRequest(
   request: HarnessHostPiRequest,
-  remoteTransport?: SshRemoteTransport | null,
+  remoteTransport?: RemoteWorkspaceTransport | null,
 ): Promise<ImageContent[]> {
   return (await buildPiPromptPayload(request, remoteTransport)).images;
 }
 
 export async function promptContentForRequest(
   request: HarnessHostPiRequest,
-  remoteTransport?: SshRemoteTransport | null,
+  remoteTransport?: RemoteWorkspaceTransport | null,
 ): Promise<Array<TextContent | ImageContent>> {
   const prompt = await buildPiPromptPayload(request, remoteTransport);
   return [{ type: "text", text: prompt.text }, ...prompt.images];
@@ -3367,7 +3366,7 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
   // connection — no tool may fall back to the local filesystem, or the agent
   // would silently read and edit the wrong machine.
   const remoteTransport = request.remote_ssh
-    ? new SshRemoteTransport({
+    ? createRemoteSshTransport({
           host: request.remote_ssh.host,
           port: request.remote_ssh.port,
           username: request.remote_ssh.username,
