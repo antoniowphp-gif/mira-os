@@ -56,6 +56,14 @@ function clampInteger(value: unknown, fallback: number, min: number, max: number
   return Math.min(max, Math.max(min, parsed));
 }
 
+export function isWindowsHostAbsolutePath(value: string): boolean {
+  const trimmed = value.trim();
+  return (
+    /^[A-Za-z]:[\\/]/.test(trimmed) ||
+    /^\\\\[^\\]+\\[^\\]+/.test(trimmed)
+  );
+}
+
 function normalizeHostPath(rawPath: string): string {
   const trimmed = rawPath.trim();
   if (!trimmed) {
@@ -66,6 +74,15 @@ function normalizeHostPath(rawPath: string): string {
     expanded = os.homedir();
   } else if (expanded.startsWith("~/") || expanded.startsWith("~\\")) {
     expanded = path.join(os.homedir(), expanded.slice(2));
+  }
+  // On Windows `path.isAbsolute("/home2/x")` is true, but it resolves to
+  // C:\home2\x. That is a remote VPS path — reject it here instead of creating
+  // a fake local tree. Host tools only accept real Windows paths (drive/UNC).
+  if (process.platform === "win32" && !isWindowsHostAbsolutePath(expanded)) {
+    throw new HostFileToolError(
+      400,
+      `"${rawPath}" looks like a POSIX/remote path, not a local Windows path. host_* tools only touch this Windows machine; pass a drive path like D:\\project\\file.ts. Remote VPS files are accessed through the SSH workspace tools, not host_* tools.`,
+    );
   }
   if (!path.isAbsolute(expanded)) {
     throw new HostFileToolError(

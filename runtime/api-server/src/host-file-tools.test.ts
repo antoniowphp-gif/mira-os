@@ -6,6 +6,7 @@ import test from "node:test";
 
 import {
   HostFileToolError,
+  isWindowsHostAbsolutePath,
   listHostDirectory,
   readHostFile,
   searchHostFiles,
@@ -97,4 +98,13 @@ test("host_read_file rejects relative paths and binary files", async () => {
     () => readHostFile({ path: binary }),
     (error: unknown) => error instanceof HostFileToolError && error.statusCode === 415,
   );
+});
+
+test("host tools recognize only real Windows host paths, not POSIX remote paths", () => {
+  assert.equal(isWindowsHostAbsolutePath("D:\\project\\file.ts"), true);
+  assert.equal(isWindowsHostAbsolutePath("C:/Users/Antonio/file.txt"), true);
+  assert.equal(isWindowsHostAbsolutePath("\\\\server\\share\\file.txt"), true);
+  assert.equal(isWindowsHostAbsolutePath("/root"), false);
+  assert.equal(isWindowsHostAbsolutePath("/home2/hostclube"), false);
+  assert.equal(isWindowsHostAbsolutePath("relative.txt"), false);
 });

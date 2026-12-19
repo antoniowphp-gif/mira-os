@@ -70,11 +70,13 @@ import {
 } from "./workspace-skills.js";
 import { resolveProductRuntimeConfig } from "./runtime-config.js";
 import {
+  DEFAULT_HARNESS_ID,
   normalizeHarnessId,
   requireRuntimeHarnessAdapter,
   requireRuntimeHarnessPlugin,
   type RuntimeHarnessPlugin,
 } from "./harness-registry.js";
+import { assertNoLocalWindowsRemotePath } from "./windows-remote-path-guard.js";
 import { buildRunnerEnv } from "./runner-worker.js";
 import { effectiveHarnessRunTimeoutSeconds } from "./scheduled-run-timeout.js";
 import { installBenignChildStdinGuard, installBenignStdioEpipeGuard } from "./stdio-epipe.js";
@@ -2427,6 +2429,25 @@ export function resolveTsRunnerBootstrapState(
       ? request.agent_cwd.trim()
       : null;
   const agentCwd = callerProvidedAgentCwd ?? workspaceDir;
+  // SSH remote workspaces operate only through pi's SSH/SFTP transport. A CLI
+  // harness (Claude Code / Codex) has no remote transport here and would spawn
+  // locally with the remote path as cwd, creating C:\root / C:\home2 trees.
+  if (request.remote_ssh) {
+    if (harness !== DEFAULT_HARNESS_ID) {
+      throw new Error(
+        `Remote SSH workspaces only support the Mira (${DEFAULT_HARNESS_ID}) harness; "${harness}" is not remote-capable and would run on the local machine.`,
+      );
+    }
+    if (!callerProvidedAgentCwd) {
+      throw new Error(
+        "Remote SSH run is missing agent_cwd on the host. Reconnect the remote SSH session before sending again.",
+      );
+    }
+  } else {
+    // A POSIX absolute agent_cwd on Windows is a remote path that lost its SSH
+    // binding. Refuse rather than resolving it to C:\root / C:\home2 locally.
+    assertNoLocalWindowsRemotePath(agentCwd);
+  }
   // `persisted_harness_session_id` is the resume pointer the host runner passes
   // to the CLI (--resume / thread resume). How we source it depends on the
   // harness's resume model:

@@ -65,6 +65,7 @@ import {
 import {
 } from "./workspace-skills.js";
 import { RuntimeAgentToolsService } from "./runtime-agent-tools.js";
+import { assertNoLocalWindowsRemotePath } from "./windows-remote-path-guard.js";
 
 const RETRY_CONTINUATION_PROMPT_HEADER = "[MiraOS Retry Continuation v1]";
 const RUNTIME_EXEC_CONTEXT_KEY = "_sandbox_runtime_exec_v1";
@@ -3958,12 +3959,36 @@ export async function processClaimedInput(params: {
           workspaceId: record.workspaceId,
           session,
         });
+    // SSH remote execution is strictly SSH/SFTP. Never fall back to the local
+    // Windows filesystem for a remote path: "/root" or "/home2/..." resolved
+    // locally becomes C:\root / C:\home2, and tools would create mirror trees
+    // on this machine. Also refuse harnesses that do not implement the SSH
+    // transport — they would run the CLI locally in the remote path.
+    if (remoteTarget) {
+      if (normalizeHarnessId(harness) !== DEFAULT_HARNESS_ID) {
+        throw new Error(
+          `Remote SSH workspaces only run through the Mira (${DEFAULT_HARNESS_ID}) harness, but this session is configured for "${harness}". Running "${harness}" would operate on the local machine instead of the VPS over SSH/SFTP.`,
+        );
+      }
+      if (!remoteCwd) {
+        throw new Error(
+          "Remote SSH run is missing the remote working directory (remote_agent_cwd). Reconnect the SSH session before sending again.",
+        );
+      }
+    } else {
+      assertNoLocalWindowsRemotePath(agentCwd);
+    }
+    const isRemoteWorkspaceRun = Boolean(remoteTarget && remoteCwd);
     // Both General (workspace root) and Project sessions run in a controlled
     // dir → scan the whole tree for outputs. The os.homedir() check is a
     // defensive fallback for any legacy caller still running from bare HOME:
     // there we must never scan all of HOME, so scope to outputs/.
-    const outputCaptureRoot =
-      agentCwd === os.homedir() ? path.join(agentCwd, "outputs") : agentCwd;
+    // Remote runs keep agentCwd on the SSH host: never scan it with local fs.
+    const outputCaptureRoot: string | null = isRemoteWorkspaceRun
+      ? null
+      : agentCwd === os.homedir()
+        ? path.join(agentCwd, "outputs")
+        : agentCwd;
     const sessionKind = inferSessionKind({
       workspace,
       sessionId: record.sessionId,
@@ -4425,7 +4450,7 @@ export async function processClaimedInput(params: {
       // Snapshot both so neither delivery path is missed.
       workspaceFileManifestBefore = collectWorkspaceFileManifest(workspaceDir);
       agentCwdFileManifestBefore =
-        outputCaptureRoot === workspaceDir
+        !outputCaptureRoot || outputCaptureRoot === workspaceDir
           ? null
           : collectWorkspaceFileManifest(outputCaptureRoot);
     } catch {
@@ -5338,7 +5363,7 @@ export async function processClaimedInput(params: {
               before: workspaceFileManifestBefore,
             });
           }
-          if (agentCwdFileManifestBefore) {
+          if (outputCaptureRoot && agentCwdFileManifestBefore) {
             captureScans.push({
               root: outputCaptureRoot,
               before: agentCwdFileManifestBefore,

@@ -38,6 +38,8 @@ export interface HarnessAttachmentTextExtractionParams {
   attachment: HarnessInputAttachmentPayload;
   absolutePath: string;
   maxInlineTextBytes?: number;
+  /** Pre-read bytes (e.g. read over SSH/SFTP). When set, absolutePath is display-only. */
+  sourceBuffer?: Buffer;
 }
 
 export interface HarnessAttachmentTextExtractionResult {
@@ -696,7 +698,7 @@ export async function extractHarnessAttachmentTextDetails(
     absolutePath,
     maxInlineTextBytes = DEFAULT_HARNESS_MAX_INLINE_TEXT_BYTES,
   } = params;
-  const buffer = fs.readFileSync(absolutePath);
+  const buffer = params.sourceBuffer ?? fs.readFileSync(absolutePath);
 
   if (isPdfAttachment(attachment)) {
     const text = await extractPdfAttachmentText(buffer, attachment.name);

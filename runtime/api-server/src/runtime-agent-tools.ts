@@ -53,6 +53,10 @@ import { searchPublicWeb } from "./native-web-search.js";
 import { killChildProcess, spawnShellCommand } from "./runtime-shell.js";
 import { resolveSubagentExecutionProfile } from "./subagent-model.js";
 import {
+  isPosixAbsoluteLocalPathOnWindows,
+  windowsRemotePathLocalErrorMessage,
+} from "./windows-remote-path-guard.js";
+import {
   AGENT_DESKTOP_ACTION_KINDS,
   AGENT_DESKTOP_POLICIES,
   AGENT_DESKTOP_SNAPSHOT_SURFACES,
@@ -2483,6 +2487,28 @@ function attachmentsFromInputPayload(value: unknown): SessionInputAttachmentPayl
     .filter((item): item is SessionInputAttachmentPayload => Boolean(item));
 }
 
+/**
+ * Subagents inherit the parent turn's SSH binding. Without this, a delegated
+ * task runs locally with the remote path and creates C:\root / C:\home2 trees.
+ * Credentials stay ephemeral on the queued input, same as the parent turn.
+ */
+function remoteRunPayloadFromInputs(
+  ...inputs: Array<SessionInputRecord | null | undefined>
+): { remote_ssh?: Record<string, unknown>; remote_agent_cwd?: string } {
+  for (const input of inputs) {
+    const payload = input?.payload;
+    if (!isRecord(payload) || !isRecord(payload.remote_ssh)) {
+      continue;
+    }
+    const remoteCwd = normalizedString(payload.remote_agent_cwd);
+    return {
+      remote_ssh: { ...payload.remote_ssh },
+      ...(remoteCwd ? { remote_agent_cwd: remoteCwd } : {}),
+    };
+  }
+  return {};
+}
+
 function issueAttachmentFromSessionInputAttachment(
   attachment: SessionInputAttachmentPayload,
   createdAt: string,
@@ -4709,6 +4735,10 @@ export class RuntimeAgentToolsService {
             image_urls: forwardedImageUrls,
             model: effectiveModel,
             thinking_value: effectiveProfile.thinkingValue,
+            ...remoteRunPayloadFromInputs(
+              parentInput,
+              this.latestControllerInput(params.workspaceId, controllerSession.sessionId),
+            ),
             context: {
               source: "issue_bootstrap",
               subagent_id: createdRun.subagentId,
@@ -4946,6 +4976,15 @@ export class RuntimeAgentToolsService {
       sessionId: session.sessionId,
       status: "QUEUED",
     });
+    const parentRemoteInput = normalizedString(params.parentInputId)
+      ? this.store.getInput({
+          workspaceId: params.workspaceId,
+          inputId: normalizedString(params.parentInputId),
+        })
+      : null;
+    const controllerRemoteInput = routing.parentSessionId
+      ? this.latestControllerInput(params.workspaceId, routing.parentSessionId)
+      : null;
     const input = this.store.enqueueInput({
       workspaceId: params.workspaceId,
       sessionId: session.sessionId,
@@ -4973,6 +5012,7 @@ export class RuntimeAgentToolsService {
         image_urls: [],
         model: effectiveModel,
         thinking_value: effectiveProfile.thinkingValue,
+        ...remoteRunPayloadFromInputs(parentRemoteInput, controllerRemoteInput),
         context: {
           source: "issue_bootstrap",
           subagent_id: createdRun.subagentId,
@@ -5168,6 +5208,9 @@ export class RuntimeAgentToolsService {
       sessionId: session.sessionId,
       status: "QUEUED",
     });
+    const replyRemoteInput = routing.parentSessionId
+      ? this.latestControllerInput(params.workspaceId, routing.parentSessionId)
+      : null;
     const input = this.store.enqueueInput({
       workspaceId: params.workspaceId,
       sessionId: session.sessionId,
@@ -5181,6 +5224,7 @@ export class RuntimeAgentToolsService {
         image_urls: params.imageUrls ?? [],
         model: effectiveModel,
         thinking_value: effectiveProfile.thinkingValue,
+        ...remoteRunPayloadFromInputs(replyRemoteInput),
         context: {
           source: "issue_reply",
           subagent_id: createdRun.subagentId,
@@ -5656,6 +5700,11 @@ export class RuntimeAgentToolsService {
         image_urls: [],
         model: effectiveModel,
         thinking_value: effectiveProfile.thinkingValue,
+        ...remoteRunPayloadFromInputs(
+          parentInput,
+          controllerLatestInput,
+          previousChildInput,
+        ),
         context: {
           source: "subagent_resume",
           subagent_id: state.run.subagentId,
@@ -5797,6 +5846,11 @@ export class RuntimeAgentToolsService {
         image_urls: forwardedImageUrls,
         model: effectiveModel,
         thinking_value: effectiveProfile.thinkingValue,
+        ...remoteRunPayloadFromInputs(
+          parentInput,
+          controllerLatestInput,
+          previousChildInput,
+        ),
         context: {
           source: "subagent_continue",
           subagent_id: state.run.subagentId,
@@ -5940,10 +5994,10 @@ export class RuntimeAgentToolsService {
       throw new RuntimeAgentToolsServiceError(400, "image_prompt_required", "prompt is required");
     }
     try {
-      const imageOutputRoot = this.store.sessionOutputRoot({
-        workspaceId: params.workspaceId,
+      const imageOutputRoot = this.runtimeToolOutputRoot(
+        params.workspaceId,
         sessionId,
-      });
+      );
       const generated = await generateWorkspaceImage({
         workspaceRoot: this.options.workspaceRoot,
         workspaceId: params.workspaceId,
@@ -6033,10 +6087,10 @@ export class RuntimeAgentToolsService {
       throw new RuntimeAgentToolsServiceError(400, "video_prompt_required", "prompt is required");
     }
     try {
-      const videoOutputRoot = this.store.sessionOutputRoot({
-        workspaceId: params.workspaceId,
+      const videoOutputRoot = this.runtimeToolOutputRoot(
+        params.workspaceId,
         sessionId,
-      });
+      );
       const generated = await generateWorkspaceVideo({
         workspaceRoot: this.options.workspaceRoot,
         workspaceId: params.workspaceId,
@@ -6591,10 +6645,10 @@ export class RuntimeAgentToolsService {
     // <workspace_dir>/outputs/. Either way the stored file_path stays
     // relative so the consumer's resolveOutputAbsolutePath can re-derive
     // the absolute path from the persisted projectId.
-    const outputRoot = this.store.sessionOutputRoot({
-      workspaceId: params.workspaceId,
-      sessionId: sessionId || null,
-    });
+    const outputRoot = this.runtimeToolOutputRoot(
+      params.workspaceId,
+      sessionId || null,
+    );
     const { absolutePath, relativePath } = await reportOutputFilePath({
       workspaceDir: outputRoot,
       title,
@@ -6702,6 +6756,13 @@ export class RuntimeAgentToolsService {
     if (!rawPath) {
       throw new RuntimeAgentToolsServiceError(400, "send_file_path_required", "path is required");
     }
+    if (isPosixAbsoluteLocalPathOnWindows(rawPath)) {
+      throw new RuntimeAgentToolsServiceError(
+        400,
+        "remote_path_requires_ssh",
+        windowsRemotePathLocalErrorMessage(rawPath),
+      );
+    }
     // Accept an absolute path (agents usually deliver a file they just located)
     // or one relative to the workspace root.
     let workspaceDir: string;
@@ -6762,6 +6823,13 @@ export class RuntimeAgentToolsService {
         400,
         "holahub_image_path_required",
         "path is required",
+      );
+    }
+    if (isPosixAbsoluteLocalPathOnWindows(rawPath)) {
+      throw new RuntimeAgentToolsServiceError(
+        400,
+        "remote_path_requires_ssh",
+        windowsRemotePathLocalErrorMessage(rawPath),
       );
     }
     let workspaceDir: string;
@@ -7382,6 +7450,45 @@ export class RuntimeAgentToolsService {
         subagentId: params.subagentId,
       }),
     );
+  }
+
+  /**
+   * Remote SSH sessions carry their cwd on the VPS. Their artifact outputs
+   * (reports, generated images/videos) must stay in the local managed
+   * workspace store, never in a project path mirror like C:\\home2\\... on
+   * Windows. Fall back to the normal project root for local sessions.
+   */
+  private sessionUsesRemoteSsh(workspaceId: string, sessionId: string): boolean {
+    const runtimeState = this.store.getRuntimeState({ workspaceId, sessionId });
+    const currentInputId = normalizedString(runtimeState?.currentInputId);
+    const input = currentInputId
+      ? this.store.getInput({ workspaceId, inputId: currentInputId })
+      : this.store.getLatestInputForSession({
+          workspaceId,
+          sessionId,
+          excludeContextSources: ["main_session_event_batch"],
+          preferConfiguredModel: false,
+        });
+    const payload = input?.payload;
+    return Boolean(
+      isRecord(payload) &&
+        isRecord(payload.remote_ssh) &&
+        normalizedString(payload.remote_agent_cwd),
+    );
+  }
+
+  private runtimeToolOutputRoot(workspaceId: string, sessionId: string | null): string {
+    const normalizedSessionId = normalizedString(sessionId);
+    if (
+      normalizedSessionId &&
+      this.sessionUsesRemoteSsh(workspaceId, normalizedSessionId)
+    ) {
+      return this.store.workspaceDir(workspaceId);
+    }
+    return this.store.sessionOutputRoot({
+      workspaceId,
+      sessionId: normalizedSessionId || null,
+    });
   }
 
   private latestControllerInput(

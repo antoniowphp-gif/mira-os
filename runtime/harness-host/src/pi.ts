@@ -176,6 +176,40 @@ function sanitizeToolSchemas<T extends { name: string; parameters: unknown }>(
   });
 }
 
+function isPosixAbsoluteWindowsLocalPath(value: unknown): boolean {
+  if (process.platform !== "win32") return false;
+  const trimmed = typeof value === "string" ? value.trim() : "";
+  return trimmed.startsWith("/") && !trimmed.startsWith("//");
+}
+
+export function wrapToolWithWindowsLocalPathGuard<
+  TTool extends { name: string; execute: (...args: any[]) => Promise<any> },
+>(tool: TTool): TTool {
+  if (process.platform !== "win32") return tool;
+  const originalExecute = tool.execute.bind(tool);
+  return {
+    ...tool,
+    async execute(...args: any[]) {
+      const params =
+        args.length > 1 && args[1] && typeof args[1] === "object" && !Array.isArray(args[1])
+          ? (args[1] as Record<string, unknown>)
+          : null;
+      const rawPath =
+        params && typeof params.path === "string"
+          ? params.path
+          : params && typeof params.file_path === "string"
+            ? params.file_path
+            : null;
+      if (rawPath && isPosixAbsoluteWindowsLocalPath(rawPath)) {
+        throw new Error(
+          `Refusing local ${tool.name} on POSIX path "${rawPath}" on Windows: it would resolve under C:\\ instead of the remote host. Remote paths require an active SSH/SFTP workspace; for local Windows paths use a drive letter (e.g. D:\\project\\file.ts).`,
+        );
+      }
+      return originalExecute(...args);
+    },
+  } as TTool;
+}
+
 export function createPiWorkspaceTools(
   cwd: string,
   remoteOperations: ReturnType<typeof createRemoteToolOperations> | null = null,
@@ -193,6 +227,10 @@ export function createPiWorkspaceTools(
   );
 
   if (remoteOperations) {
+    // Keep the coding read tool in the set (callers/tests use it directly);
+    // in session assembly the richer document-read tool is registered after
+    // it and wins by name — and that wrapper now routes every branch through
+    // these same remote operations, never local fs.
     return [
       ...codingTools,
       createFindTool(cwd, { operations: remoteOperations.find }),
@@ -205,7 +243,7 @@ export function createPiWorkspaceTools(
     createPiSearchToolDefinition(cwd),
     createPiFindToolDefinition(cwd),
     createLsTool(cwd),
-  ];
+  ].map((tool) => wrapToolWithWindowsLocalPathGuard(tool));
 }
 
 export type PiMappedEvent = {
@@ -3164,6 +3202,11 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
     request.agent_cwd.trim().length > 0
       ? request.agent_cwd.trim()
       : request.workspace_dir;
+  if (!request.remote_ssh && isPosixAbsoluteWindowsLocalPath(agentCwd)) {
+    throw new Error(
+      `Refusing to start a local Windows pi session with POSIX path "${agentCwd}": it would create C:\\root / C:\\home2 trees. Reconnect the remote SSH session, or use a local Windows path with a drive letter.`,
+    );
+  }
 
   const authStorage = AuthStorage.create(path.join(stateDir, "auth.json"));
   authStorage.setRuntimeApiKey(request.provider_id, request.model_client.api_key);
@@ -3351,7 +3394,11 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
     request,
     createPiDocumentReadToolDefinitions(
       agentCwd,
-      remoteOperations ? remoteOperations.read : undefined,
+      remoteOperations
+        ? { read: remoteOperations.read, ls: remoteOperations.ls }
+        : null,
+    ).map((tool) =>
+      remoteOperations ? tool : wrapToolWithWindowsLocalPathGuard(tool),
     ),
   );
   const baseTools = sanitizeToolSchemas(

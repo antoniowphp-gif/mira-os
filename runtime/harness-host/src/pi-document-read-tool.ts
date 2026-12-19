@@ -7,6 +7,7 @@ import {
   formatSize,
   DEFAULT_MAX_BYTES,
   DEFAULT_MAX_LINES,
+  type LsOperations,
   type ReadOperations,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
@@ -141,15 +142,18 @@ async function renderDirectoryReadOutput(params: {
   displayPath: string;
   offset?: number;
   limit?: number;
+  remoteReaddir?: ((absolutePath: string) => Promise<string[]> | string[]) | null;
 }): Promise<string> {
-  const entries = await fs.readdir(params.absolutePath, { withFileTypes: true });
-  const bodyLines = entries
-    .sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true, sensitivity: "base" }))
-    .map((entry) => {
-      if (entry.isDirectory()) return `${entry.name}/`;
-      if (entry.isSymbolicLink()) return `${entry.name}@`;
-      return entry.name;
-    });
+  const bodyLines = params.remoteReaddir
+    ? (await Promise.resolve(params.remoteReaddir(params.absolutePath)))
+        .sort((left, right) => left.localeCompare(right, undefined, { numeric: true, sensitivity: "base" }))
+    : (await fs.readdir(params.absolutePath, { withFileTypes: true }))
+        .sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true, sensitivity: "base" }))
+        .map((entry) => {
+          if (entry.isDirectory()) return `${entry.name}/`;
+          if (entry.isSymbolicLink()) return `${entry.name}@`;
+          return entry.name;
+        });
   return renderNumberedReadOutput({
     headerLines: [`[Directory: ${params.displayPath}]`, `Entries: ${bodyLines.length}`, ""],
     bodyLines,
@@ -167,11 +171,13 @@ async function renderDocumentReadOutput(params: {
   sizeBytes: number;
   offset?: number;
   limit?: number;
+  sourceBuffer?: Buffer;
 }): Promise<string> {
   const attachment = syntheticReadAttachment(params);
   const extractedText = await extractHarnessAttachmentText({
     attachment,
     absolutePath: params.absolutePath,
+    ...(params.sourceBuffer ? { sourceBuffer: params.sourceBuffer } : {}),
   });
   if (!extractedText) {
     throw new Error(`Unable to extract readable content from ${params.displayPath}`);
@@ -302,24 +308,55 @@ async function maybeRenderStructuralSummary(params: {
   }
 }
 
+export interface PiDocumentReadRemoteOperations {
+  read: ReadOperations;
+  ls?: Pick<LsOperations, "stat" | "readdir">;
+}
+
+function normalizeRemoteDisplayPath(cwd: string, absolutePath: string): string {
+  const useWindows = /^[A-Za-z]:[\\/]/.test(cwd);
+  const api = useWindows ? path.win32 : path.posix;
+  const relative = api.relative(cwd, absolutePath);
+  if (relative === "") return api.basename(absolutePath);
+  if (!relative.startsWith("..") && !api.isAbsolute(relative)) {
+    return relative.split(api.sep).join("/");
+  }
+  return absolutePath.split(api.sep).join("/");
+}
+
+function resolveRemoteReadPath(cwd: string, requestedPath: string): string {
+  const useWindows = /^[A-Za-z]:[\\/]/.test(cwd);
+  const api = useWindows ? path.win32 : path.posix;
+  return api.resolve(cwd, requestedPath);
+}
+
+function assertNoWindowsLocalPosixPath(requestedPath: string): void {
+  if (process.platform !== "win32") return;
+  const trimmed = requestedPath.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return;
+  throw new Error(
+    `Refusing to resolve POSIX path "${requestedPath}" against the local Windows filesystem (it would map to C:\\...). Remote paths require an active SSH/SFTP workspace; local paths must include a drive letter.`,
+  );
+}
+
 export function createPiDocumentReadToolDefinitions(
   cwd: string,
   /**
-   * Remote (SSH) read operations, when the agent runs on a host.
+   * Remote (SSH) read + directory operations, when the agent runs on a host.
    *
-   * Images and non-text binaries are delegated to the pi SDK's `read` tool,
-   * which resolves paths through `fs` unless given operations. Without this the
-   * tool silently read the LOCAL disk on a remote run: the agent could not see a
-   * screenshot the browser had just written on the host, and reported exactly
-   * that — "the read of images does not reach the screenshots the browser
-   * generates". Passing the remote operations makes the delegated path read the
-   * host, same as every other coding tool.
+   * Every branch of this tool (stat, directory listing, document extraction,
+   * binary sniffing, text read) goes through these operations. Previously the
+   * wrapper used local fs for stat/read/readdir and only delegated images to
+   * the SDK tool, so a remote read silently hit C:\\root / C:\\home2 instead
+   * of the VPS — and the SDK's local fallback could not see remote files.
    */
-  operations?: ReadOperations,
+  remote?: PiDocumentReadRemoteOperations | null,
 ): ToolDefinition[] {
+  const readOperations = remote?.read;
+  const lsOperations = remote?.ls;
   const baseReadTool = createReadToolDefinition(
     cwd,
-    operations ? { operations } : undefined,
+    readOperations ? { operations: readOperations } : undefined,
   );
 
   const readTool = defineTool({
@@ -338,15 +375,40 @@ export function createPiDocumentReadToolDefinitions(
       const offset = (params as { offset?: number }).offset;
       const limit = (params as { limit?: number }).limit;
 
-      const absolutePath = resolveReadPath(requestedPath, cwd);
-      const stats = await fs.stat(absolutePath);
-      const displayPath = normalizeDisplayPath(cwd, absolutePath);
+      const isRemote = Boolean(readOperations);
+      const absolutePath = isRemote
+        ? resolveRemoteReadPath(cwd, requestedPath)
+        : (assertNoWindowsLocalPosixPath(requestedPath), resolveReadPath(requestedPath, cwd));
+      const displayPath = isRemote
+        ? normalizeRemoteDisplayPath(cwd, absolutePath)
+        : normalizeDisplayPath(cwd, absolutePath);
 
-      if (stats.isDirectory()) {
+      let isDirectory = false;
+      let sizeBytes = 0;
+      if (isRemote) {
+        if (lsOperations) {
+          const stat = await lsOperations.stat(absolutePath);
+          isDirectory = stat.isDirectory();
+        }
+      } else {
+        const stats = await fs.stat(absolutePath);
+        isDirectory = stats.isDirectory();
+        sizeBytes = stats.size;
+      }
+
+      if (isDirectory) {
         return {
           content: [{
             type: "text",
-            text: await renderDirectoryReadOutput({ absolutePath, displayPath, offset, limit }),
+            text: await renderDirectoryReadOutput({
+              absolutePath,
+              displayPath,
+              offset,
+              limit,
+              remoteReaddir: lsOperations
+                ? (target) => lsOperations.readdir(target)
+                : null,
+            }),
           }],
           details: undefined,
         };
@@ -358,6 +420,15 @@ export function createPiDocumentReadToolDefinitions(
         return baseReadTool.execute(toolCallId, params, signal, onUpdate, ctx);
       }
 
+      let rawBuffer: Buffer;
+      if (isRemote && readOperations) {
+        await readOperations.access(absolutePath);
+        rawBuffer = await readOperations.readFile(absolutePath);
+        sizeBytes = rawBuffer.length;
+      } else {
+        rawBuffer = await fs.readFile(absolutePath);
+      }
+
       if (DOCUMENT_MIME_TYPES.has(extension)) {
         return {
           content: [{
@@ -366,21 +437,21 @@ export function createPiDocumentReadToolDefinitions(
               absolutePath,
               displayPath,
               extension,
-              sizeBytes: stats.size,
+              sizeBytes,
               offset,
               limit,
+              ...(isRemote ? { sourceBuffer: rawBuffer } : {}),
             }),
           }],
           details: undefined,
         };
       }
 
-      const rawBuffer = await fs.readFile(absolutePath);
       if (isLikelyBinaryBuffer(rawBuffer)) {
         return {
           content: [{
             type: "text",
-            text: renderBinaryReadOutput({ displayPath, extension, sizeBytes: stats.size }),
+            text: renderBinaryReadOutput({ displayPath, extension, sizeBytes }),
           }],
           details: undefined,
         };
@@ -399,7 +470,7 @@ export function createPiDocumentReadToolDefinitions(
         const summaryOutput = await maybeRenderStructuralSummary({
           displayPath,
           extension,
-          sizeBytes: stats.size,
+          sizeBytes,
           normalizedText,
           totalLines,
         });

@@ -1,4 +1,8 @@
 import { spawn, spawnSync } from "node:child_process";
+import {
+  isPosixAbsoluteLocalPathOnWindows,
+  windowsRemotePathLocalErrorMessage,
+} from "./windows-remote-path-guard.js";
 import { createHash, randomUUID } from "node:crypto";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
@@ -9501,6 +9505,9 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
       // shell does not expand it when the runtime later passes the path as
       // a cwd, so unexpanded tildes manifest as ENOENT.
       const projectPath = expandHome(rawProjectPath);
+      if (isPosixAbsoluteLocalPathOnWindows(projectPath)) {
+        return sendError(reply, 400, windowsRemotePathLocalErrorMessage(projectPath));
+      }
       const createIfMissing = request.body.create_if_missing === true;
       if (createIfMissing) {
         try {
