@@ -377,52 +377,52 @@
    keeps the app renderable during the brief frame before [data-theme] is
    set on <html>, and during theme switches. Themes shadow these. */
 :root {
-  --radius: 0.625rem;
+  --radius: 0.75rem;
 
   /* Surface + content. Mirrors the chatbot's warm parchment palette while
      retaining the MiraOS token contract. */
-  --background: #F0ECE0;
-  --foreground: #1A1A18;
-  --card: #F7F3E8;
-  --card-foreground: #1A1A18;
-  --popover: #EAE4D3;
-  --popover-foreground: #1A1A18;
-  --primary: #C96442;
+  --background: #F2EFE6;
+  --foreground: #1B1A17;
+  --card: #FAF8F2;
+  --card-foreground: #1B1A17;
+  --popover: #FAF8F2;
+  --popover-foreground: #1B1A17;
+  --primary: #3F8F69;
   --link: var(--primary);
-  --primary-foreground: #FFFFFF;
-  --secondary: #E5DECD;
-  --secondary-foreground: #3D3A35;
-  --muted: #E5E0D6;
-  --muted-foreground: #8A8780;
+  --primary-foreground: #F2EFE6;
+  --secondary: #E8E3D6;
+  --secondary-foreground: #1B1A17;
+  --muted: #E8E3D6;
+  --muted-foreground: #6E6B60;
   /* Tertiary text: chevrons, separators, counts. Derived from
      muted-foreground so every active theme inherits the right
      direction (lighter in light mode, darker in dark mode) without
      having to redefine it. */
   --foreground-tertiary: color-mix(in oklab, var(--muted-foreground) 65%, var(--background));
-  --accent: #EAE4D3;
-  --accent-foreground: #1A1A18;
-  --border: #DCD4C2;
-  --input: #DCD4C2;
-  --ring: #C96442;
-  --sidebar: #EAE4D3;
-  --sidebar-foreground: #1A1A18;
-  --sidebar-primary: #C96442;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #E5DECD;
-  --sidebar-accent-foreground: #3D3A35;
-  --sidebar-border: #DCD4C2;
-  --sidebar-ring: #C96442;
-  --chart-1: #C96442;
-  --chart-2: #3F7D4E;
-  --chart-3: #5B5950;
-  --chart-4: #9A9893;
-  --chart-5: #B4563A;
+  --accent: #E2DCCD;
+  --accent-foreground: #1B1A17;
+  --border: #D9D3C3;
+  --input: #D9D3C3;
+  --ring: #3F8F69;
+  --sidebar: #EAE6DA;
+  --sidebar-foreground: #1B1A17;
+  --sidebar-primary: #3F8F69;
+  --sidebar-primary-foreground: #F2EFE6;
+  --sidebar-accent: #E2DCCD;
+  --sidebar-accent-foreground: #1B1A17;
+  --sidebar-border: #D9D3C3;
+  --sidebar-ring: #3F8F69;
+  --chart-1: #3F8F69;
+  --chart-2: #74C39C;
+  --chart-3: #8A877B;
+  --chart-4: #B08324;
+  --chart-5: #B4483F;
 
-  --success: oklch(0.58 0.16 148);
-  --warning: oklch(0.82 0.17 83);
-  --info: oklch(0.62 0.17 240);
-  --scrim: oklch(0.15 0.01 240 / 0.46);
-  --destructive: oklch(0.55 0.24 18);
+  --success: #2F7D5B;
+  --warning: #B08324;
+  --info: #3F6D8C;
+  --scrim: rgba(18, 18, 16, 0.55);
+  --destructive: #B4483F;
 
   /* Foreground colours for tonal CTAs (text/icon on a solid tone-bg
      button or chip). Default to `var(--background)` so contrast

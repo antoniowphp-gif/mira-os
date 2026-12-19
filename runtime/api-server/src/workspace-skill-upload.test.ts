@@ -147,7 +147,7 @@ test("an oversized upload is refused before unpacking", async () => {
       importSkillFromUpload({
         workspaceDir: workspace(),
         fileName: "big.zip",
-        data: Buffer.alloc(7 * 1024 * 1024),
+        data: Buffer.alloc(51 * 1024 * 1024),
       }),
     /too large/,
   );

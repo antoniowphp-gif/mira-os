@@ -280,6 +280,10 @@ const STREAM_IDLE_FALLBACK_MS = 250;
 // timer is unref'd and cleared at `ready` — it costs nothing after boot.
 const BOOT_WATCHDOG_INTERVAL_MS = 1_000;
 const DEFAULT_BODY_LIMIT_BYTES = 10 * 1024 * 1024;
+// Skill uploads travel base64-encoded through the Remote API (/rpc). A 50 MB
+// archive becomes ~67 MB of base64, so that route gets a larger ceiling while
+// every other route keeps the 10 MB default.
+const REMOTE_API_BODY_LIMIT_BYTES = 80 * 1024 * 1024;
 const DEFAULT_APP_SETUP_TIMEOUT_MS = 900_000;
 const DEFAULT_TERMINAL_COLS = 120;
 const DEFAULT_TERMINAL_ROWS = 36;
@@ -3771,6 +3775,7 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
   mountRemoteApi(app, {
     context: buildRemoteApiBaseContext,
     logger: remoteApiLogger,
+    bodyLimit: REMOTE_API_BODY_LIMIT_BYTES,
   });
   mountRemoteApiMcp(app, { context: buildRemoteApiBaseContext });
   // Exposes the MiraOS runtime-tool surface (web_search, image/video gen,

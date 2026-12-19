@@ -1,83 +1,97 @@
-/* MiraOS — the brand-native theme using the chatbot's warm parchment and
-   terracotta palette. The visual change is token-only; theme selection and
-   persistence remain owned by the existing shell settings flow. */
+/* MiraOS — Hostclube IA palette (ia.hostclube.com): editorial dark fosco.
+   Surfaces in warm charcoal (#121210 / #171714), parchment ink (#f2efe6) and
+   the Hostclube mint-green accent (#74c39c). The visual change is token-only;
+   theme selection and persistence remain owned by the existing shell settings
+   flow. */
 
-/* Light mode */
+/* Light mode — warm-paper adaptation of the Hostclube palette. */
 [data-theme="miraos-light"] {
-  --background: #F0ECE0;
-  --foreground: #1A1A18;
-  --card: #F7F3E8;
-  --card-foreground: #1A1A18;
-  --popover: #EAE4D3;
-  --popover-foreground: #1A1A18;
-  --primary: #C96442;
-  --primary-foreground: #FFFFFF;
-  --secondary: #E5DECD;
-  --secondary-foreground: #3D3A35;
-  --muted: #E5E0D6;
-  --muted-foreground: #8A8780;
-  --accent: #EAE4D3;
-  --accent-foreground: #1A1A18;
-  --destructive: #B42318;
-  --destructive-foreground: #FFFFFF;
-  --border: #DCD4C2;
-  --input: #DCD4C2;
-  --ring: #C96442;
-  --chart-1: #C96442;
-  --chart-2: #3F7D4E;
-  --chart-3: #5B5950;
-  --chart-4: #9A9893;
-  --chart-5: #B4563A;
-  --radius: 0.675rem;
-  --sidebar: #EAE4D3;
-  --sidebar-foreground: #1A1A18;
-  --sidebar-primary: #C96442;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #E5DECD;
-  --sidebar-accent-foreground: #3D3A35;
-  --sidebar-border: #DCD4C2;
-  --sidebar-ring: #C96442;
-  --font-serif: Source Serif 4, serif;
-  --font-mono: JetBrains Mono, monospace;
-  --spacing: 0.25rem;
+  color-scheme: light;
+
+  --background: #F2EFE6;
+  --foreground: #1B1A17;
+  --card: #FAF8F2;
+  --card-foreground: #1B1A17;
+  --popover: #FAF8F2;
+  --popover-foreground: #1B1A17;
+  --primary: #3F8F69;
+  --primary-foreground: #F2EFE6;
+  --link: #2F7456;
+  --secondary: #E8E3D6;
+  --secondary-foreground: #1B1A17;
+  --muted: #E8E3D6;
+  --muted-foreground: #6E6B60;
+  --accent: #E2DCCD;
+  --accent-foreground: #1B1A17;
+  --destructive: #B4483F;
+  --destructive-foreground: #F2EFE6;
+  --success: #2F7D5B;
+  --success-foreground: #F2EFE6;
+  --warning: #B08324;
+  --warning-foreground: #1B1A17;
+  --info: #3F6D8C;
+  --info-foreground: #F2EFE6;
+  --border: #D9D3C3;
+  --input: #D9D3C3;
+  --ring: #3F8F69;
+  --chart-1: #3F8F69;
+  --chart-2: #74C39C;
+  --chart-3: #8A877B;
+  --chart-4: #B08324;
+  --chart-5: #B4483F;
+  --radius: 0.75rem;
+  --sidebar: #EAE6DA;
+  --sidebar-foreground: #1B1A17;
+  --sidebar-primary: #3F8F69;
+  --sidebar-primary-foreground: #F2EFE6;
+  --sidebar-accent: #E2DCCD;
+  --sidebar-accent-foreground: #1B1A17;
+  --sidebar-border: #D9D3C3;
+  --sidebar-ring: #3F8F69;
 }
 
-/* Dark mode */
+/* Dark mode — literal ia.hostclube.com tokens. */
 [data-theme="miraos-dark"] {
-  --background: #2B2A27;
-  --foreground: #EEEEEE;
-  --card: #252420;
-  --card-foreground: #EEEEEE;
-  --popover: #252420;
-  --popover-foreground: #EEEEEE;
-  --primary: #C96442;
-  --primary-foreground: #FFFFFF;
-  --secondary: #2A2A2A;
-  --secondary-foreground: #EEEEEE;
-  --muted: #393937;
-  --muted-foreground: #A3A098;
-  --accent: #2A2A2A;
-  --accent-foreground: #EEEEEE;
-  --destructive: #FFB4A8;
-  --destructive-foreground: #1A1A18;
-  --border: #3B3934;
-  --input: #1E1D1A;
-  --ring: #C96442;
-  --chart-1: #C96442;
-  --chart-2: #8FD19E;
-  --chart-3: #A3A098;
-  --chart-4: #CDC9BE;
-  --chart-5: #B4563A;
-  --radius: 0.675rem;
-  --sidebar: #252420;
-  --sidebar-foreground: #EEEEEE;
-  --sidebar-primary: #C96442;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #2A2A2A;
-  --sidebar-accent-foreground: #EEEEEE;
-  --sidebar-border: #3B3934;
-  --sidebar-ring: #C96442;
-  --font-serif: Source Serif 4, serif;
-  --font-mono: JetBrains Mono, monospace;
-  --spacing: 0.25rem;
+  color-scheme: dark;
+
+  --background: #121210;
+  --foreground: #F2EFE6;
+  --card: #171714;
+  --card-foreground: #F2EFE6;
+  --popover: #1E1E1A;
+  --popover-foreground: #F2EFE6;
+  --primary: #74C39C;
+  --primary-foreground: #0B120E;
+  --link: #74C39C;
+  --secondary: #1E1E1A;
+  --secondary-foreground: #F2EFE6;
+  --muted: #1E1E1A;
+  --muted-foreground: #A5A294;
+  --accent: #262620;
+  --accent-foreground: #F2EFE6;
+  --destructive: #E07A72;
+  --destructive-foreground: #121210;
+  --success: #74C39C;
+  --success-foreground: #0B120E;
+  --warning: #DFC78A;
+  --warning-foreground: #121210;
+  --info: #8FB7C9;
+  --info-foreground: #0B120E;
+  --border: rgba(255, 255, 255, 0.085);
+  --input: rgba(255, 255, 255, 0.17);
+  --ring: #74C39C;
+  --chart-1: #74C39C;
+  --chart-2: #93D7B4;
+  --chart-3: #5BA883;
+  --chart-4: #DFC78A;
+  --chart-5: #E07A72;
+  --radius: 0.75rem;
+  --sidebar: #171714;
+  --sidebar-foreground: #F2EFE6;
+  --sidebar-primary: #74C39C;
+  --sidebar-primary-foreground: #0B120E;
+  --sidebar-accent: #1E1E1A;
+  --sidebar-accent-foreground: #F2EFE6;
+  --sidebar-border: rgba(255, 255, 255, 0.085);
+  --sidebar-ring: #74C39C;
 }

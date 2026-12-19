@@ -11,7 +11,7 @@ const ARCHIVE = /\.(zip|skill)$/i;
 const MARKDOWN = /\.(md|markdown)$/i;
 // Mirrors MAX_UPLOAD_BYTES in the runtime — checked here too so an oversized
 // file fails instantly instead of after a base64 round trip.
-const MAX_UPLOAD_BYTES = 6 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 async function toBase64(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());

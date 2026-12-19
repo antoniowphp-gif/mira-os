@@ -26,12 +26,13 @@ import {
  * `name` is aligned to the installed skill id. Unknown fields are preserved.
  */
 
-const MAX_SKILL_BYTES = 8 * 1024 * 1024;
-const MAX_FILES = 300;
+const MAX_SKILL_BYTES = 100 * 1024 * 1024;
+const MAX_FILES = 5000;
 const GITHUB_SOURCE_FILE = ".miraos-source.json";
-// Uploads ride base64-encoded inside the remote-api body, which the runtime caps
-// at 10 MB — 6 MB of file grows to ~8 MB encoded and still fits.
-const MAX_UPLOAD_BYTES = 6 * 1024 * 1024;
+// Uploads ride base64-encoded inside the remote-api body. The /rpc route gets
+// a dedicated 80 MB body limit in app.ts so a 50 MB skill archive (~67 MB as
+// base64 plus JSON envelope) still fits.
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 export class SkillImportError extends Error {
   readonly statusCode: number;

@@ -26,6 +26,8 @@ export interface MountRemoteApiOptions {
       ) => BaseRemoteApiContext | Promise<BaseRemoteApiContext>);
   /** Logger the request-path middleware writes through (e.g. a pino adapter). */
   logger?: RemoteApiLogger;
+  /** Optional Fastify route body limit override for this RPC mount. */
+  bodyLimit?: number;
 }
 
 function headerValue(request: FastifyRequest, name: string): string | undefined {
@@ -52,25 +54,29 @@ export function mountRemoteApi(
     plugins: [new CORSPlugin()],
   });
 
-  app.all(`${prefix}/*`, async (request, reply) => {
-    const base =
-      typeof options.context === "function"
-        ? await options.context(request)
-        : options.context;
-    const requestId = headerValue(request, REQUEST_ID_HEADER) ?? generateRequestId();
-    reply.header(REQUEST_ID_HEADER, requestId);
+  app.all(
+    `${prefix}/*`,
+    options.bodyLimit ? { bodyLimit: options.bodyLimit } : {},
+    async (request, reply) => {
+      const base =
+        typeof options.context === "function"
+          ? await options.context(request)
+          : options.context;
+      const requestId = headerValue(request, REQUEST_ID_HEADER) ?? generateRequestId();
+      reply.header(REQUEST_ID_HEADER, requestId);
 
-    const context: RemoteApiContext = {
-      ...base,
-      requestId,
-      logger: options.logger,
-    };
-    const { matched } = await handler.handle(request, reply, {
-      prefix,
-      context,
-    });
-    if (!matched) {
-      reply.status(404).send({ detail: "not found" });
+      const context: RemoteApiContext = {
+        ...base,
+        requestId,
+        logger: options.logger,
+      };
+      const { matched } = await handler.handle(request, reply, {
+        prefix,
+        context,
+      });
+      if (!matched) {
+        reply.status(404).send({ detail: "not found" });
+      }
     }
-  });
+  );
 }
