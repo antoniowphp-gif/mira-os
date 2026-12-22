@@ -67,10 +67,8 @@ test("a remote conversation cannot silently run on this machine", async () => {
   assert.match(main, /bound to a remote host that is not connected/);
 
   const chatPane = await read("components", "panes", "ChatPane", "index.tsx");
-  assert.match(
-    chatPane,
-    /remoteWorkspacePath \? \{ remote_workspace_expected: true \} : \{\}/,
-  );
+  assert.match(chatPane, /remote_workspace_expected: true/);
+  assert.match(chatPane, /remote_workspace_origin:/);
   assert.match(chatPane, /resolveRemoteWorkspacePath\(\{/);
 });
 
@@ -82,7 +80,7 @@ test("General stays visible when empty and starts a local draft", async () => {
   );
   assert.match(
     sidebar,
-    /label=\{t\("sidebar\.general"\)\}[\s\S]*?onNewChat=\{\(\) => void startNewChat\(\)\}/,
+    /label=\{t\("sidebar\.general"\)\}[\s\S]*?onNewChat=\{\(\) => void startNewChat\("local"\)\}/,
   );
 });
 
@@ -92,7 +90,22 @@ test("the SSH host action explicitly starts a remote draft", async () => {
   assert.match(sidebar, /void startNewChat\("remote"\);/);
 });
 
-test("each chat row shows folder, directory and title together", async () => {
+test("the connect prompt aligns with the General sidebar heading", async () => {
+  const section = await read(
+    "components",
+    "layout",
+    "shell",
+    "SidebarRemoteSection.tsx",
+  );
+  assert.match(
+    section,
+    /className="flex h-7 w-full items-center gap-1\.5 rounded-md px-2 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"/,
+  );
+  assert.doesNotMatch(section, /variant="outline"/);
+  assert.doesNotMatch(section, /<div className="px-2">\s*<Button/);
+});
+
+test("SSH chat titles and task indicators share the general conversation row", async () => {
   const section = await read(
     "components",
     "layout",
@@ -100,28 +113,28 @@ test("each chat row shows folder, directory and title together", async () => {
     "SidebarRemoteSection.tsx",
   );
 
-  assert.match(section, /function basename\(remotePath: string\): string/);
-  // One row: folder icon + directory + generated title.
-  assert.match(section, /<Folder className="size-3 shrink-0 text-muted-foreground" \/>/);
-  assert.match(section, /basename\(workspacePath\)/);
-  assert.match(section, /\{chat\.title \|\| "New chat"\}/);
-  // The standalone folder ROW is gone; changing folder lives in the host menu.
+  assert.match(section, /<SidebarConversationRow/);
+  assert.match(section, /running=\{Boolean\(chat\.running\)\}/);
+  assert.match(section, /tooltip=\{/);
+  // The working directory stays available in the tooltip; the visible title
+  // uses the same single-line label as a local conversation.
   assert.doesNotMatch(section, /onClick=\{changeFolder\}[\s\S]{0,80}\{workspacePath\}/);
+  const sharedRow = await read(
+    "components",
+    "layout",
+    "shell",
+    "SidebarConversationRow.tsx",
+  );
+  assert.match(sharedRow, /flex h-7 items-center rounded-md text-sm/);
+  assert.match(sharedRow, /animate-spin text-muted-foreground/);
+  assert.match(sharedRow, /group-hover\/session:opacity-0/);
 });
 
-test("basename keeps root readable", async () => {
-  // Mirrors basename() in the component: "/" must not render as an empty label.
-  const toName = (remotePath) => {
-    const trimmed = remotePath.replace(/\/+$/, "");
-    if (!trimmed) {
-      return "/";
-    }
-    return trimmed.split("/").pop() || "/";
-  };
-  assert.equal(toName("/"), "/");
-  assert.equal(toName("/srv/app"), "app");
-  assert.equal(toName("/srv/app/"), "app");
-  assert.equal(toName("/home/ana"), "ana");
+test("the MiraApps sidebar label is removed while installed app shortcuts remain", async () => {
+  const sidebar = await read("components", "layout", "shell", "Sidebar.tsx");
+  assert.match(sidebar, /function SidebarInstalledAppsSection\(\)/);
+  assert.doesNotMatch(sidebar, /function SidebarMiraAppsSection\(\)/);
+  assert.doesNotMatch(sidebar, />\s*MiraApps\s*</);
 });
 
 test("remote conversations can be renamed and deleted like local ones", async () => {
@@ -193,10 +206,9 @@ test("hover actions never change display, or the dropdown anchors to nothing", a
   assert.match(section, /group-hover\/host:opacity-100/);
   assert.match(section, /absolute inset-y-0 right-1/);
 
-  // Same rule for a chat row's menu: absolute + opacity, matching the local
-  // session rows in Sidebar.tsx.
-  assert.match(section, /absolute top-1\/2 right-1 .*group-hover\/chat:opacity-100/);
-  assert.doesNotMatch(section, /group-hover\/chat:(hidden|flex|inline|block)/);
+  // Same rule for a chat row's menu: shared with the local session rows.
+  assert.match(section, /absolute top-1\/2 right-1 .*group-hover\/session:opacity-100/);
+  assert.doesNotMatch(section, /group-hover\/session:(hidden|flex|inline|block)/);
 
   // `data-[popup-open]` keeps the trigger visible while its menu is open —
   // otherwise it fades out the moment the pointer leaves the row.

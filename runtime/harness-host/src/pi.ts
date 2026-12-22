@@ -4090,7 +4090,22 @@ function mapPiEvent(
         state.pendingRetryableFailure = null;
       }
       const terminalFailure = maybeMapAssistantTerminalFailure(event, sessionFile, state);
-      return terminalFailure == null ? [nativeEvent] : [nativeEvent, ...terminalFailure];
+      if (terminalFailure?.length || state.terminalState === "failed") {
+        return [nativeEvent, ...(terminalFailure ?? [])];
+      }
+      if (
+        event.type === "message_end" &&
+        settledMessage?.role === "assistant" &&
+        settledMessage.stopReason !== "error" &&
+        settledMessage.stopReason !== "aborted"
+      ) {
+        // A compact boundary for clients that do not subscribe to native events.
+        return [nativeEvent, {
+          event_type: "assistant_message_end",
+          payload: { source: "pi" },
+        }];
+      }
+      return [nativeEvent];
     }
     case "tool_execution_start": {
       state.toolArgsByCallId.set(event.toolCallId, jsonValue(event.args));
@@ -4323,6 +4338,13 @@ export async function runPi(request: HarnessHostPiRequest, deps: PiDeps = defaul
     return sequence;
   };
   const emitEvent = deps.emitEvent ?? emitRunnerEvent;
+
+  // Session setup can take a while while MCP and other resources are opened.
+  // Tell the parent and the chat UI that the harness is alive before awaiting
+  // that work; run_started still marks the point where the model turn begins.
+  emitEvent(request, nextSequence(), "harness_starting", {
+    phase: "session_setup",
+  });
 
   // createSession is the one heavy await before run_started (pi session + the
   // serial MCP/composio/runtime/browser tool setup). Time it so the TTFT

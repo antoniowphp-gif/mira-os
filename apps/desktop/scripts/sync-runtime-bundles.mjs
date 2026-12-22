@@ -47,6 +47,11 @@ const BUNDLES = [
     to: path.join(stagedRuntimeRoot, "api-server", "dist", "worker.mjs"),
   },
   {
+    label: "ts-runner",
+    from: path.join(repoRoot, "runtime", "api-server", "dist", "ts-runner.mjs"),
+    to: path.join(stagedRuntimeRoot, "api-server", "dist", "ts-runner.mjs"),
+  },
+  {
     label: "harness-host",
     from: path.join(repoRoot, "runtime", "harness-host", "dist", "index.mjs"),
     to: path.join(stagedRuntimeRoot, "harness-host", "dist", "index.mjs"),

@@ -1,5 +1,6 @@
 // miraos-2026.616.1 bundle cycle: cdhash 1ee72b15 stuck in Apple notary; bump bytes to force fresh ticket.
 import { loadDesktopEnv } from "./desktopEnv";
+import { resolveChatRunWorkspace, type RemoteChatWorkspaceOrigin } from "./chat-run-workspace";
 import {
   API_ANYTHING_SERVER_ID,
   API_ANYTHING_TIMEOUT_MS,
@@ -1485,6 +1486,7 @@ function remoteSshProfileService(): RemoteSshProfileStore {
  */
 async function resolveRemoteSshTargetForRun(): Promise<
   | {
+      profileKey: string;
       target: {
         host: string;
         port: number;
@@ -1521,6 +1523,7 @@ async function resolveRemoteSshTargetForRun(): Promise<
     .catch(() => ({}) as { password?: string; privateKeyPassphrase?: string });
 
   return {
+    profileKey: profile.id,
     agentCwd: remoteCwd,
     target: {
       host: profile.host,
@@ -4421,6 +4424,7 @@ interface MiraOSQueueSessionInputPayload {
    * this machine.
    */
   remote_workspace_expected?: boolean;
+  remote_workspace_origin?: RemoteChatWorkspaceOrigin;
 }
 
 interface MiraOSPauseSessionRunPayload {
@@ -16918,7 +16922,11 @@ async function queueSessionInput(
   // A conversation bound to an SSH workspace must run its tools ON that host.
   // Credentials are read here (from the OS keychain) and travel with this one
   // request — they are never written into the runtime config on disk.
-  const remoteBinding = await resolveRemoteSshTargetForRun();
+  const remoteBinding = await resolveChatRunWorkspace(
+    payload.remote_workspace_expected,
+    payload.remote_workspace_origin,
+    resolveRemoteSshTargetForRun,
+  );
   // The renderer knows whether this conversation belongs to a host; if it does
   // but no connection is live (app restarted, link dropped), running locally
   // would silently edit THIS machine while the sidebar says otherwise. Fail with

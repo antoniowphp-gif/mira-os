@@ -6,7 +6,7 @@ import type {
   RemoteSshSessionInfo,
 } from "../../shared/remote-ssh-protocol";
 import {
-  remoteSshBindingAtom,
+  managedRemoteSshBindingAtom,
   remoteSshSessionAtom,
   remoteSshWorkspacePathAtom,
 } from "@/components/layout/shell/state/remoteWorkspace";
@@ -24,7 +24,7 @@ import {
  */
 export function useRemoteSshWorkspace() {
   const [session, setSession] = useAtom(remoteSshSessionAtom);
-  const [binding, setBinding] = useAtom(remoteSshBindingAtom);
+  const [binding, setBinding] = useAtom(managedRemoteSshBindingAtom);
   const workspacePath = useAtomValue(remoteSshWorkspacePathAtom);
   const setWorkspacePath = useSetAtom(remoteSshWorkspacePathAtom);
   const [connecting, setConnecting] = useState(false);
@@ -174,9 +174,9 @@ export function useRemoteSshWorkspace() {
       // keeps the host's existing chats visible while that happens.
       const remembered =
         binding?.profileKey === next.profileId ? binding.workspacePath : "";
-      if (remembered) {
-        bindHost(next, remembered);
-      }
+      // Clear the previous root for a different host so the folder picker
+      // opens and its sessions cannot appear under the new connection.
+      bindHost(next, remembered);
     },
     [setSession, bindHost, binding],
   );

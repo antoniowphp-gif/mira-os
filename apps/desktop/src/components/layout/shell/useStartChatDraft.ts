@@ -1,5 +1,6 @@
 import { useSetAtom } from "jotai";
 import { useCallback } from "react";
+import { remoteSshNewChatDraftAtom } from "./state/remoteWorkspace";
 import {
   activeWebAppSurfaceAtom,
   chatComposerPrefillAtom,
@@ -39,6 +40,7 @@ export function useStartChatDraft() {
   const setChatReturnTarget = useSetAtom(chatReturnTargetAtom);
   const setSelectedSessionId = useSetAtom(selectedSessionIdAtom);
   const setActiveWebAppSurface = useSetAtom(activeWebAppSurfaceAtom);
+  const setRemoteDraft = useSetAtom(remoteSshNewChatDraftAtom);
 
   return useCallback(
     (text: string, options?: StartChatDraftOptions) => {
@@ -46,6 +48,7 @@ export function useStartChatDraft() {
       setWorkspaceOverlay(null);
       setActiveWebAppSurface(null);
       setSelectedSessionId(null);
+      setRemoteDraft(false);
       setFocusMode(true);
       // sessionMode "draft" makes ChatPanel open a fresh blank draft; the
       // seeded text below rides along (not auto-sent).
@@ -66,6 +69,7 @@ export function useStartChatDraft() {
       setChatReturnTarget,
       setSelectedSessionId,
       setActiveWebAppSurface,
+      setRemoteDraft,
     ],
   );
 }

@@ -105,13 +105,13 @@ const DEFAULT_SESSION_MODE = "code";
 const DEFAULT_PROVIDER_ID = "openai";
 const WORKSPACE_MCP_READY_TIMEOUT_S = 10;
 const RECALLED_MEMORY_PREFETCH_WAIT_MS = 150;
-// Wall-clock budget for the harness-host child to emit its first event after
-// spawn (e.g. `run_started`). If the child stays silent past this window we
-// SIGKILL it and let the caller synthesize a `run_failed` rather than waiting
-// for the runner-worker's 30-minute / 2-hour hard timeout. Catches cases where
-// a bootstrap step inside the child (mcporter transport open, app lifecycle
-// probe, etc.) blocks indefinitely.
-const HARNESS_HOST_FIRST_EVENT_TIMEOUT_MS = 60_000;
+// Wall-clock budget for session setup to emit `run_started` after spawn.
+// `harness_starting` reports activity during setup but does not clear this
+// guard, so a wedged MCP/app probe still fails promptly.
+// Session creation can serially prepare MCP, browser, and model resources
+// before the harness emits run_started. Keep a guard for a wedged bootstrap,
+// while allowing slower but healthy setups enough time to finish.
+const HARNESS_HOST_FIRST_EVENT_TIMEOUT_MS = 180_000;
 const SUBAGENT_DEFAULT_TOOLS = [
   "read",
   "edit",
@@ -2251,16 +2251,15 @@ async function defaultRunHarnessHost(params: {
   });
 
   let sawEvent = false;
+  let sawRunStartedOrTerminal = false;
   let terminalEmitted = false;
   let lastSequence = 0;
   let firstEventTimedOut = false;
-  // Watchdog: if the child does not emit a single event within the budget, it
-  // is wedged in bootstrap (e.g. an MCP transport open that never returns).
-  // SIGKILL it so the for-await loop unwinds and the caller synthesizes a
-  // `run_failed` event for the UI instead of leaving the user staring at
-  // "Checking workspace context" for the runner-worker's hard-timeout window.
+  // Watchdog: session setup emits harness_starting while it opens MCP and other
+  // resources. Keep the guard active until run_started (or a terminal failure)
+  // so a slow setup can report progress without letting a wedged setup hang.
   const firstEventTimer: NodeJS.Timeout | null = setTimeout(() => {
-    if (sawEvent) {
+    if (sawRunStartedOrTerminal) {
       return;
     }
     firstEventTimedOut = true;
@@ -2290,8 +2289,12 @@ async function defaultRunHarnessHost(params: {
       if (!event) {
         continue;
       }
-      if (!sawEvent) {
+      if (
+        event.event_type === "run_started" ||
+        TERMINAL_EVENT_TYPES.has(event.event_type)
+      ) {
         clearFirstEventTimer();
+        sawRunStartedOrTerminal = true;
       }
       if (firstEventAtMs === null) {
         firstEventAtMs = Date.now();
@@ -2318,7 +2321,7 @@ async function defaultRunHarnessHost(params: {
     child.once("close", (code) => resolve(code ?? 0));
   });
   const stderrSuffix = firstEventTimedOut
-    ? `harness-host produced no events within ${HARNESS_HOST_FIRST_EVENT_TIMEOUT_MS}ms; killed`
+    ? `harness-host did not start the turn within ${HARNESS_HOST_FIRST_EVENT_TIMEOUT_MS}ms; killed`
     : "";
   const normalizedStderr = [stderr.trim(), stdinError, stderrSuffix]
     .filter((value) => value.length > 0)

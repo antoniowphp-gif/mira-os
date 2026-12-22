@@ -150,7 +150,7 @@ test("chat pane preserves the Auto model preference when configured providers ar
 test("chat pane previews image attachments from both staged paths and local files", async () => {
   const source = await readFile(sourcePath, "utf8");
 
-  assert.match(source, /import \{ createPortal, flushSync \} from "react-dom";/);
+  assert.match(source, /import \{ createPortal \} from "react-dom";/);
   assert.match(
     source,
     /const \[imageAttachmentPreview, setImageAttachmentPreview\] =\s*useState<ImageAttachmentPreviewState \| null>\(null\);/,
@@ -287,7 +287,7 @@ test("chat pane does not adopt unmatched done or error stream frames and refresh
   );
   assert.match(
     source,
-    /if \(payload\.type === "error"\) \{[\s\S]*action: "drop_error_unmatched_stream"[\s\S]*return;[\s\S]*setChatErrorMessage\(payload\.error \|\| t\("chat\.agentStreamFailed"\)\)/,
+    /if \(payload\.type === "error"\) \{[\s\S]*action: "drop_error_unmatched_stream"[\s\S]*return;[\s\S]*setRunErrorMessage\(payload\.error \|\| t\("chat\.agentStreamFailed"\)\)/,
   );
   assert.match(source, /const delays = \[150, 500, 1_500, 3_000\];/);
 });
@@ -357,16 +357,18 @@ test("chat composer switches model and thinking selectors into icon-led compact 
   );
 });
 
-test("chat phase mapping still defines claimed and started bootstrap steps", async () => {
+test("chat phase mapping shows session setup before the turn starts", async () => {
   const source = await readFile(sourcePath, "utf8");
 
   assert.match(source, /if \(eventType === "run_claimed"\) \{/);
   assert.match(source, /title: "Checking workspace context"/);
+  assert.match(source, /if \(eventType === "harness_starting"\) \{/);
+  assert.match(source, /title: "Preparing agent session"/);
   assert.match(source, /if \(eventType === "run_started"\) \{/);
   assert.match(source, /title: "Running"/);
 });
 
-test("chat pane persists terminal run failures in-thread when no assistant text was emitted", async () => {
+test("chat pane keeps terminal failures visible as notices outside the transcript", async () => {
   const source = await readFile(sourcePath, "utf8");
 
   assert.match(await readSourceFile("components/panes/ChatPane/types.ts"), /type ChatAssistantSegment =/);
@@ -377,20 +379,19 @@ test("chat pane persists terminal run failures in-thread when no assistant text 
   );
   assert.match(
     source,
-    /function commitLiveAssistantMessage\(options\?: \{\s*fallbackText\?: string;\s*tone\?: ChatMessage\["tone"\];\s*\}\)/,
+    /function commitLiveAssistantMessage\(\): string \| null/,
   );
   assert.match(
     source,
-    /if \(options\?\.fallbackText && !hasOutputSegment\) \{\s*nextSegments = appendAssistantOutputSegment\(\s*nextSegments,\s*options\.fallbackText,\s*options\.tone \?\? "default",\s*\);\s*\}/,
-  );
-  assert.match(
-    source,
-    /const shouldPersistFailureText =\s*!liveAssistantTextRef\.current &&\s*!assistantSegmentsIncludeOutput\(liveAssistantSegmentsRef\.current\);\s*const committedFailureMessage = commitLiveAssistantMessage\(\{\s*fallbackText: shouldPersistFailureText \? detail : undefined,\s*tone: shouldPersistFailureText \? "error" : "default",\s*\}\);/,
+    /commitLiveAssistantMessage\(\);\s*setRunErrorMessage\(detail\);/,
   );
   assert.match(
     await readSourceFile("components/panes/ChatPane/AssistantTurn/index.tsx"),
-    /segment\.tone === "error" \? \(\s*<ErrorSegment key=\{`output-\$\{index\}`\} text=\{segment\.text\} \/>/,
+    /segments\.filter\([\s\S]*isVisibleAssistantSegment\(segment\)/,
   );
+  const failureNotice = await readSourceFile("components/panes/ChatPane/RunErrorNotice.tsx");
+  assert.match(failureNotice, /Keep run failures visible until the user dismisses them/);
+  assert.doesNotMatch(failureNotice, /setTimeout|NOTICE_DURATION_MS/);
 });
 
 test("chat history reconstructs failed turns even when no assistant history message exists", async () => {
@@ -426,10 +427,9 @@ test("chat pane keeps compaction restore inside bootstrap status instead of a st
     readFile(assistantTurnSourcePath, "utf8"),
   ]);
 
-  assert.match(
-    source,
-    /eventType === "run_claimed" \|\|\s*eventType === "compaction_restored" \|\|\s*eventType === "run_started"[\s\S]*setLiveAgentStatus\("Checking workspace context"\);/,
-  );
+  assert.match(source, /eventType === "run_claimed" \|\| eventType === "compaction_restored"\) \{\s*setLiveAgentStatus\("Checking workspace context"\);/);
+  assert.match(source, /if \(eventType === "harness_starting"\) \{\s*setLiveAgentStatus\("Preparing agent session"\);/);
+  assert.match(source, /if \(eventType === "run_started"\) \{\s*setLiveAgentStatus\("Running"\);/);
   assert.match(
     source,
     /function shouldShowBootstrapPhaseTraceForSession\(\s*sessionId: string \| null \| undefined,\s*\)\s*\{\s*void sessionId;\s*return false;\s*\}/,
@@ -440,7 +440,7 @@ test("chat pane keeps compaction restore inside bootstrap status instead of a st
   );
   assert.match(
     source,
-    /function isBootstrapPhaseTraceStepId\(stepId: string\)\s*\{[\s\S]*stepId === "phase:run-claimed"[\s\S]*stepId === "phase:run-started"[\s\S]*\}/,
+    /function isBootstrapPhaseTraceStepId\(stepId: string\)\s*\{[\s\S]*stepId === "phase:run-claimed"[\s\S]*stepId === "phase:harness-starting"[\s\S]*stepId === "phase:run-started"[\s\S]*\}/,
   );
   assert.match(
     source,
@@ -500,7 +500,7 @@ test("chat pane renders an execution timeline that interleaves thinking segments
   assert.match(await readSourceFile("components/panes/ChatPane/types.ts"), /type ChatAssistantSegment =/);
   assert.match(await readSourceFile("components/panes/ChatPane/types.ts"), /executionItems\?: ChatExecutionTimelineItem\[];/);
   assert.match(await readSourceFile("components/panes/ChatPane/types.ts"), /segments\?: ChatAssistantSegment\[];/);
-  assert.match(source, /function appendAssistantOutputSegment\(/);
+  assert.match(await readSourceFile("components/panes/ChatPane/transcriptPresentation.ts"), /function appendAssistantOutputSegment\(/);
   assert.match(source, /function appendAssistantExecutionSegment\(/);
   assert.match(source, /function upsertAssistantExecutionTraceStep\(/);
   assert.match(source, /function finalizeAssistantExecutionSegments\(/);
@@ -518,13 +518,13 @@ test("chat pane renders an execution timeline that interleaves thinking segments
   );
   assert.match(source, /function traceStepsFromExecutionItems\(items: ChatExecutionTimelineItem\[]\)/);
   assert.match(source, /assistantHistoryStateFromOutputEvents[\s\S]*flushOutputSegment\(\);[\s\S]*executionItems = appendExecutionTimelineThinkingDelta\(/);
-  assert.match(source, /assistantHistoryStateFromOutputEvents[\s\S]*const nextSegments = upsertAssistantExecutionTraceStep\(\s*segments,\s*phaseStep,\s*\);[\s\S]*if \(nextSegments\) \{\s*segments = nextSegments;\s*\} else \{\s*executionItems = upsertExecutionTimelineTraceItem\(/);
-  assert.match(source, /assistantHistoryStateFromOutputEvents[\s\S]*const nextSegments = upsertAssistantExecutionTraceStep\(\s*segments,\s*toolStep,\s*\);[\s\S]*if \(nextSegments\) \{\s*segments = nextSegments;\s*\} else \{\s*executionItems = upsertExecutionTimelineTraceItem\(/);
+  assert.match(source, /resolveTraceStepOccurrence\(segments, executionItems, phaseStep\);\s*const nextSegments = upsertAssistantExecutionTraceStep\(\s*segments,\s*step,/);
+  assert.match(source, /resolveTraceStepOccurrence\(segments, executionItems, toolStep\);\s*const nextSegments = upsertAssistantExecutionTraceStep\(\s*segments,\s*step,/);
   assert.match(source, /assistantHistoryStateFromOutputEvents[\s\S]*if \(event\.event_type === "output_delta"\) \{\s*flushExecutionSegment\(\);/);
   assert.match(source, /assistantHistoryStateFromOutputEvents[\s\S]*segments = finalizeAssistantExecutionSegments\(/);
   assert.match(source, /appendLiveThinkingDelta\(delta: string, order: number\) \{\s*flushLiveAssistantOutputSegment\(\);/);
   assert.match(source, /appendLiveAssistantDelta\(delta: string\) \{\s*flushLiveExecutionSegment\(\);/);
-  assert.match(source, /function upsertLiveTraceStep\(step: ChatTraceStep\) \{\s*flushLiveAssistantOutputSegment\(\);[\s\S]*const nextSegments = upsertAssistantExecutionTraceStep\(\s*liveAssistantSegmentsRef\.current,\s*step,\s*\);[\s\S]*if \(nextSegments\) \{\s*setLiveAssistantSegmentsState\(nextSegments\);\s*return;\s*\}/);
+  assert.match(source, /function upsertLiveTraceStep\(step: ChatTraceStep\) \{[\s\S]*flushLiveAssistantOutputSegment\(\);[\s\S]*resolveTraceStepOccurrence\([\s\S]*const nextSegments = upsertAssistantExecutionTraceStep\(\s*liveAssistantSegmentsRef\.current,\s*step,\s*\);[\s\S]*if \(nextSegments\) \{\s*setLiveAssistantSegmentsState\(nextSegments\);\s*return;\s*\}/);
   assert.match(source, /function finalizeLiveTraceSteps\([\s\S]*setLiveAssistantSegmentsState\(\s*finalizeAssistantExecutionSegments\(\s*liveAssistantSegmentsRef\.current,\s*status,\s*\),\s*\);/);
   assert.match(
     await readSourceFile("components/panes/ChatPane/AssistantTurn/status.tsx"),
@@ -595,11 +595,11 @@ test("main-session assistant turns keep execution internals visible in the main 
   );
   assert.match(
     assistantTurnSource,
-    /const visibleSegments = showExecutionInternals[\s\S]*segments\.filter\([\s\S]*segment\.kind === "output"/,
+    /const visibleSegments = segments\.filter\([\s\S]*isVisibleAssistantSegment\(segment\)[\s\S]*segment\.kind === "output"/,
   );
   assert.match(
     assistantTurnSource,
-    /const visibleExecutionItems = showExecutionInternals \? executionItems : \[\];/,
+    /const visibleExecutionItems = showExecutionInternals[\s\S]*executionItems\.filter\(isVisibleExecutionItem\)/,
   );
   assert.match(
     source,
@@ -607,7 +607,7 @@ test("main-session assistant turns keep execution internals visible in the main 
   );
   assert.match(
     source,
-    /const hasExecutionOnlyContent =[\s\S]*segment\.kind === "execution" && segment\.items\.length > 0[\s\S]*\(message\.executionItems\?\.length \?\? 0\) > 0;/,
+    /const hasExecutionOnlyContent =[\s\S]*segment\.kind === "execution" && isVisibleAssistantSegment\(segment\)[\s\S]*message\.executionItems\?\.some\(isVisibleExecutionItem\)/,
   );
   assert.match(
     source,
@@ -1822,7 +1822,7 @@ test("chat pane suppresses empty synthetic background follow-up failures and kee
   );
   assert.match(
     source,
-    /if \(isMainSessionEventBatchInput && shouldPersistFailureText\) \{[\s\S]*setBackgroundDeliveryStatusMessage\(\s*BACKGROUND_DELIVERY_RETRY_STATUS_MESSAGE,\s*\);[\s\S]*action: "suppress_background_delivery_failure"[\s\S]*scheduleConversationRefresh\(eventSessionId, selectedWorkspaceId\);[\s\S]*return;\s*\}/,
+    /if \(isMainSessionEventBatchInput && !hasVisibleOutput\) \{[\s\S]*setBackgroundDeliveryStatusMessage\(\s*BACKGROUND_DELIVERY_RETRY_STATUS_MESSAGE,\s*\);[\s\S]*action: "suppress_background_delivery_failure"[\s\S]*scheduleConversationRefresh\(eventSessionId, selectedWorkspaceId\);[\s\S]*return;\s*\}/,
   );
   assert.match(
     source,
@@ -1830,7 +1830,7 @@ test("chat pane suppresses empty synthetic background follow-up failures and kee
   );
   assert.match(
     source,
-    /\{chatErrorMessage \|\|\s*backgroundDeliveryStatusMessage \|\|[\s\S]*\{backgroundDeliveryStatusMessage \? \(\s*<div className="theme-chat-system-bubble mt-3 rounded-xl border px-3 py-2 text-xs">\s*\{backgroundDeliveryStatusMessage\}\s*<\/div>/,
+    /\{runErrorMessage \|\|\s*chatErrorMessage \|\|\s*backgroundDeliveryStatusMessage \|\|[\s\S]*\{backgroundDeliveryStatusMessage \? \(\s*<div className="theme-chat-system-bubble mt-3 rounded-xl border px-3 py-2 text-xs">\s*\{backgroundDeliveryStatusMessage\}\s*<\/div>/,
   );
 });
 

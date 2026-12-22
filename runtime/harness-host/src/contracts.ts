@@ -6,10 +6,12 @@ export type JsonObject = { [key: string]: JsonValue };
 
 export type KnownRunnerEventType =
   | "run_claimed"
+  | "harness_starting"
   | "run_started"
   | "pi_native_event"
   | "thinking_delta"
   | "output_delta"
+  | "assistant_message_end"
   | "tool_call"
   | "skill_invocation"
   | "auto_compaction_start"

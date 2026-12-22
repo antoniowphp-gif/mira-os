@@ -1088,6 +1088,29 @@ test("mapPiSessionEvent tolerates agent_end before auto_retry_start for retryabl
   assert.equal(state.terminalState, "completed");
 });
 
+test("mapPiSessionEvent exposes successful assistant message boundaries without native events", () => {
+  const state = createPiEventMapperState();
+  const events = derivedPiEvents(
+    {
+      type: "message_end",
+      message: { role: "assistant", stopReason: "stop", content: [] },
+    } as never,
+    "/tmp/pi-session.jsonl",
+    state,
+  );
+  assert.deepEqual(events, [{ event_type: "assistant_message_end", payload: { source: "pi" } }]);
+
+  const failed = derivedPiEvents(
+    {
+      type: "message_end",
+      message: { role: "assistant", stopReason: "aborted", content: [] },
+    } as never,
+    "/tmp/pi-session.jsonl",
+    createPiEventMapperState(),
+  );
+  assert.equal(failed.some((event) => event.event_type === "assistant_message_end"), false);
+});
+
 test("mapPiSessionEvent maps auto_retry_start to a dedicated reset signal without touching terminal state", () => {
   const sessionFile = "/tmp/pi-session.jsonl";
   const state = createPiEventMapperState();
@@ -3387,7 +3410,7 @@ test("runPi emits run_started and terminal success when the session completes", 
   const derivedEvents = withoutPiNativeEvents(events);
   assert.deepEqual(
     derivedEvents.map((event) => event.event_type),
-    ["run_started", "output_delta", "auto_compaction_start", "auto_compaction_end", "run_completed"]
+    ["harness_starting", "run_started", "output_delta", "assistant_message_end", "auto_compaction_start", "auto_compaction_end", "run_completed"]
   );
   assert.deepEqual(sentContent, [
     {
@@ -3395,9 +3418,9 @@ test("runPi emits run_started and terminal success when the session completes", 
       text: "List the files",
     },
   ]);
-  assert.equal(events[0]?.payload.harness_session_id, "/tmp/pi-session.jsonl");
-  assert.equal(derivedEvents[4]?.payload.harness_session_id, "/tmp/pi-session.jsonl");
-  assert.deepEqual(derivedEvents[4]?.payload.usage, {
+  assert.equal(events[1]?.payload.harness_session_id, "/tmp/pi-session.jsonl");
+  assert.equal(derivedEvents[6]?.payload.harness_session_id, "/tmp/pi-session.jsonl");
+  assert.deepEqual(derivedEvents[6]?.payload.usage, {
     input_tokens: 200,
     uncached_input_tokens: 120,
     output_tokens: 40,
@@ -3408,8 +3431,8 @@ test("runPi emits run_started and terminal success when the session completes", 
     cost_output_usd: 0.6,
     estimated_cost_usd: 0.92,
   });
-  assert.equal(derivedEvents[2]?.payload.reason, "threshold");
-  assert.deepEqual(derivedEvents[3]?.payload.result, {
+  assert.equal(derivedEvents[4]?.payload.reason, "threshold");
+  assert.deepEqual(derivedEvents[5]?.payload.result, {
     summary: "Compacted older context.",
     firstKeptEntryId: "entry-1",
     tokensBefore: 1234,
@@ -3482,11 +3505,11 @@ test("runPi emits terminal failure from assistant error messages and suppresses 
   const derivedEvents = withoutPiNativeEvents(events);
   assert.deepEqual(
     derivedEvents.map((event) => event.event_type),
-    ["run_started", "run_failed"]
+    ["harness_starting", "run_started", "run_failed"]
   );
-  assert.equal(derivedEvents[1]?.payload.message, "404 Not Found");
-  assert.equal(derivedEvents[1]?.payload.harness_session_id, "/tmp/pi-session.jsonl");
-  assert.deepEqual(derivedEvents[1]?.payload.usage, {
+  assert.equal(derivedEvents[2]?.payload.message, "404 Not Found");
+  assert.equal(derivedEvents[2]?.payload.harness_session_id, "/tmp/pi-session.jsonl");
+  assert.deepEqual(derivedEvents[2]?.payload.usage, {
     input_tokens: 15,
     uncached_input_tokens: 12,
     output_tokens: 7,
@@ -3743,14 +3766,14 @@ test("runPi promotes a pending retryable failure after sendUserMessage resolves 
   const derivedEvents = withoutPiNativeEvents(events);
   assert.deepEqual(
     derivedEvents.map((event) => event.event_type),
-    ["run_started", "run_failed"],
+    ["harness_starting", "run_started", "run_failed"],
   );
-  assert.equal(derivedEvents[1]?.payload.message, "terminated");
+  assert.equal(derivedEvents[2]?.payload.message, "terminated");
   assert.equal(
-    derivedEvents[1]?.payload.event,
+    derivedEvents[2]?.payload.event,
     "send_user_message_resolved",
   );
-  assert.deepEqual(derivedEvents[1]?.payload.usage, {
+  assert.deepEqual(derivedEvents[2]?.payload.usage, {
     input_tokens: 270_000,
     uncached_input_tokens: 180_000,
     output_tokens: 2_000,
@@ -3835,6 +3858,7 @@ test("runPi leaves PI native compaction fully enabled (pre-prompt and post-run)"
   assert.deepEqual(
     derivedEvents.map((event) => event.event_type),
     [
+      "harness_starting",
       "run_started",
       "auto_compaction_start",
       "auto_compaction_end",
@@ -3843,8 +3867,8 @@ test("runPi leaves PI native compaction fully enabled (pre-prompt and post-run)"
       "auto_compaction_end",
     ]
   );
-  assert.equal(derivedEvents[1]?.payload.reason, "threshold");
-  assert.equal(derivedEvents[4]?.payload.reason, "overflow");
+  assert.equal(derivedEvents[2]?.payload.reason, "threshold");
+  assert.equal(derivedEvents[5]?.payload.reason, "overflow");
   assert.deepEqual(
     onlyPiNativeEvents(events).map((event) => event.payload.native_type),
     [
@@ -3918,7 +3942,7 @@ test("runPi drives explicit compaction at end-of-turn when context exceeds the t
   assert.equal(compactCalls, 1);
   // The compaction runs after the reactive run_completed (post-turn maintenance).
   const derived = withoutPiNativeEvents(events).map((event) => event.event_type);
-  assert.deepEqual(derived, ["run_started", "run_completed"]);
+  assert.deepEqual(derived, ["harness_starting", "run_started", "run_completed"]);
 });
 
 test("runPi does not compact when context is under the threshold", { concurrency: false }, async () => {
@@ -4056,9 +4080,9 @@ test("runPi emits waiting_user and blocks the active todo when the ask_user_ques
     const derivedEvents = withoutPiNativeEvents(events);
     assert.deepEqual(
       derivedEvents.map((event) => event.event_type),
-      ["run_started", "tool_call", "tool_call", "run_completed"]
+      ["harness_starting", "run_started", "tool_call", "tool_call", "run_completed"]
     );
-    assert.equal(derivedEvents[3]?.payload.status, "waiting_user");
+    assert.equal(derivedEvents[4]?.payload.status, "waiting_user");
 
     const persistedStatePath = path.join(stateDir, "todos", "session-1.json");
     const persisted = JSON.parse(fs.readFileSync(persistedStatePath, "utf8"));
@@ -4149,9 +4173,9 @@ test("runPi emits waiting_user when a persisted todo is still blocked at run com
     const derivedEvents = withoutPiNativeEvents(events);
     assert.deepEqual(
       derivedEvents.map((event) => event.event_type),
-      ["run_started", "run_completed"]
+      ["harness_starting", "run_started", "run_completed"]
     );
-    assert.equal(derivedEvents[1]?.payload.status, "waiting_user");
+    assert.equal(derivedEvents[2]?.payload.status, "waiting_user");
   } finally {
     fs.rmSync(workspaceDir, { recursive: true, force: true });
   }
@@ -4234,9 +4258,9 @@ test("runPi ignores blocked persisted todo state for workflow-owned subagents", 
     const derivedEvents = withoutPiNativeEvents(events);
     assert.deepEqual(
       derivedEvents.map((event) => event.event_type),
-      ["run_started", "run_completed"]
+      ["harness_starting", "run_started", "run_completed"]
     );
-    assert.equal(derivedEvents[1]?.payload.status, "success");
+    assert.equal(derivedEvents[2]?.payload.status, "success");
   } finally {
     fs.rmSync(workspaceDir, { recursive: true, force: true });
   }

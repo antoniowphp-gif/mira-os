@@ -3,6 +3,7 @@ import type {
   ChatExecutionTimelineItem,
   ChatTraceStep,
 } from "../types";
+import { isVisibleExecutionItem } from "../transcriptPresentation";
 
 export function formatWorkedDuration(ms: number): string {
   const totalSeconds = Math.max(1, Math.round(ms / 1000));
@@ -75,22 +76,8 @@ export function resolveTurnStatus(
     statusFallback = "",
   }: { live: boolean; workedMs?: number; statusFallback?: string },
 ): TurnStatus | null {
-  const items = collectExecutionItems(segments);
+  const items = collectExecutionItems(segments).filter(isVisibleExecutionItem);
   const steps = collectTraceSteps(items);
-  const terminalErrorCount = steps.filter(
-    (step) =>
-      step.kind === "phase" && step.status === "error" && !step.recoverable,
-  ).length;
-  if (terminalErrorCount > 0) {
-    return {
-      label:
-        terminalErrorCount > 1
-          ? `Run failed (${terminalErrorCount} steps)`
-          : "Run failed",
-      spinning: false,
-      tone: "error",
-    };
-  }
 
   const lastSegment =
     segments.length > 0 ? segments[segments.length - 1] : null;
