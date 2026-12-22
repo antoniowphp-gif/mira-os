@@ -7,19 +7,15 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const sourcePath = path.join(__dirname, "ChatPane", "index.tsx");
 
-test("chat pane only replays terminal failure copy when restored assistant output is still empty", async () => {
-  const source = await readFile(sourcePath, "utf8");
+test("chat pane removes terminal failure copy duplicated in restored output", async () => {
+  const source = (await readFile(sourcePath, "utf8")).replace(/\r\n/g, "\n");
 
   assert.match(
     source,
-    /assistantHistoryStateFromOutputEvents[\s\S]*const hasAssistantOutput = \(\) =>[\s\S]*outputText\.trim\(\)\.length > 0[\s\S]*segments\.some/,
+    /const restoredAssistantState = assistantHistoryStateFromOutputEvents\([\s\S]*if \(restoredAssistantState\.segments\) \{\s*nextMessage\.segments = restoredAssistantState\.segments;\s*nextMessage\.text = "";/,
   );
   assert.match(
     source,
-    /assistantHistoryStateFromOutputEvents[\s\S]*event\.event_type === "output_delta"[\s\S]*outputText = `\$\{outputText\}\$\{delta\}`;/,
-  );
-  assert.match(
-    source,
-    /assistantHistoryStateFromOutputEvents[\s\S]*event\.event_type === "run_failed"[\s\S]*if \(!hasAssistantOutput\(\)\) \{\s*flushExecutionSegment\(\);[\s\S]*outputText = failureText;/,
+    /if \(\s*restoredAssistantState\.failureText &&\s*nextMessage\.text\.trim\(\) === restoredAssistantState\.failureText\.trim\(\)\s*\) \{\s*nextMessage\.text = "";\s*\}/,
   );
 });
