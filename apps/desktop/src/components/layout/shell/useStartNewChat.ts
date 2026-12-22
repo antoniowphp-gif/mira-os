@@ -58,9 +58,14 @@ export function useStartNewChat(workspaceId: string | null): {
       try {
         const result = await window.electronAPI.workspace.listMainSessions(workspaceId, null);
         last = inferLastChatTarget(result.sessions ?? [], remoteBinding, remoteOrigins);
-      } catch {
-        toast.error("Could not determine the last workspace chat. Please try again.");
-        return;
+      } catch (error) {
+        // History is only needed to choose the default destination. A failed
+        // lookup must not prevent a new local draft from opening; explicit SSH
+        // actions pass `requestedTarget: "remote"` and never enter this branch.
+        console.warn(
+          "Could not determine the last workspace chat; opening a local draft instead.",
+          error,
+        );
       }
     }
     const target = requestedTarget ?? resolveNewChatTarget(

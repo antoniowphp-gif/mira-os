@@ -5,6 +5,16 @@
  */
 const BETA_HARNESS_IDS = new Set<string>([]);
 
+/** Translate the built-in runtime id to the name shown in MiraOS. */
+export function harnessDisplayName(
+  id: string | null | undefined,
+  displayName?: string | null,
+): string {
+  const normalizedId = id?.trim().toLowerCase();
+  if (normalizedId === "pi") return "Mira";
+  return displayName?.trim() || id?.trim() || "Agent";
+}
+
 export function isBetaHarness(id: string | null | undefined): boolean {
   return typeof id === "string" && BETA_HARNESS_IDS.has(id.toLowerCase());
 }

@@ -62,6 +62,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DotmSquare3 } from "@/components/ui/dotm-square-3";
 import { RuntimeContextBar } from "@/components/harness/RuntimeContextBar";
+import { harnessDisplayName } from "@/components/harness/harnessMeta";
 import { useAvailableHarnesses } from "@/components/harness/useAvailableHarnesses";
 import {
   DropdownMenu,
@@ -9750,15 +9751,19 @@ export function ChatPane({
   // at a glance which harness is driving the current session. Falls
   // back to "Mira" when the harness inventory hasn't loaded yet (the
   // header used to be hardcoded to that string anyway).
-  const currentSessionHarnessDisplayName =
-    currentSessionHarnessEntry?.display_name ?? "Mira";
+  const currentSessionHarnessDisplayName = harnessDisplayName(
+    currentSessionHarnessId,
+    currentSessionHarnessEntry?.display_name,
+  );
   // Display name for the ACTIVE (possibly app-owned) session's harness, matched
   // to the avatar's harnessId — so an app conversation labels its identity block
   // with the right agent name (e.g. "Mira") instead of the session-id fallback.
-  const activeSessionHarnessDisplayName =
-    availableHarnessesForComposer.find(
-      (h) => h.id === (activeSessionRecord?.harness_id ?? "pi"),
-    )?.display_name ?? "Mira";
+  const activeSessionHarnessId = activeSessionRecord?.harness_id ?? "pi";
+  const activeSessionHarnessDisplayName = harnessDisplayName(
+    activeSessionHarnessId,
+    availableHarnessesForComposer.find((h) => h.id === activeSessionHarnessId)
+      ?.display_name,
+  );
   const NON_PI_HARNESS_THINKING_VALUES: string[] = ["low", "medium", "high"];
   const composerThinkingValues = harnessUsesHolaModelCatalog
     ? selectedThinkingValues

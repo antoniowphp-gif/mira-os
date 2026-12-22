@@ -5,6 +5,7 @@ import {
   ChannelModelPicker,
 } from "@/components/harness/ChannelModelPicker";
 import { HarnessPicker } from "@/components/harness/HarnessPicker";
+import { harnessDisplayName } from "@/components/harness/harnessMeta";
 import { useAvailableHarnesses } from "@/components/harness/useAvailableHarnesses";
 import { ConnectDeviceFlowDialog } from "@/components/integration/ConnectDeviceFlowDialog";
 import { ConnectDiscordDialog } from "@/components/integration/ConnectDiscordDialog";
@@ -381,7 +382,7 @@ export function ChannelsPane({ embedded = false }: { embedded?: boolean }) {
   };
 
   const harnessLabel = (id: string) =>
-    harnesses.find((h) => h.id === id)?.display_name ?? id;
+    harnessDisplayName(id, harnesses.find((h) => h.id === id)?.display_name);
 
   // Selecting a harness doesn't apply immediately — it opens a confirm first,
   // because switching drops the channel conversation's live context. A no-op
@@ -1043,7 +1044,9 @@ function ChannelDetailView({
               key={activeSession.session_id}
               sessionId={activeSession.session_id}
               workspaceId={workspaceId}
-              assistantLabel={harnessEntry?.display_name ?? "Agent"}
+              assistantLabel={
+                harnessDisplayName(channel.harness ?? "pi", harnessEntry?.display_name)
+              }
               harnessId={channel.harness ?? "pi"}
               replySurfaceLabel={platformName(channel.platform)}
               searchOpen={searchOpen}

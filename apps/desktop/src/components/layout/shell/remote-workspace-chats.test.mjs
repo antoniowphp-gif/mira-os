@@ -90,6 +90,17 @@ test("the SSH host action explicitly starts a remote draft", async () => {
   assert.match(sidebar, /void startNewChat\("remote"\);/);
 });
 
+test("a failed history lookup still opens a safe local draft", async () => {
+  const hook = await read("components", "layout", "shell", "useStartNewChat.ts");
+  const lookup = hook.slice(
+    hook.indexOf("if (!requestedTarget && !last)"),
+    hook.indexOf("const target = requestedTarget"),
+  );
+  assert.match(lookup, /catch \(error\)[\s\S]*opening a local draft instead/);
+  assert.doesNotMatch(lookup, /return;/);
+  assert.match(hook, /mode: "draft"/);
+});
+
 test("the connect prompt aligns with the General sidebar heading", async () => {
   const section = await read(
     "components",
