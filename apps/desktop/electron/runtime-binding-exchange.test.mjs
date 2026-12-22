@@ -8,7 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const mainSourcePath = path.join(__dirname, "main.ts");
 
 test("desktop runtime binding exchange wraps network failures with the exchange URL", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
   const exchangeFunction =
     source.match(
       /async function exchangeDesktopRuntimeBinding\([\s\S]*?\n}\n\nfunction emitAuthAuthenticated/,
@@ -25,7 +25,7 @@ test("desktop runtime binding exchange wraps network failures with the exchange 
 });
 
 test("desktop runtime consumes the authoritative model catalog from exchange and the dedicated catalog endpoint", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
 
   assert.match(
     source,
@@ -52,7 +52,7 @@ test("desktop runtime consumes the authoritative model catalog from exchange and
 });
 
 test("desktop runtime refreshes stale managed catalogs immediately when a default is missing", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
   const refreshFunction =
     source.match(
       /function shouldRefreshRuntimeModelCatalog\(force = false\): boolean \{[\s\S]*?\n}\n\nfunction hasRecentRuntimeModelCatalogRefreshFailure/,

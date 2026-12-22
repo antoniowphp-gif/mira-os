@@ -15,7 +15,7 @@ const mainSourcePath = path.join(__dirname, "main.ts");
  */
 
 test("main-process crashes are recorded somewhere a packaged build can surface", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
 
   assert.match(
     source,
@@ -57,7 +57,7 @@ test("main-process crashes are recorded somewhere a packaged build can surface",
 });
 
 test("EPIPE stays suppressed and everything else does not", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
   const index = source.indexOf('process.on("uncaughtException"');
   const handler = source.slice(index, index + 400);
 

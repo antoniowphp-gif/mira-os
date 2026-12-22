@@ -28612,10 +28612,32 @@ app.whenReady().then(async () => {
     await requireAuthClient().requestAuth();
   });
   handleTrustedIpc("auth:signOut", ["main", "auth-popup"], async () => {
-    localProfileService().signOut();
-    localProfile = null;
-    pendingAuthError = null;
-    emitAuthUserUpdated(null);
+    try {
+      if (authCookieHeader()) {
+        await requireAuthClient().signOut();
+      }
+    } finally {
+      try {
+        localProfileService().signOut();
+      } finally {
+        localProfile = null;
+        pendingAuthError = null;
+        try {
+          clearPersistedAuthCookie();
+          clearPlaintextAuthCache();
+          try {
+            await clearManagedMiraOSDefaultSelection("auth_sign_out");
+          } finally {
+            const runtimeConfig = await readRuntimeConfigFile();
+            if (runtimeConfigIsControlPlaneManaged(runtimeConfig)) {
+              await clearRuntimeBindingSecrets("auth_sign_out");
+            }
+          }
+        } finally {
+          emitAuthUserUpdated(null);
+        }
+      }
+    }
   });
   handleTrustedIpc(
     "auth:showPopup",
