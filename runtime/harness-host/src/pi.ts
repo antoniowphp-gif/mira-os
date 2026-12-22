@@ -121,6 +121,7 @@ import { wrapToolWithImageCap } from "./tool-image-cap.js";
 import { createPiSearchToolDefinition } from "./pi-search-tool.js";
 import {
   createRemoteToolOperations,
+  remoteAbsolutePath,
   type RemoteTransport,
   type RemoteWorkspaceTransport,
 } from "./remote-tool-operations.js";
@@ -213,8 +214,12 @@ export function createPiWorkspaceTools(
   cwd: string,
   remoteOperations: ReturnType<typeof createRemoteToolOperations> | null = null,
 ) {
+  // Normalize a remote root before the SDK's tools resolve relative paths.
+  // On Linux/macOS, a Windows-looking SSH path otherwise becomes a local path
+  // such as `<repo>/C:\home\user`, which is then sent to the remote host.
+  const toolCwd = remoteOperations ? remoteAbsolutePath(cwd) : cwd;
   const codingTools = createCodingTools(
-    cwd,
+    toolCwd,
     remoteOperations
       ? {
           bash: { operations: remoteOperations.bash },
@@ -232,8 +237,8 @@ export function createPiWorkspaceTools(
     // these same remote operations, never local fs.
     return [
       ...codingTools,
-      createFindTool(cwd, { operations: remoteOperations.find }),
-      createLsTool(cwd, { operations: remoteOperations.ls }),
+      createFindTool(toolCwd, { operations: remoteOperations.find }),
+      createLsTool(toolCwd, { operations: remoteOperations.ls }),
     ];
   }
 

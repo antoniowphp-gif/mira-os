@@ -72,7 +72,7 @@ export function shellQuote(value: string): string {
  * relative one would resolve against the runtime's local cwd, silently reading
  * the wrong machine.
  */
-function remoteAbsolutePath(absolutePath: string): string {
+export function remoteAbsolutePath(absolutePath: string): string {
   if (absolutePath.startsWith("/")) {
     return absolutePath;
   }

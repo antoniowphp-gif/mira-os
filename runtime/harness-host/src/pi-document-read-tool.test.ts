@@ -1,27 +1,40 @@
 import assert from "node:assert/strict";
+import path from "node:path";
 import test from "node:test";
 
 import { createPiDocumentReadToolDefinitions } from "./pi-document-read-tool.js";
 
 function remoteFixture(files: Record<string, string>, dirs: Record<string, string[]> = {}) {
+  // The production remote adapter translates Windows-resolved SDK paths back
+  // into host paths. Mirror that contract so this fixture behaves the same on
+  // Windows and POSIX test runners.
+  const remotePath = (absolutePath: string) => {
+    const windowsPath = /^[A-Za-z]:[\\/](.*)$/.exec(absolutePath);
+    return windowsPath
+      ? `/${(windowsPath[1] ?? "").replace(/\\/g, "/")}`
+      : path.posix.normalize(absolutePath);
+  };
   const read = {
     async readFile(absolutePath: string): Promise<Buffer> {
-      const content = files[absolutePath];
+      const content = files[remotePath(absolutePath)];
       if (content === undefined) throw new Error(`ENOENT ${absolutePath}`);
       return Buffer.from(content, "utf8");
     },
     async access(absolutePath: string): Promise<void> {
-      if (files[absolutePath] === undefined) throw new Error(`ENOENT ${absolutePath}`);
+      if (files[remotePath(absolutePath)] === undefined) {
+        throw new Error(`ENOENT ${absolutePath}`);
+      }
     },
   };
   const ls = {
     async stat(absolutePath: string) {
-      if (dirs[absolutePath]) return { isDirectory: () => true };
-      if (files[absolutePath] !== undefined) return { isDirectory: () => false };
+      const normalizedPath = remotePath(absolutePath);
+      if (dirs[normalizedPath]) return { isDirectory: () => true };
+      if (files[normalizedPath] !== undefined) return { isDirectory: () => false };
       throw new Error(`ENOENT ${absolutePath}`);
     },
     async readdir(absolutePath: string) {
-      return dirs[absolutePath] ?? [];
+      return dirs[remotePath(absolutePath)] ?? [];
     },
   };
   return { read, ls };
