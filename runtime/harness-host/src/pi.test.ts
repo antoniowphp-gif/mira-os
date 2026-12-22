@@ -27,6 +27,7 @@ import {
   createPiTodoToolDefinitions,
   createPiEventMapperState,
   filterPiToolDefinitionsForRequest,
+  filterPiRuntimeToolDefinitionsForRequest,
   filterPiRuntimeToolDefinitionsForHost,
   createPiMcpCustomTools,
   mapPiSessionEvent,
@@ -457,6 +458,26 @@ test("filterPiRuntimeToolDefinitionsForHost removes host-native duplicates from 
     filtered.map((tool) => tool.name),
     ["memory_retrieve", "browser_navigate"]
   );
+});
+
+test("SSH runs do not expose terminal sessions managed by the local runtime", () => {
+  const tools = [
+    { name: "terminal_sessions_list" },
+    { name: "terminal_session_start" },
+    { name: "terminal_session_read" },
+    { name: "memory_retrieve" },
+  ];
+  const remote = filterPiRuntimeToolDefinitionsForRequest(
+    {
+      tools: {},
+      remote_ssh: { host: "host.example", port: 22, username: "mira" },
+    },
+    tools,
+  );
+  const local = filterPiRuntimeToolDefinitionsForRequest({ tools: {} }, tools);
+
+  assert.deepEqual(remote.map((tool) => tool.name), ["memory_retrieve"]);
+  assert.deepEqual(local.map((tool) => tool.name), tools.map((tool) => tool.name));
 });
 
 test("runtimeToolSelectedModelForPiRequest preserves the original selected model token", () => {

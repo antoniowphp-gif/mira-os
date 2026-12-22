@@ -16,6 +16,19 @@ test("local chats never inherit the connected remote workspace", async () => {
   assert.equal(called, true);
 });
 
+test("remote workspace lookup receives the conversation's captured host and folder", async () => {
+  const origin = { profileKey: "host-a", workspacePath: "/srv/project-a" };
+  let resolvedOrigin: typeof origin | undefined;
+  const remote = { profileKey: origin.profileKey, agentCwd: origin.workspacePath };
+  const resolved = await resolveChatRunWorkspace(true, origin, async (receivedOrigin) => {
+    resolvedOrigin = receivedOrigin;
+    return remote;
+  });
+
+  assert.equal(resolvedOrigin, origin);
+  assert.deepEqual(resolved, remote);
+});
+
 test("a missing remote workspace remains missing", async () => {
   assert.equal(await resolveChatRunWorkspace(true, undefined, async () => null), null);
 });

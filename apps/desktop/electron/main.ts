@@ -1477,14 +1477,17 @@ function remoteSshProfileService(): RemoteSshProfileStore {
 
 /**
  * Build the `remote_ssh` block for a run, or null when the conversation is
- * local.
+ * local. Resolve the profile and folder captured by that conversation instead
+ * of borrowing whichever SSH connection happened to be opened first.
  *
  * A session is "remote" only when the renderer has BOTH a live connection and a
  * chosen working directory — a connection with no folder would give the agent an
  * undefined cwd, which is worse than running locally. Credentials are read from
  * the OS keychain here and forwarded for this request only.
  */
-async function resolveRemoteSshTargetForRun(): Promise<
+async function resolveRemoteSshTargetForRun(
+  expectedOrigin?: RemoteChatWorkspaceOrigin,
+): Promise<
   | {
       profileKey: string;
       target: {
@@ -1500,9 +1503,16 @@ async function resolveRemoteSshTargetForRun(): Promise<
     }
   | null
 > {
+  const expectedProfileId = expectedOrigin?.profileKey.trim();
+  const remoteCwd = expectedOrigin?.workspacePath.trim();
+  if (!expectedProfileId || !remoteCwd || !remoteCwd.startsWith("/")) {
+    return null;
+  }
   const session = remoteSshSessions
     .listSessions()
-    .find((candidate) => candidate.state === "connected");
+    .find((candidate) =>
+      candidate.state === "connected" && candidate.profileId === expectedProfileId,
+    );
   if (!session) {
     return null;
   }
@@ -1510,12 +1520,6 @@ async function resolveRemoteSshTargetForRun(): Promise<
     .getProfile(session.profileId)
     .catch(() => null);
   if (!profile) {
-    return null;
-  }
-  // A connection with no chosen folder would leave the agent with an undefined
-  // cwd; running locally instead is wrong, so the turn is not bound at all.
-  const remoteCwd = (profile.defaultRemotePath ?? "").trim();
-  if (!remoteCwd) {
     return null;
   }
   const secrets = await remoteSshProfileService()

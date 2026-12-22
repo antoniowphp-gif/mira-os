@@ -922,6 +922,15 @@ export async function buildPiPromptPayload(
     sections.push(instruction);
   }
 
+  if (request.remote_ssh) {
+    sections.push([
+      "SSH workspace routing:",
+      `This conversation is connected to ${request.remote_ssh.username}@${request.remote_ssh.host}:${request.remote_ssh.port}. Its project files and coding tools run on that SSH host.`,
+      "Use the supplied bash, read, write, edit, find, and ls tools for project commands and files; they operate over SSH.",
+      "Do not use a local terminal or local filesystem tool for this project. Background terminal sessions are not available in SSH conversations because they would run on the local runtime machine.",
+    ].join("\n"));
+  }
+
   const runtimeContextBlock = runtimeContextMessagesBlock(request);
   if (runtimeContextBlock) {
     sections.push(runtimeContextBlock);
@@ -3185,6 +3194,16 @@ export function filterPiToolDefinitionsForRequest<TTool extends { name: string }
   return tools.filter((tool) => toolEnabledForPiRequest(request, tool.name));
 }
 
+/** Hide local PTY sessions from a run whose project tools execute over SSH. */
+export function filterPiRuntimeToolDefinitionsForRequest<TTool extends { name: string }>(
+  request: Pick<HarnessHostPiRequest, "tools" | "remote_ssh">,
+  tools: readonly TTool[],
+): TTool[] {
+  return filterPiToolDefinitionsForRequest(request, tools).filter((tool) =>
+    !(request.remote_ssh && /^terminal_sessions?_/.test(tool.name.trim().toLowerCase())),
+  );
+}
+
 export function filterPiRuntimeToolDefinitionsForHost<TTool extends { name: string }>(
   tools: readonly TTool[],
 ): TTool[] {
@@ -3353,7 +3372,7 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
         ? timedSetup("web_search", () => resolvePiWebSearchToolDefinitions())
         : Promise.resolve([]),
     ]);
-  const runtimeTools = filterPiToolDefinitionsForRequest(
+  const runtimeTools = filterPiRuntimeToolDefinitionsForRequest(
     request,
     resolvedRuntimeTools,
   );
