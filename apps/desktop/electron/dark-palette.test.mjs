@@ -22,6 +22,7 @@ const themeNames = [
   "gruvbox",
   "vitesse",
 ];
+const sharedDarkThemeNames = themeNames.filter((name) => name !== "miraos");
 const themeFiles = themeNames.map((name) =>
   path.join(desktopRoot, "src", "styles", "themes", `${name}.css`),
 );
@@ -313,7 +314,7 @@ after(async () => {
 });
 
 test("desktop dark selectors share the palette", async () => {
-  for (const name of themeNames) {
+  for (const name of sharedDarkThemeNames) {
     const values = await computedTheme(`${name}-dark`, fullCss);
     const baseline = await computedTheme(`${name}-dark`, baseCss);
     for (const [property, value] of Object.entries(darkPalette)) {
@@ -376,12 +377,12 @@ test("desktop link variants use the accessible link role", () => {
   assert.match(badgeVariants({ variant: "link" }), /(?:^|\s)text-link(?:\s|$)/);
 });
 
-test("desktop light theme tokens remain unchanged", async () => {
+test("desktop light theme matches the Hostclube palette", async () => {
   const values = await computedTheme("miraos-light", fullCss);
   const baseline = await computedTheme("miraos-light", baseCss);
-  assert.equal(values["--background"], "#f0ece0");
-  assert.equal(values["--primary"], "#c96442");
-  assert.equal(values["--link"], values["--primary"]);
+  assert.equal(values["--background"], "#f2efe6");
+  assert.equal(values["--primary"], "#3f8f69");
+  assert.equal(values["--link"], "#2f7456");
   for (const property of ["--background", "--primary", "--radius", "--font-mono"]) {
     assert.equal(values[property], baseline[property], property);
   }

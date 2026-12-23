@@ -62,6 +62,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DotmSquare3 } from "@/components/ui/dotm-square-3";
 import { RuntimeContextBar } from "@/components/harness/RuntimeContextBar";
+import { harnessDisplayName } from "@/components/harness/harnessMeta";
 import { useAvailableHarnesses } from "@/components/harness/useAvailableHarnesses";
 import {
   DropdownMenu,
@@ -108,14 +109,20 @@ import {
   activeWebAppSurfaceAtom,
   apiKeyConnectedAppsAtom,
   chatSessionOpenRequestAtom,
+  nextSessionOpenRequestKey,
   selectedSessionIdAtom,
 } from "@/components/layout/shell/state/ui";
 import {
+  recordRemoteSshSessionAtom,
+  remoteSshBindingAtom,
   remoteSshNewChatDraftAtom,
   remoteSshSessionIdsAtom,
+  remoteSshSessionOriginsAtom,
   remoteSshWorkspacePathAtom,
+  remoteWorkspaceRequestForSession,
   resolveRemoteWorkspacePath,
 } from "@/components/layout/shell/state/remoteWorkspace";
+import { lastChatTargetsAtom } from "@/components/layout/shell/state/newChatTarget";
 import { CHAT_LAYOUT, chatScrollMaskImage } from "@/lib/chatLayout";
 import { ProviderBrandIcon } from "@/lib/providerBrandIcon";
 import { trackUmamiEvent } from "@/lib/analytics/umami";
@@ -257,6 +264,14 @@ import {
 } from "./AssistantTurn/shareCapture";
 import { QueuedSessionInputRail } from "./QueuedSessionInputRail";
 import { AssistantTurn } from "./AssistantTurn";
+import { RunErrorNotice } from "./RunErrorNotice";
+import {
+  appendAssistantOutputSegment,
+  isVisibleAssistantSegment,
+  isVisibleExecutionItem,
+  resolveTraceStepOccurrence,
+} from "./transcriptPresentation";
+export { appendAssistantOutputSegment } from "./transcriptPresentation";
 import { turnHasDisplayableOutputs } from "./turnResultCards";
 import { preserveDisplayedTurnOutputs } from "./preserveDisplayedTurnOutputs";
 import { Composer } from "./Composer";
@@ -693,16 +708,17 @@ export function hasRenderableAssistantTurn(
   const showExecutionInternals = options?.showExecutionInternals ?? true;
   const hasVisibleOutputSegment =
     message.segments?.some(
-      (segment) => segment.kind === "output" && Boolean(segment.text.trim()),
+      (segment) => segment.kind === "output" && isVisibleAssistantSegment(segment),
     ) ?? false;
   const hasExecutionOnlyContent =
     (message.segments?.some(
-      (segment) => segment.kind === "execution" && segment.items.length > 0,
+      (segment) => segment.kind === "execution" && isVisibleAssistantSegment(segment),
     ) ??
       false) ||
-    (message.executionItems?.length ?? 0) > 0;
+    (message.executionItems?.some(isVisibleExecutionItem) ?? false);
   return (
-    hasRenderableMessageContent(message.text, message.attachments ?? []) ||
+    (message.tone !== "error" &&
+      hasRenderableMessageContent(message.text, message.attachments ?? [])) ||
     hasVisibleOutputSegment ||
     (showExecutionInternals && hasExecutionOnlyContent) ||
     turnHasDisplayableOutputs(message.outputs ?? []) ||
@@ -710,31 +726,6 @@ export function hasRenderableAssistantTurn(
     // render the turn — otherwise the inline Authorize affordance never shows.
     (message.mcpAuthorizations?.length ?? 0) > 0
   );
-}
-
-export function appendAssistantOutputSegment(
-  segments: ChatAssistantSegment[],
-  text: string,
-  tone: ChatMessage["tone"] = "default",
-): ChatAssistantSegment[] {
-  if (!text) {
-    return segments;
-  }
-  const next = [...segments];
-  const previous = next[next.length - 1];
-  if (previous?.kind === "output" && (previous.tone ?? "default") === tone) {
-    next[next.length - 1] = {
-      ...previous,
-      text: `${previous.text}${text}`,
-    };
-    return next;
-  }
-  next.push({
-    kind: "output",
-    text,
-    tone,
-  });
-  return next;
 }
 
 export function appendAssistantExecutionSegment(
@@ -847,14 +838,8 @@ function syntheticAssistantMessageFromSessionTurn(params: {
   return {
     id: `assistant-${params.inputId}`,
     role: "assistant",
-    text:
-      restoredAssistantState.segments || !restoredAssistantState.failureText
-        ? ""
-        : restoredAssistantState.failureText,
-    tone:
-      restoredAssistantState.segments || !restoredAssistantState.failureText
-        ? "default"
-        : "error",
+    text: "",
+    tone: "default",
     createdAt,
     segments: restoredAssistantState.segments,
     executionItems: restoredAssistantState.segments
@@ -957,12 +942,10 @@ export function chatMessagesFromSessionState(params: {
             nextMessage.executionItems = restoredAssistantState.executionItems;
           }
           if (
-            !nextMessage.text &&
-            !nextMessage.segments &&
-            restoredAssistantState.failureText
+            restoredAssistantState.failureText &&
+            nextMessage.text.trim() === restoredAssistantState.failureText.trim()
           ) {
-            nextMessage.text = restoredAssistantState.failureText;
-            nextMessage.tone = "error";
+            nextMessage.text = "";
           }
           if (turnOutputs.length > 0) {
             nextMessage.outputs = turnOutputs;
@@ -1013,16 +996,8 @@ export function chatMessagesFromSessionState(params: {
         const syntheticAssistantMessage: ChatMessage = {
           id: `assistant-${userInputId}`,
           role: "assistant",
-          text:
-            restoredAssistantState.segments ||
-            !restoredAssistantState.failureText
-              ? ""
-              : restoredAssistantState.failureText,
-          tone:
-            restoredAssistantState.segments ||
-            !restoredAssistantState.failureText
-              ? "default"
-              : "error",
+          text: "",
+          tone: "default",
           createdAt:
             restoredAssistantState.terminalCreatedAt || nextMessage.createdAt,
           segments: restoredAssistantState.segments,
@@ -2192,6 +2167,17 @@ export function phaseTraceStepFromEvent(
     };
   }
 
+  if (eventType === "harness_starting") {
+    return {
+      id: "phase:harness-starting",
+      kind: "phase",
+      title: "Preparing agent session",
+      status: "running",
+      details: ["The agent is opening its session and connected tools."],
+      order,
+    };
+  }
+
   if (eventType === "run_started") {
     return {
       id: "phase:run-started",
@@ -2439,7 +2425,11 @@ export function phaseTraceStepFromEvent(
 }
 
 function isBootstrapPhaseTraceStepId(stepId: string) {
-  return stepId === "phase:run-claimed" || stepId === "phase:run-started";
+  return (
+    stepId === "phase:run-claimed" ||
+    stepId === "phase:harness-starting" ||
+    stepId === "phase:run-started"
+  );
 }
 
 function upsertTraceStep(previous: ChatTraceStep[], step: ChatTraceStep) {
@@ -2958,7 +2948,6 @@ function assistantHistoryStateFromOutputEvents(
   let segments: ChatAssistantSegment[] = [];
   let executionItems: ChatExecutionTimelineItem[] = [];
   let outputText = "";
-  let outputTone: ChatMessage["tone"] = "default";
   let encounteredTerminalEvent = false;
   let failureText = "";
   let terminalCreatedAt = "";
@@ -2983,16 +2972,9 @@ function assistantHistoryStateFromOutputEvents(
     if (!outputText) {
       return;
     }
-    segments = appendAssistantOutputSegment(segments, outputText, outputTone);
+    segments = appendAssistantOutputSegment(segments, outputText);
     outputText = "";
-    outputTone = "default";
   };
-
-  const hasAssistantOutput = () =>
-    outputText.trim().length > 0 ||
-    segments.some(
-      (segment) => segment.kind === "output" && segment.text.trim().length > 0,
-    );
 
   // Suppress the synthetic "Waiting for your input" phase step when
   // it sits right after an ask_user_question completion — the rich
@@ -3006,6 +2988,17 @@ function assistantHistoryStateFromOutputEvents(
       continue;
     }
     const eventPayload = isRecord(event.payload) ? event.payload : {};
+
+    if (event.event_type === "assistant_message_end") {
+      flushOutputSegment();
+      continue;
+    }
+
+    if (event.event_type === "auto_retry_start") {
+      // Match the live stream: discard only the current, uncommitted attempt.
+      outputText = "";
+      continue;
+    }
 
     if (event.event_type === "tool_call" || event.event_type === "tool_completed") {
       const toolName =
@@ -3063,16 +3056,17 @@ function assistantHistoryStateFromOutputEvents(
         continue;
       }
       flushOutputSegment();
+      const step = resolveTraceStepOccurrence(segments, executionItems, phaseStep);
       const nextSegments = upsertAssistantExecutionTraceStep(
         segments,
-        phaseStep,
+        step,
       );
       if (nextSegments) {
         segments = nextSegments;
       } else {
         executionItems = upsertExecutionTimelineTraceItem(
           executionItems,
-          phaseStep,
+          step,
         );
       }
     }
@@ -3085,16 +3079,17 @@ function assistantHistoryStateFromOutputEvents(
     );
     if (toolStep) {
       flushOutputSegment();
+      const step = resolveTraceStepOccurrence(segments, executionItems, toolStep);
       const nextSegments = upsertAssistantExecutionTraceStep(
         segments,
-        toolStep,
+        step,
       );
       if (nextSegments) {
         segments = nextSegments;
       } else {
         executionItems = upsertExecutionTimelineTraceItem(
           executionItems,
-          toolStep,
+          step,
         );
       }
     }
@@ -3209,11 +3204,6 @@ function assistantHistoryStateFromOutputEvents(
       );
       failureText = runFailedDetail(eventPayload);
       terminalCreatedAt = event.created_at;
-      if (!hasAssistantOutput()) {
-        flushExecutionSegment();
-        outputText = failureText;
-        outputTone = "error";
-      }
     }
 
     if (isTerminalSessionOutputEventType(event.event_type)) {
@@ -3549,7 +3539,7 @@ export function ChatPane({
   const startRemoteChatDraft = useCallback(() => {
     setGlobalChatSessionOpenRequest({
       sessionId: "",
-      requestKey: Date.now(),
+      requestKey: nextSessionOpenRequestKey(),
       mode: "draft",
       parentSessionId: null,
       clearComposer: true,
@@ -3631,15 +3621,13 @@ export function ChatPane({
     activeSurfaceContextKey !== dismissedSurfaceContextKey;
   const setSidebarSelectedSessionId = useSetAtom(selectedSessionIdAtom);
   const remoteWorkspaceBindingPath = useAtomValue(remoteSshWorkspacePathAtom);
+  const remoteBinding = useAtomValue(remoteSshBindingAtom);
   const remoteSessionIdsForChat = useAtomValue(remoteSshSessionIdsAtom);
+  const remoteSessionOrigins = useAtomValue(remoteSshSessionOriginsAtom);
   const isRemoteChatDraft = useAtomValue(remoteSshNewChatDraftAtom);
-  const remoteWorkspacePath = resolveRemoteWorkspacePath({
-    bindingPath: remoteWorkspaceBindingPath,
-    selectedSessionId: sidebarSelectedSessionId,
-    remoteSessionIds: remoteSessionIdsForChat,
-    isRemoteDraft: isRemoteChatDraft,
-  });
-  const setRemoteSessionIds = useSetAtom(remoteSshSessionIdsAtom);
+  const setRemoteSshNewChatDraft = useSetAtom(remoteSshNewChatDraftAtom);
+  const recordRemoteSession = useSetAtom(recordRemoteSshSessionAtom);
+  const setLastChatTargets = useSetAtom(lastChatTargetsAtom);
   useEffect(() => {
     const workspaceId = selectedWorkspace?.id;
     if (!workspaceId) {
@@ -3898,6 +3886,7 @@ export function ChatPane({
   const [autoSubmitNonce, setAutoSubmitNonce] = useState(0);
   const [isPausePending, setIsPausePending] = useState(false);
   const [chatErrorMessage, setChatErrorMessage] = useState("");
+  const [runErrorMessage, setRunErrorMessage] = useState("");
   const [pendingIntegrationsWait, setPendingIntegrationsWait] = useState<{
     unresolvedSlugs: string[];
     sessionId: string;
@@ -4535,6 +4524,8 @@ export function ChatPane({
   }
 
   function clearSessionView(options: { keepMessages?: boolean } = {}) {
+    setRunErrorMessage("");
+    setDismissedModelErrorKey(null);
     if (!options.keepMessages) {
       setMessages([]);
     }
@@ -5336,10 +5327,7 @@ export function ChatPane({
   /** Returns the committed message id, or null when there was nothing to
    *  commit. Callers that only need "did it commit?" still read it as a
    *  boolean; the id lets the refresh ladder name the turn it is waiting for. */
-  function commitLiveAssistantMessage(options?: {
-    fallbackText?: string;
-    tone?: ChatMessage["tone"];
-  }): string | null {
+  function commitLiveAssistantMessage(): string | null {
     flushPendingThinkingDeltas();
     const messageId =
       activeAssistantMessageIdRef.current ?? `assistant-${Date.now()}`;
@@ -5357,17 +5345,6 @@ export function ChatPane({
         nextSegments,
         liveAssistantTextRef.current,
         "default",
-      );
-    }
-
-    const hasOutputSegment = nextSegments.some(
-      (segment) => segment.kind === "output" && Boolean(segment.text.trim()),
-    );
-    if (options?.fallbackText && !hasOutputSegment) {
-      nextSegments = appendAssistantOutputSegment(
-        nextSegments,
-        options.fallbackText,
-        options.tone ?? "default",
       );
     }
 
@@ -5605,6 +5582,11 @@ export function ChatPane({
   function upsertLiveTraceStep(step: ChatTraceStep) {
     flushPendingThinkingDeltas();
     flushLiveAssistantOutputSegment();
+    step = resolveTraceStepOccurrence(
+      liveAssistantSegmentsRef.current,
+      liveExecutionItemsRef.current,
+      step,
+    );
     const nextSegments = upsertAssistantExecutionTraceStep(
       liveAssistantSegmentsRef.current,
       step,
@@ -5758,6 +5740,22 @@ export function ChatPane({
       window.cancelAnimationFrame(frameId);
     };
   }, [historyViewportRestoreGeneration, isHistoryViewportPending]);
+
+  // Watchdog: never let the restore gate pin the pane. `showHistoryRestoreScreen`
+  // paints a full-pane skeleton over the composer, so a gate that is never
+  // released (a restore request that bails out because the generation value did
+  // not change, or a frame that was cancelled) reads as "textarea blocked".
+  useEffect(() => {
+    if (!isHistoryViewportPending) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setIsHistoryViewportPending(false);
+    }, 800);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [isHistoryViewportPending]);
 
   useEffect(() => {
     selectedWorkspaceRef.current = selectedWorkspace;
@@ -6372,6 +6370,9 @@ export function ChatPane({
         }
 
         blankDraftActiveRef.current = false;
+        // The draft is over: a real conversation (local or on the host) owns
+        // the composer now, so the next send must not inherit "remote draft".
+        setRemoteSshNewChatDraft(false);
 
         if (!requestedSessionId) {
           historyLoaded = true;
@@ -6673,7 +6674,7 @@ export function ChatPane({
           const refreshSessionId = activeSessionIdRef.current;
           finalizeLiveTraceSteps("error");
           const committedAssistantMessage = commitLiveAssistantMessage();
-          setChatErrorMessage(payload.error || t("chat.agentStreamFailed"));
+          setRunErrorMessage(payload.error || t("chat.agentStreamFailed"));
           setIsResponding(false);
           activeStreamIdRef.current = null;
           pendingInputIdRef.current = null;
@@ -6849,12 +6850,19 @@ export function ChatPane({
           );
         }
 
-        if (
-          eventType === "run_claimed" ||
-          eventType === "compaction_restored" ||
-          eventType === "run_started"
-        ) {
+        if (eventType === "run_claimed" || eventType === "compaction_restored") {
           setLiveAgentStatus("Checking workspace context");
+        }
+        if (eventType === "harness_starting") {
+          setLiveAgentStatus("Preparing agent session");
+        }
+        if (eventType === "run_started") {
+          setLiveAgentStatus("Running");
+          setRunErrorMessage("");
+        }
+        if (eventType === "assistant_message_end") {
+          flushLiveAssistantOutputSegment();
+          return;
         }
 
         const phaseStep = phaseTraceStepFromEvent(
@@ -7075,8 +7083,8 @@ export function ChatPane({
             return;
           }
           const detail = runFailedDetail(eventPayload);
-          const shouldPersistFailureText = !liveAssistantHasVisibleOutput();
-          if (isMainSessionEventBatchInput && shouldPersistFailureText) {
+          const hasVisibleOutput = liveAssistantHasVisibleOutput();
+          if (isMainSessionEventBatchInput && !hasVisibleOutput) {
             forgetMainSessionEventBatchInput(eventInputId);
             resetLiveTurn();
             setBackgroundDeliveryStatusMessage(
@@ -7100,13 +7108,8 @@ export function ChatPane({
           }
           forgetMainSessionEventBatchInput(eventInputId);
           finalizeLiveTraceSteps("error");
-          const committedFailureMessage = commitLiveAssistantMessage({
-            fallbackText: shouldPersistFailureText ? detail : undefined,
-            tone: shouldPersistFailureText ? "error" : "default",
-          });
-          setChatErrorMessage(
-            committedFailureMessage && shouldPersistFailureText ? "" : detail,
-          );
+          commitLiveAssistantMessage();
+          setRunErrorMessage(detail);
           setIsResponding(false);
           activeStreamIdRef.current = null;
           pendingInputIdRef.current = null;
@@ -7288,16 +7291,8 @@ export function ChatPane({
         if (status === "ERROR") {
           const detail = runtimeStateErrorDetail(currentState.last_error);
           finalizeLiveTraceSteps("error");
-          const shouldPersistFailureText =
-            !liveAssistantTextRef.current &&
-            !assistantSegmentsIncludeOutput(liveAssistantSegmentsRef.current);
-          const committedFailureMessage = commitLiveAssistantMessage({
-            fallbackText: shouldPersistFailureText ? detail : undefined,
-            tone: shouldPersistFailureText ? "error" : "default",
-          });
-          setChatErrorMessage(
-            committedFailureMessage && shouldPersistFailureText ? "" : detail,
-          );
+          commitLiveAssistantMessage();
+          setRunErrorMessage(detail);
         } else {
           finalizeLiveTraceSteps(
             status === "WAITING_USER" || status === "PAUSED"
@@ -7440,6 +7435,8 @@ export function ChatPane({
     ) {
       return;
     }
+    setRunErrorMessage("");
+    setDismissedModelErrorKey(null);
     // Time-to-first-token has to be measured from the user's action, not from
     // the stream open — everything before the open (queueing the input, the
     // round trip that returns an input_id) is time they are staring at an empty
@@ -7460,6 +7457,55 @@ export function ChatPane({
       setChatErrorMessage(t("chat.createOrSelectWorkspace"));
       return;
     }
+    const pendingSessionTarget = pendingSessionTargetForSend();
+    const sessionForSend = pendingSessionTarget?.mode === "draft"
+      ? null
+      : pendingSessionTarget?.mode === "session"
+        ? pendingSessionTarget.sessionId
+        : activeSessionIdRef.current;
+    const sendRemoteWorkspacePath = activeWebAppSurface
+      ? null
+      : resolveRemoteWorkspacePath({
+          bindingPath: remoteWorkspaceBindingPath,
+          selectedSessionId: sessionForSend,
+          remoteSessionIds: remoteSessionIdsForChat,
+          isRemoteDraft: isRemoteChatDraft,
+        });
+    const origin = sessionForSend ? remoteSessionOrigins[sessionForSend] : null;
+    if (
+      (origin && (!sendRemoteWorkspacePath ||
+        origin.profileKey !== remoteBinding?.profileKey ||
+        origin.workspacePath !== sendRemoteWorkspacePath)) ||
+      (!sessionForSend && isRemoteChatDraft && !activeWebAppSurface &&
+        !sendRemoteWorkspacePath)
+    ) {
+      setChatErrorMessage("Select and reconnect the remote workspace for this chat before sending.");
+      return;
+    }
+    const parentForNewSession = pendingSessionTarget?.mode === "draft"
+      ? pendingSessionTarget.parentSessionId
+      : draftParentSessionIdRef.current;
+    const isNewWorkspaceChat = !sessionForSend && !activeWebAppSurface &&
+      !parentForNewSession?.trim();
+    const recordCreatedSession = (sessionId: string) => {
+      if (sendRemoteWorkspacePath && remoteBinding) {
+        recordRemoteSession({
+          sessionId,
+          profileKey: remoteBinding.profileKey,
+          workspacePath: sendRemoteWorkspacePath,
+        });
+      }
+      if (isNewWorkspaceChat) {
+        setLastChatTargets((previous) => ({
+          ...previous,
+          [selectedWorkspace.id]: sendRemoteWorkspacePath && remoteBinding
+            ? { kind: "remote", profileKey: remoteBinding.profileKey, workspacePath: sendRemoteWorkspacePath }
+            : { kind: "local" },
+        }));
+      }
+      // The session exists now; this is no longer an unsaved remote draft.
+      setRemoteSshNewChatDraft(false);
+    };
     // App readiness never blocks chat: the agent is how a stuck or failing app
     // gets fixed or removed, so the composer must stay reachable while apps
     // initialize in the background. Readiness surfaces as a non-blocking banner.
@@ -7501,7 +7547,6 @@ export function ChatPane({
         upsertSessionRecordOverride(cleared);
       }
     }
-    const pendingSessionTarget = pendingSessionTargetForSend();
     let targetSessionId =
       pendingSessionTarget?.mode === "session"
         ? pendingSessionTarget.sessionId
@@ -7576,6 +7621,7 @@ export function ChatPane({
         );
         if (created.session) {
           targetSessionId = created.session.session_id;
+          recordCreatedSession(targetSessionId);
           draftParentSessionIdRef.current = null;
           // An app session is not the workspace's main session, so don't adopt
           // it as the desktop main.
@@ -7617,6 +7663,7 @@ export function ChatPane({
         text,
       );
       if (targetSessionId) {
+        recordCreatedSession(targetSessionId);
         draftParentSessionIdRef.current = null;
         setActiveSession(targetSessionId);
         setSidebarSelectedSessionId(targetSessionId);
@@ -7960,21 +8007,17 @@ export function ChatPane({
         // Tells main this turn is bound to a host. It refuses the send if the
         // connection dropped, instead of running the agent locally while the UI
         // still says "remote".
-        ...(remoteWorkspacePath ? { remote_workspace_expected: true } : {}),
+        ...(sendRemoteWorkspacePath && remoteBinding ? {
+          remote_workspace_expected: true,
+          remote_workspace_origin: {
+            profileKey: remoteBinding.profileKey,
+            workspacePath: sendRemoteWorkspacePath,
+          },
+        } : {}),
       });
       queueAccepted = true;
       rememberSubmittedComposerInput(text, selectedWorkspace.id);
       setActiveSession(queued.session_id);
-      // A session created while bound to a remote workspace belongs to that
-      // host: record it so the sidebar lists it under the connection and not
-      // among local chats.
-      if (remoteWorkspacePath) {
-        setRemoteSessionIds((prev) =>
-          prev.includes(queued.session_id)
-            ? prev
-            : [queued.session_id, ...prev],
-        );
-      }
       // The sidebar hides sessions with no title — a titleless session is an
       // empty placeholder there — and the title is derived server-side from
       // this first user message, by the queue-input route we just called. So
@@ -8223,6 +8266,8 @@ export function ChatPane({
   async function handleAfterIntegrationBind() {
     const sessionId = activeSessionIdRef.current || activeSessionId;
     if (!selectedWorkspaceId || !sessionId) return;
+    const workspaceTarget = remoteWorkspaceRequestForSession(sessionId, remoteBinding, remoteSessionOrigins);
+    if (!workspaceTarget) return;
 
     // Don't dispatch "continue" until EVERY (app, provider) the agent
     // surfaced this turn has a matching app binding. Otherwise binding the
@@ -8271,7 +8316,7 @@ export function ChatPane({
         priority: 0,
         model: dispatchedChatModel,
         thinking_value: dispatchedThinkingValue,
-        ...(remoteWorkspacePath ? { remote_workspace_expected: true } : {}),
+        ...workspaceTarget,
       });
     } catch {
       /* non-fatal */
@@ -8281,6 +8326,8 @@ export function ChatPane({
   async function handleAfterIntegrationProposalConnected(toolkitSlug: string) {
     const sessionId = activeSessionIdRef.current || activeSessionId;
     if (!selectedWorkspaceId || !sessionId) return;
+    const workspaceTarget = remoteWorkspaceRequestForSession(sessionId, remoteBinding, remoteSessionOrigins);
+    if (!workspaceTarget) return;
     // Refresh the composio-mcp host so the toolkit's `<toolkit>_*` tools
     // become callable on the next turn. Best-effort; runtime also calls
     // this on the next ensure-running.
@@ -8302,7 +8349,7 @@ export function ChatPane({
         priority: 0,
         model: dispatchedChatModel,
         thinking_value: dispatchedThinkingValue,
-        ...(remoteWorkspacePath ? { remote_workspace_expected: true } : {}),
+        ...workspaceTarget,
       });
     } catch {
       /* non-fatal */
@@ -8319,6 +8366,8 @@ export function ChatPane({
     if (!selectedWorkspaceId || !sessionId) {
       return;
     }
+    const workspaceTarget = remoteWorkspaceRequestForSession(sessionId, remoteBinding, remoteSessionOrigins);
+    if (!workspaceTarget) return;
     try {
       await window.electronAPI.workspace.queueSessionInput({
         workspace_id: selectedWorkspaceId,
@@ -8330,7 +8379,7 @@ export function ChatPane({
         priority: 0,
         model: dispatchedChatModel,
         thinking_value: dispatchedThinkingValue,
-        ...(remoteWorkspacePath ? { remote_workspace_expected: true } : {}),
+        ...workspaceTarget,
       });
     } catch {
       /* non-fatal */
@@ -9725,15 +9774,19 @@ export function ChatPane({
   // at a glance which harness is driving the current session. Falls
   // back to "Mira" when the harness inventory hasn't loaded yet (the
   // header used to be hardcoded to that string anyway).
-  const currentSessionHarnessDisplayName =
-    currentSessionHarnessEntry?.display_name ?? "Mira";
+  const currentSessionHarnessDisplayName = harnessDisplayName(
+    currentSessionHarnessId,
+    currentSessionHarnessEntry?.display_name,
+  );
   // Display name for the ACTIVE (possibly app-owned) session's harness, matched
   // to the avatar's harnessId — so an app conversation labels its identity block
   // with the right agent name (e.g. "Mira") instead of the session-id fallback.
-  const activeSessionHarnessDisplayName =
-    availableHarnessesForComposer.find(
-      (h) => h.id === (activeSessionRecord?.harness_id ?? "pi"),
-    )?.display_name ?? "Mira";
+  const activeSessionHarnessId = activeSessionRecord?.harness_id ?? "pi";
+  const activeSessionHarnessDisplayName = harnessDisplayName(
+    activeSessionHarnessId,
+    availableHarnessesForComposer.find((h) => h.id === activeSessionHarnessId)
+      ?.display_name,
+  );
   const NON_PI_HARNESS_THINKING_VALUES: string[] = ["low", "medium", "high"];
   const composerThinkingValues = harnessUsesHolaModelCatalog
     ? selectedThinkingValues
@@ -9908,52 +9961,11 @@ export function ChatPane({
     parsed: ParsedModelError;
     key: string;
   } | null>(() => {
-    const scanItems = (items: ChatExecutionTimelineItem[]) => {
-      const parts: string[] = [];
-      for (const item of items) {
-        if (item.kind === "trace_step") {
-          parts.push(item.step.title, ...item.step.details);
-        }
-      }
-      return parts.join("\n");
-    };
-    for (let i = messages.length - 1; i >= 0; i--) {
-      const message = messages[i];
-      if (!message || message.role !== "assistant") continue;
-      const segmentParts: string[] = [];
-      for (const segment of message.segments ?? []) {
-        if (segment.kind === "execution") {
-          segmentParts.push(scanItems(segment.items));
-        } else if (segment.kind === "output") {
-          segmentParts.push(segment.text);
-        }
-      }
-      const text = [
-        message.text ?? "",
-        scanItems(message.executionItems ?? []),
-        ...segmentParts,
-      ].join("\n");
-      const parsed = parseModelError(text);
-      if (parsed) {
-        return { parsed, key: `msg:${message.id}` };
-      }
-      break;
-    }
-    const liveText = (() => {
-      const parts: string[] = [];
-      for (const item of liveExecutionItems) {
-        if (item.kind === "trace_step") {
-          parts.push(item.step.title, ...item.step.details);
-        }
-      }
-      return parts.join("\n");
-    })();
-    const liveParsed = parseModelError(liveText);
-    if (liveParsed) {
-      return { parsed: liveParsed, key: `live:${activeSessionId ?? ""}` };
-    }
-    return null;
-  }, [messages, liveExecutionItems, activeSessionId]);
+    const parsed = parseModelError(runErrorMessage);
+    return parsed
+      ? { parsed, key: `run:${activeSessionId ?? ""}:${runErrorMessage}` }
+      : null;
+  }, [runErrorMessage, activeSessionId]);
 
   const modelErrorVisible =
     Boolean(latestModelError) &&
@@ -10591,11 +10603,15 @@ export function ChatPane({
         </div>
       ) : null}
 
-      {chatErrorMessage ||
+      {runErrorMessage ||
+      chatErrorMessage ||
       backgroundDeliveryStatusMessage ||
       pendingIntegrationsWait ||
       verboseTelemetryEnabled ? (
         <div className="shrink-0 px-4 pt-3 sm:px-5">
+          {runErrorMessage ? (
+            <RunErrorNotice text={runErrorMessage} onDismiss={() => setRunErrorMessage("")} />
+          ) : null}
           {chatErrorMessage ? (
             <div
               role="alert"

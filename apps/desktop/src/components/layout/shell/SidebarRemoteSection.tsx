@@ -9,7 +9,7 @@ import {
   Plus,
   Server,
 } from "@/components/ui/icons";
-import { Button } from "@/components/ui/button";
+import { SidebarConversationRow } from "./SidebarConversationRow";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,19 +29,6 @@ export interface RemoteChatRow {
   sessionId: string;
   title: string;
   running?: boolean;
-}
-
-/**
- * The folder's own name for the chat row ("/srv/app" → "app"). Root stays "/"
- * so a remote root reads as a root rather than an empty label.
- */
-function basename(remotePath: string): string {
-  const trimmed = remotePath.replace(/\/+$/, "");
-  if (!trimmed) {
-    return "/";
-  }
-  const segment = trimmed.split("/").pop() ?? "";
-  return segment || "/";
 }
 
 /**
@@ -209,9 +196,9 @@ export function SidebarRemoteSection({
             </span>
           </div>
 
-          {/* No standalone folder row: the working directory is shown on each
-              conversation instead, so a chat reads as
-              "folder <path> · <title>" rather than in two stacked blocks. */}
+          {/* No standalone folder row: the working directory remains available
+              in each conversation's tooltip while the visible title matches
+              the General session list. */}
           {workspacePath ? null : (
             <div className="flex items-center gap-1.5 py-1 pl-6 pr-2 text-[11px] text-muted-foreground">
               <ComputerTerminal className="size-3.5 shrink-0" />
@@ -228,50 +215,19 @@ export function SidebarRemoteSection({
           ) : chats.length > 0 ? (
             <div className="flex flex-col gap-0.5">
               {chats.map((chat) => (
-                <div
+                <SidebarConversationRow
                   key={chat.sessionId}
-                  className={cn(
-                    // `relative` anchors the actions overlay, matching the
-                    // local session rows in Sidebar.tsx.
-                    "group/chat relative flex items-center gap-1.5 rounded-md pr-1 transition-colors hover:bg-foreground/4",
-                    selectedSessionId === chat.sessionId
-                      ? "bg-foreground/8"
-                      : "",
-                  )}
+                  onOpen={() => onOpenChat(chat.sessionId)}
+                  dataRemoteChat={chat.sessionId}
+                  running={Boolean(chat.running)}
+                  selected={selectedSessionId === chat.sessionId}
+                  title={chat.title || "New chat"}
+                  tooltip={
+                    workspacePath
+                      ? `${chat.title || "New chat"} — ${workspacePath}`
+                      : undefined
+                  }
                 >
-                  <button
-                    type="button"
-                    onClick={() => onOpenChat(chat.sessionId)}
-                    data-remote-chat={chat.sessionId}
-                    title={
-                      workspacePath
-                        ? `${chat.title || "New chat"} — ${workspacePath}`
-                        : chat.title || "New chat"
-                    }
-                    className={cn(
-                      "flex min-w-0 flex-1 items-center gap-1.5 py-1 pl-4 pr-6 text-left text-[11px]",
-                      selectedSessionId === chat.sessionId
-                        ? "font-medium text-foreground"
-                        : "text-muted-foreground",
-                    )}
-                  >
-                    {/* Folder icon + the directory this chat runs in, then the
-                        generated title — one row per conversation, the way a
-                        remote chat is identified. */}
-                    <Folder className="size-3 shrink-0 text-muted-foreground" />
-                    <span className="max-w-[38%] shrink-0 truncate font-mono text-[10px] text-muted-foreground">
-                      {workspacePath ? basename(workspacePath) : ""}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">
-                      {chat.title || "New chat"}
-                    </span>
-                    {chat.running ? (
-                      <span
-                        aria-label="Running"
-                        className="size-1.5 shrink-0 animate-pulse rounded-full bg-emerald-500"
-                      />
-                    ) : null}
-                  </button>
                   {/* Rename / delete per conversation, mirroring the local
                       session rows. Revealed on hover so the row stays calm. */}
                   <DropdownMenu>
@@ -281,7 +237,7 @@ export function SidebarRemoteSection({
                           type="button"
                           aria-label={`Actions for ${chat.title || "chat"}`}
                           title="More"
-                          className="absolute top-1/2 right-1 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-foreground/8 hover:text-foreground focus-visible:opacity-100 group-hover/chat:opacity-100 data-[popup-open]:opacity-100"
+                          className="absolute top-1/2 right-1 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-foreground/8 hover:text-foreground focus-visible:opacity-100 group-hover/session:opacity-100 data-[popup-open]:opacity-100"
                         />
                       }
                     >
@@ -297,7 +253,7 @@ export function SidebarRemoteSection({
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
-                </div>
+                </SidebarConversationRow>
               ))}
             </div>
           ) : connected ? (
@@ -307,18 +263,14 @@ export function SidebarRemoteSection({
           ) : null}
         </div>
       ) : (
-        <div className="px-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="w-full justify-start gap-2 text-xs"
-            onClick={onConnect}
-          >
-            <ComputerTerminal className="size-3.5" />
-            Connect over SSH…
-          </Button>
-        </div>
+        <button
+          type="button"
+          className="flex h-7 w-full items-center gap-1.5 rounded-md px-2 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          onClick={onConnect}
+        >
+          <ComputerTerminal className="size-3.5 shrink-0" />
+          Connect over SSH…
+        </button>
       )}
     </div>
   );

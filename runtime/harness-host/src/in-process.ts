@@ -102,6 +102,7 @@ export async function runPiInProcess(
   const startedAtMs = Date.now();
 
   let sawEvent = false;
+  let sawRunStartedOrTerminal = false;
   let terminalEmitted = false;
   let lastSequence = 0;
   let firstEventAtMs: number | null = null;
@@ -119,7 +120,7 @@ export async function runPiInProcess(
   const abort = new AbortController();
   if (timeoutMs > 0) {
     firstEventTimer = setTimeout(() => {
-      if (sawEvent) {
+      if (sawRunStartedOrTerminal) {
         return;
       }
       firstEventTimedOut = true;
@@ -128,7 +129,7 @@ export async function runPiInProcess(
       // wedged run is visible instead of silently pending.
       abort.abort();
       params.logger?.warn(
-        `harness in-process: no events within ${timeoutMs}ms; aborting`,
+        `harness in-process: turn startup exceeded ${timeoutMs}ms; aborting`,
       );
     }, timeoutMs);
     // Never hold the process open on this timer alone.
@@ -151,8 +152,9 @@ export async function runPiInProcess(
     // describe what pi emitted, not what the relay managed to deliver. A relay
     // that fails still means the event happened, and `terminalEmitted` in
     // particular decides whether the caller synthesizes a failure.
-    if (!sawEvent) {
+    if (eventType === "run_started" || TERMINAL_EVENT_TYPES.has(eventType)) {
       clearFirstEventTimer();
+      sawRunStartedOrTerminal = true;
     }
     sawEvent = true;
     lastSequence = Math.max(lastSequence, sequence);
@@ -220,7 +222,7 @@ export async function runPiInProcess(
   const stderr = [
     preTerminalError ? `harness in-process error: ${preTerminalError}` : "",
     firstEventTimedOut
-      ? `harness in-process produced no events within ${timeoutMs}ms`
+      ? `harness in-process did not start the turn within ${timeoutMs}ms`
       : "",
     ...relayErrors.map((message) => `event relay failed: ${message}`),
   ]

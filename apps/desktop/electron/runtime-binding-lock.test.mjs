@@ -8,7 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const mainSourcePath = path.join(__dirname, "main.ts");
 
 test("desktop runtime binding lock always releases without rejecting the lock promise", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
   const lockFunction =
     source.match(
       /async function withRuntimeBindingRefreshLock<T>\([\s\S]*?\n}\n\nasync function getRuntimeConfig/,

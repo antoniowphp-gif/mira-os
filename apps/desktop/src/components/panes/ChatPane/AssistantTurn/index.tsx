@@ -1,5 +1,4 @@
 import { type ReactNode, memo, useMemo, useState } from "react";
-import { ErrorSegment } from "./ErrorSegment";
 import { SimpleMarkdown } from "@/components/marketplace/SimpleMarkdown";
 import { chatMessageTimeLabel } from "../helpers";
 import { useOpenDiscover } from "@/components/layout/shell/useOpenDiscover";
@@ -37,6 +36,7 @@ import {
 } from "./IntegrationProposalCard";
 import { AssistantTurnMcpAuthorizations } from "./McpAuthorizeCard";
 import type { ChatMcpAuthorization } from "../types";
+import { isVisibleAssistantSegment, isVisibleExecutionItem } from "../transcriptPresentation";
 import { TraceStepGroup } from "./TraceStepGroup";
 import { resolveTurnStatus } from "./turnStatus";
 import { useI18n } from "@/i18n";
@@ -207,17 +207,19 @@ function AssistantTurnComponent({
   )
     .replace(/\.+$/, "")
     .trim();
-  const visibleSegments = showExecutionInternals
-    ? segments
-    : segments.filter(
-        (segment): segment is Extract<ChatAssistantSegment, { kind: "output" }> =>
-          segment.kind === "output",
-      );
-  const visibleExecutionItems = showExecutionInternals ? executionItems : [];
+  const visibleSegments = segments.filter(
+    (segment) =>
+      isVisibleAssistantSegment(segment) &&
+      (showExecutionInternals || segment.kind === "output"),
+  );
+  const visibleExecutionItems = showExecutionInternals
+    ? executionItems.filter(isVisibleExecutionItem)
+    : [];
+  const visibleText = tone === "error" ? "" : text;
   const renderedSegments =
-    visibleSegments.length > 0
+    segments.length > 0
       ? visibleSegments
-      : visibleExecutionItems.length > 0 || Boolean(text)
+      : visibleExecutionItems.length > 0 || Boolean(visibleText)
         ? [
             ...(visibleExecutionItems.length > 0
               ? ([
@@ -227,11 +229,11 @@ function AssistantTurnComponent({
                   },
                 ] as ChatAssistantSegment[])
               : []),
-            ...(text
+            ...(visibleText
               ? ([
                   {
                     kind: "output",
-                    text,
+                    text: visibleText,
                     tone,
                   },
                 ] as ChatAssistantSegment[])
@@ -350,8 +352,6 @@ function AssistantTurnComponent({
               onLocalLinkClick={onLocalLinkClick}
               forceExpandToken={forceExpandToken}
             />
-          ) : segment.tone === "error" ? (
-            <ErrorSegment key={`output-${index}`} text={segment.text} />
           ) : (
             <SimpleMarkdown
               key={`output-${index}`}

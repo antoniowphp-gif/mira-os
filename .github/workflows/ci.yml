@@ -52,19 +52,15 @@ jobs:
   desktop-typecheck:
     if: ${{ github.event_name != 'workflow_dispatch' }}
     timeout-minutes: 30
-    # Same reasoning as runtime-tests: the desktop hides real platform behaviour
-    # (path separators, Windows shell invocation, macOS notification/keychain
-    # branches), and the shipped artifacts are built on all three.
+    # Gate the two requested desktop platforms here. Release workflows retain
+    # their separate macOS signing and packaging checks.
     strategy:
       fail-fast: false
       matrix:
         os:
           - ubuntu-latest
           - windows-latest
-          - macos-latest
     runs-on: ${{ matrix.os }}
-    env:
-      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -94,14 +90,17 @@ jobs:
       - name: Desktop typecheck
         run: bunx turbo run typecheck --filter=miraos-local
 
-      # apps/desktop's node:test files were never executed by any CI job, so
-      # the invariants they encode drifted silently — that is how the DMG
-      # undersize bug reached a release twice (MiraOS-2026.608.2 and again on
-      # MiraOS-2026.815.1). They read source and config files only, so they
-      # need no build and cost about a second. The 20 that had rotted into
-      # pinning formatting rather than behavior are gone, so this now gates
-      # the whole suite rather than a hand-listed subset.
+      # apps/desktop's node:test guards were never executed by CI, so their
+      # invariants drifted silently — that is how the DMG undersize bug reached
+      # a release twice. This runs the full guard set, including its palette
+      # check in Electron, on the supported PR platforms.
       - name: Desktop guard tests
+        if: runner.os == 'Linux'
+        working-directory: apps/desktop
+        run: xvfb-run -a bun run test:electron
+
+      - name: Desktop guard tests
+        if: runner.os == 'Windows'
         working-directory: apps/desktop
         run: bun run test:electron
 
@@ -118,15 +117,9 @@ jobs:
       # while that happens.
       - name: Desktop unit tests
         working-directory: apps/desktop
-        # This job sets ELECTRON_SKIP_BINARY_DOWNLOAD, so `require("electron")`
-        # throws "Electron failed to install correctly" for the handful of
-        # modules that import it at load time. In a plain node process the
-        # electron module resolves to a *path string* anyway (never the real
-        # API), so these tests already run with it undefined locally — the
-        # binary's absence is the only difference. Pointing the override at a
-        # path that need not exist makes resolution return that string instead
-        # of throwing, which matches local behaviour exactly and keeps the job
-        # from having to download Electron.
+        # Renderer unit tests do not launch Electron. Keep the package import
+        # pointed at a harmless path so these tests use the same Node behavior
+        # across developer machines and CI.
         env:
           ELECTRON_OVERRIDE_DIST_PATH: /nonexistent/electron-not-needed-for-unit-tests
         run: bun run test:unit
@@ -135,16 +128,14 @@ jobs:
     if: ${{ github.event_name != 'workflow_dispatch' }}
     timeout-minutes: 30
     # The runtime shells out (`bash -lc`, `powershell`, `find`, `rg`, `fd`) and its
-    # path handling is platform-specific, so "green on Linux" says nothing about
-    # the two platforms the app actually ships to. Running the same suite on all
-    # three catches a Windows/POSIX regression before a release build does.
+    # path handling is platform-specific. Running on Linux and Windows catches
+    # both POSIX and Windows regressions before a release build does.
     strategy:
       fail-fast: false
       matrix:
         os:
           - ubuntu-latest
           - windows-latest
-          - macos-latest
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
@@ -183,8 +174,8 @@ jobs:
       # would just trade a flake for silent loss of coverage.
       # pi already accepts Debian's `fdfind` as a system name for fd, so no
       # symlink is needed here.
-      # The hosted macOS and Windows images do not guarantee both binaries.
-      # Install them with each platform's native package manager before verifying.
+      # The hosted Windows image does not guarantee both binaries. Install them
+      # before verifying so tests cannot hit the runtime download path.
       - name: Install search tools (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -194,13 +185,8 @@ jobs:
           Add-Content -Path $env:GITHUB_PATH -Value $chocoBin
           $env:Path = "$chocoBin;$env:Path"
 
-      - name: Install search tools (macOS)
-        if: runner.os == 'macOS'
-        shell: bash
-        run: brew install ripgrep fd
-
       - name: Verify search tools (rg, fd)
-        if: runner.os != 'Linux'
+        if: runner.os == 'Windows'
         shell: bash
         run: |
           set -euo pipefail
@@ -369,7 +355,6 @@ jobs:
         os:
           - ubuntu-latest
           - windows-latest
-          - macos-latest
     runs-on: ${{ matrix.os }}
     defaults:
       run:

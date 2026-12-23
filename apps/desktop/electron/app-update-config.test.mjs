@@ -27,6 +27,10 @@ test("write-app-update-config writes the packaged github updater metadata", asyn
   try {
     await execFileAsync(process.execPath, [writeAppUpdateConfigPath, appBundlePath], {
       cwd: desktopRoot,
+      env: {
+        ...process.env,
+        MIRAOS_RELEASES_REPO: "antoniowphp-gif/MiraOS-releases",
+      },
     });
 
     const writtenConfig = await readFile(
@@ -36,7 +40,7 @@ test("write-app-update-config writes the packaged github updater metadata", asyn
     const updaterConfig = YAML.parse(writtenConfig);
 
     assert.equal(updaterConfig.provider, "github");
-    assert.equal(updaterConfig.owner, "miraos-ai");
+    assert.equal(updaterConfig.owner, "antoniowphp-gif");
     assert.equal(updaterConfig.repo, "MiraOS-releases");
     assert.equal(updaterConfig.updaterCacheDirName, "miraos-local-updater");
     assert.equal(updaterConfig.channel, undefined);
@@ -57,6 +61,7 @@ test("write-app-update-config includes the beta channel when requested", async (
       env: {
         ...process.env,
         MIRAOS_RELEASE_CHANNEL: "beta",
+        MIRAOS_RELEASES_REPO: "antoniowphp-gif/MiraOS-releases",
       },
     });
 
@@ -67,7 +72,7 @@ test("write-app-update-config includes the beta channel when requested", async (
     const updaterConfig = YAML.parse(writtenConfig);
 
     assert.equal(updaterConfig.provider, "github");
-    assert.equal(updaterConfig.owner, "miraos-ai");
+    assert.equal(updaterConfig.owner, "antoniowphp-gif");
     assert.equal(updaterConfig.repo, "MiraOS-releases");
     assert.equal(updaterConfig.channel, "beta");
     assert.equal(updaterConfig.updaterCacheDirName, "miraos-local-updater");

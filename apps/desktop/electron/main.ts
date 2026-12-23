@@ -1,5 +1,6 @@
 // miraos-2026.616.1 bundle cycle: cdhash 1ee72b15 stuck in Apple notary; bump bytes to force fresh ticket.
 import { loadDesktopEnv } from "./desktopEnv";
+import { resolveChatRunWorkspace, type RemoteChatWorkspaceOrigin } from "./chat-run-workspace";
 import {
   API_ANYTHING_SERVER_ID,
   API_ANYTHING_TIMEOUT_MS,
@@ -1476,15 +1477,19 @@ function remoteSshProfileService(): RemoteSshProfileStore {
 
 /**
  * Build the `remote_ssh` block for a run, or null when the conversation is
- * local.
+ * local. Resolve the profile and folder captured by that conversation instead
+ * of borrowing whichever SSH connection happened to be opened first.
  *
  * A session is "remote" only when the renderer has BOTH a live connection and a
  * chosen working directory — a connection with no folder would give the agent an
  * undefined cwd, which is worse than running locally. Credentials are read from
  * the OS keychain here and forwarded for this request only.
  */
-async function resolveRemoteSshTargetForRun(): Promise<
+async function resolveRemoteSshTargetForRun(
+  expectedOrigin?: RemoteChatWorkspaceOrigin,
+): Promise<
   | {
+      profileKey: string;
       target: {
         host: string;
         port: number;
@@ -1498,9 +1503,16 @@ async function resolveRemoteSshTargetForRun(): Promise<
     }
   | null
 > {
+  const expectedProfileId = expectedOrigin?.profileKey.trim();
+  const remoteCwd = expectedOrigin?.workspacePath.trim();
+  if (!expectedProfileId || !remoteCwd || !remoteCwd.startsWith("/")) {
+    return null;
+  }
   const session = remoteSshSessions
     .listSessions()
-    .find((candidate) => candidate.state === "connected");
+    .find((candidate) =>
+      candidate.state === "connected" && candidate.profileId === expectedProfileId,
+    );
   if (!session) {
     return null;
   }
@@ -1510,17 +1522,12 @@ async function resolveRemoteSshTargetForRun(): Promise<
   if (!profile) {
     return null;
   }
-  // A connection with no chosen folder would leave the agent with an undefined
-  // cwd; running locally instead is wrong, so the turn is not bound at all.
-  const remoteCwd = (profile.defaultRemotePath ?? "").trim();
-  if (!remoteCwd) {
-    return null;
-  }
   const secrets = await remoteSshProfileService()
     .readSecret(profile.id)
     .catch(() => ({}) as { password?: string; privateKeyPassphrase?: string });
 
   return {
+    profileKey: profile.id,
     agentCwd: remoteCwd,
     target: {
       host: profile.host,
@@ -4421,6 +4428,7 @@ interface MiraOSQueueSessionInputPayload {
    * this machine.
    */
   remote_workspace_expected?: boolean;
+  remote_workspace_origin?: RemoteChatWorkspaceOrigin;
 }
 
 interface MiraOSPauseSessionRunPayload {
@@ -16918,7 +16926,11 @@ async function queueSessionInput(
   // A conversation bound to an SSH workspace must run its tools ON that host.
   // Credentials are read here (from the OS keychain) and travel with this one
   // request — they are never written into the runtime config on disk.
-  const remoteBinding = await resolveRemoteSshTargetForRun();
+  const remoteBinding = await resolveChatRunWorkspace(
+    payload.remote_workspace_expected,
+    payload.remote_workspace_origin,
+    resolveRemoteSshTargetForRun,
+  );
   // The renderer knows whether this conversation belongs to a host; if it does
   // but no connection is live (app restarted, link dropped), running locally
   // would silently edit THIS machine while the sidebar says otherwise. Fail with
@@ -28604,10 +28616,32 @@ app.whenReady().then(async () => {
     await requireAuthClient().requestAuth();
   });
   handleTrustedIpc("auth:signOut", ["main", "auth-popup"], async () => {
-    localProfileService().signOut();
-    localProfile = null;
-    pendingAuthError = null;
-    emitAuthUserUpdated(null);
+    try {
+      if (authCookieHeader()) {
+        await requireAuthClient().signOut();
+      }
+    } finally {
+      try {
+        localProfileService().signOut();
+      } finally {
+        localProfile = null;
+        pendingAuthError = null;
+        try {
+          clearPersistedAuthCookie();
+          clearPlaintextAuthCache();
+          try {
+            await clearManagedMiraOSDefaultSelection("auth_sign_out");
+          } finally {
+            const runtimeConfig = await readRuntimeConfigFile();
+            if (runtimeConfigIsControlPlaneManaged(runtimeConfig)) {
+              await clearRuntimeBindingSecrets("auth_sign_out");
+            }
+          }
+        } finally {
+          emitAuthUserUpdated(null);
+        }
+      }
+    }
   });
   handleTrustedIpc(
     "auth:showPopup",

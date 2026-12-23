@@ -15,7 +15,7 @@ const mainSourcePath = path.join(__dirname, "main.ts");
  */
 
 test("the shared main-process fetch helper bounds every attempt", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
 
   assert.match(source, /const MAIN_FETCH_TIMEOUT_MS = /);
 
@@ -46,7 +46,7 @@ test("the shared main-process fetch helper bounds every attempt", async () => {
 });
 
 test("the session lookup that gates the shell is bounded", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
 
   // Anchor on the call itself: the path also appears in a nearby comment.
   const index = source.indexOf("fetch(`${AUTH_BASE_URL}/api/auth/get-session`");
@@ -62,7 +62,7 @@ test("the session lookup that gates the shell is bounded", async () => {
 });
 
 test("the streaming employee-chat request is deliberately left unbounded", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
 
   // Counterpart to the guards above: an SSE response is long-lived by design,
   // so blanket-applying the request timeout to it would cut live streams off.
