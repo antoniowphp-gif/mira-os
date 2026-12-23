@@ -109,6 +109,7 @@ import {
   activeWebAppSurfaceAtom,
   apiKeyConnectedAppsAtom,
   chatSessionOpenRequestAtom,
+  nextSessionOpenRequestKey,
   selectedSessionIdAtom,
 } from "@/components/layout/shell/state/ui";
 import {
@@ -3538,7 +3539,7 @@ export function ChatPane({
   const startRemoteChatDraft = useCallback(() => {
     setGlobalChatSessionOpenRequest({
       sessionId: "",
-      requestKey: Date.now(),
+      requestKey: nextSessionOpenRequestKey(),
       mode: "draft",
       parentSessionId: null,
       clearComposer: true,
@@ -3624,6 +3625,7 @@ export function ChatPane({
   const remoteSessionIdsForChat = useAtomValue(remoteSshSessionIdsAtom);
   const remoteSessionOrigins = useAtomValue(remoteSshSessionOriginsAtom);
   const isRemoteChatDraft = useAtomValue(remoteSshNewChatDraftAtom);
+  const setRemoteSshNewChatDraft = useSetAtom(remoteSshNewChatDraftAtom);
   const recordRemoteSession = useSetAtom(recordRemoteSshSessionAtom);
   const setLastChatTargets = useSetAtom(lastChatTargetsAtom);
   useEffect(() => {
@@ -5739,6 +5741,22 @@ export function ChatPane({
     };
   }, [historyViewportRestoreGeneration, isHistoryViewportPending]);
 
+  // Watchdog: never let the restore gate pin the pane. `showHistoryRestoreScreen`
+  // paints a full-pane skeleton over the composer, so a gate that is never
+  // released (a restore request that bails out because the generation value did
+  // not change, or a frame that was cancelled) reads as "textarea blocked".
+  useEffect(() => {
+    if (!isHistoryViewportPending) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setIsHistoryViewportPending(false);
+    }, 800);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [isHistoryViewportPending]);
+
   useEffect(() => {
     selectedWorkspaceRef.current = selectedWorkspace;
   }, [selectedWorkspace]);
@@ -6352,6 +6370,9 @@ export function ChatPane({
         }
 
         blankDraftActiveRef.current = false;
+        // The draft is over: a real conversation (local or on the host) owns
+        // the composer now, so the next send must not inherit "remote draft".
+        setRemoteSshNewChatDraft(false);
 
         if (!requestedSessionId) {
           historyLoaded = true;
@@ -7442,7 +7463,7 @@ export function ChatPane({
       : pendingSessionTarget?.mode === "session"
         ? pendingSessionTarget.sessionId
         : activeSessionIdRef.current;
-    const sendRemoteWorkspacePath = activeWebAppSurface || variant === "embedded"
+    const sendRemoteWorkspacePath = activeWebAppSurface
       ? null
       : resolveRemoteWorkspacePath({
           bindingPath: remoteWorkspaceBindingPath,
@@ -7456,7 +7477,7 @@ export function ChatPane({
         origin.profileKey !== remoteBinding?.profileKey ||
         origin.workspacePath !== sendRemoteWorkspacePath)) ||
       (!sessionForSend && isRemoteChatDraft && !activeWebAppSurface &&
-        variant !== "embedded" && !sendRemoteWorkspacePath)
+        !sendRemoteWorkspacePath)
     ) {
       setChatErrorMessage("Select and reconnect the remote workspace for this chat before sending.");
       return;
@@ -7465,7 +7486,7 @@ export function ChatPane({
       ? pendingSessionTarget.parentSessionId
       : draftParentSessionIdRef.current;
     const isNewWorkspaceChat = !sessionForSend && !activeWebAppSurface &&
-      variant !== "embedded" && !parentForNewSession?.trim();
+      !parentForNewSession?.trim();
     const recordCreatedSession = (sessionId: string) => {
       if (sendRemoteWorkspacePath && remoteBinding) {
         recordRemoteSession({
@@ -7482,6 +7503,8 @@ export function ChatPane({
             : { kind: "local" },
         }));
       }
+      // The session exists now; this is no longer an unsaved remote draft.
+      setRemoteSshNewChatDraft(false);
     };
     // App readiness never blocks chat: the agent is how a stuck or failing app
     // gets fixed or removed, so the composer must stay reachable while apps
