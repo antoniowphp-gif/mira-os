@@ -128,7 +128,6 @@ const docsDarkPalette = {
   "--color-fd-secondary": "#171717",
   "--color-fd-secondary-foreground": "#ededed",
 };
-const sharedDarkPalette = darkPalette;
 const fixtureCss = `
   #fixture-link { color: var(--link); }
   #fixture-action {
@@ -251,7 +250,7 @@ async function computedSharedTheme(theme, css) {
       document.querySelector("#shared-action"),
     ).outlineColor;
     return values;
-  }, [...Object.keys(sharedDarkPalette), "--radius", "--font-serif", "--font-mono", "--spacing"]);
+  }, [...Object.keys(darkPalette), "--radius", "--font-serif", "--font-mono", "--spacing"]);
   for (const [name, value] of Object.entries(values)) {
     values[name] = normalizeColor(value);
   }
@@ -402,19 +401,21 @@ test("docs dark tokens match the shared palette", async () => {
   assert.equal(lightValues["--hb-accent"], "hsl(19, 99%, 44%)");
 });
 
-test("shared MiraOS dark tokens match desktop and docs", async () => {
-  const values = await computedSharedTheme("miraos-dark", sharedCss);
-  for (const [property, value] of Object.entries(sharedDarkPalette)) {
-    assert.equal(values[property], value, `miraos-dark ${property}`);
+test("shared MiraOS tokens match the desktop brand themes", async () => {
+  for (const theme of ["miraos-dark", "miraos-light"]) {
+    const values = await computedSharedTheme(theme, sharedCss);
+    const desktopValues = await computedTheme(theme, fullCss);
+    for (const property of Object.keys(darkPalette)) {
+      assert.equal(values[property], desktopValues[property], `${theme} ${property}`);
+    }
+    assert.equal(values.linkColor, desktopValues.linkColor, `${theme} link color`);
+    assert.equal(
+      values.actionForeground,
+      desktopValues.actionForeground,
+      `${theme} action foreground`,
+    );
+    assert.equal(values.focusColor, desktopValues.focusColor, `${theme} focus color`);
   }
-  assert.equal(values.linkColor, "#3291ff");
-  assert.equal(values.actionForeground, "#ffffff");
-  assert.equal(values.focusColor, "#0070f3");
-
-  const lightValues = await computedSharedTheme("miraos-light", sharedCss);
-  assert.equal(lightValues["--background"], "oklch(1 0 0)");
-  assert.equal(lightValues["--primary"], "oklch(0.624 0.229 32)");
-  assert.equal(lightValues["--link"], lightValues["--primary"]);
 });
 
 test("shared UI link variants use the accessible link role", () => {

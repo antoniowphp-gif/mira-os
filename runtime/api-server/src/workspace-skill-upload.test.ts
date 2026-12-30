@@ -142,12 +142,15 @@ test("an unsupported extension is refused", async () => {
 });
 
 test("an oversized upload is refused before unpacking", async () => {
+  const oversizedUpload = {
+    byteLength: 2 * 1024 * 1024 * 1024 + 1,
+  } as unknown as Buffer;
   await assert.rejects(
     () =>
       importSkillFromUpload({
         workspaceDir: workspace(),
         fileName: "big.zip",
-        data: Buffer.alloc(51 * 1024 * 1024),
+        data: oversizedUpload,
       }),
     /too large/,
   );

@@ -98,7 +98,11 @@ test("extractGithubRepositoryArchive rejects unsafe or oversized archives", asyn
     /unsafe|traversal|path|unexpected/i,
   );
   await assert.rejects(
-    () => extractArchive(Buffer.alloc(25 * 1024 * 1024 + 1), ref),
+    () =>
+      extractArchive(
+        { byteLength: 2 * 1024 * 1024 * 1024 + 1 } as unknown as Buffer,
+        ref,
+      ),
     /too large|size/i,
   );
   await assert.rejects(
