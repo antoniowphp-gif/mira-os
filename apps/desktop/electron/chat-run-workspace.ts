@@ -7,10 +7,10 @@ export interface RemoteChatWorkspaceOrigin {
 export async function resolveChatRunWorkspace<T extends { profileKey: string; agentCwd: string }>(
   remoteExpected: boolean | undefined,
   expectedOrigin: RemoteChatWorkspaceOrigin | undefined,
-  resolveRemote: (origin?: RemoteChatWorkspaceOrigin) => Promise<T | null>,
+  resolveRemote: () => Promise<T | null>,
 ): Promise<T | null> {
   if (remoteExpected !== true) return null;
-  const remote = await resolveRemote(expectedOrigin);
+  const remote = await resolveRemote();
   if (remote && (
     !expectedOrigin ||
     remote.profileKey !== expectedOrigin.profileKey ||

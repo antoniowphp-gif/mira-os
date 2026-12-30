@@ -24,6 +24,16 @@ export interface SshTransportConfig {
   commandTimeoutMs?: number;
 }
 
+/**
+ * Transport contract shared by the legacy per-call SSH transport and the
+ * remote-agent-server transport (`~/.miraos/server` over stdio RPC on SSH).
+ */
+export interface RemoteWorkspaceTransport extends RemoteTransport {
+  connect(): Promise<void>;
+  close(): Promise<void>;
+  statType(absolutePath: string): Promise<"file" | "directory" | "missing">;
+}
+
 const DEFAULT_COMMAND_TIMEOUT_MS = 120_000;
 /**
  * Ready (handshake) ceiling per attempt. A remote host on a slow / high-latency

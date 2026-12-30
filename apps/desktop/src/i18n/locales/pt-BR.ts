@@ -196,6 +196,8 @@ export const ptBR: Catalog = {
   "chat.addFilesOrPhotos": "Adicionar arquivos ou fotos",
   "chat.bindChatToProject": "Vincular conversa a um projeto",
   "chat.noProject": "Nenhum projeto",
+  "chat.createProject": "Criar novo projeto",
+  "chat.noWorkspaceForProject": "Nenhum workspace selecionado — escolha um workspace para criar o projeto",
   "chat.configureModelProviders": "Configurar provedores de modelos",
   "chat.providers": "Provedores",
   "chat.setUpProviders": "Configurar provedores",

@@ -196,6 +196,8 @@ export const enUS = {
   "chat.addFilesOrPhotos": "Add files or photos",
   "chat.bindChatToProject": "Bind chat to a project",
   "chat.noProject": "No project",
+  "chat.createProject": "Create new project",
+  "chat.noWorkspaceForProject": "No workspace selected — pick a workspace to create the project",
   "chat.configureModelProviders": "Configure model providers",
   "chat.providers": "Providers",
   "chat.setUpProviders": "Set up providers",

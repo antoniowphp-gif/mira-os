@@ -290,11 +290,7 @@ const STREAM_IDLE_FALLBACK_MS = 250;
 // A second is far below every budget, so the warning lands promptly, and the
 // timer is unref'd and cleared at `ready` — it costs nothing after boot.
 const BOOT_WATCHDOG_INTERVAL_MS = 1_000;
-const DEFAULT_BODY_LIMIT_BYTES = 10 * 1024 * 1024;
-// Skill uploads travel base64-encoded through the Remote API (/rpc). A 50 MB
-// archive becomes ~67 MB of base64, so that route gets a larger ceiling while
-// every other route keeps the 10 MB default.
-const REMOTE_API_BODY_LIMIT_BYTES = 80 * 1024 * 1024;
+const DEFAULT_BODY_LIMIT_BYTES = 3 * 1024 * 1024 * 1024; // 3 GB JSON body — base64 of a 2 GB upload is about 2.7 GB. This is memory-buffered JSON; switch to multipart streaming if uploads exceed this ceiling.
 const DEFAULT_APP_SETUP_TIMEOUT_MS = 900_000;
 const DEFAULT_TERMINAL_COLS = 120;
 const DEFAULT_TERMINAL_ROWS = 36;
@@ -3765,17 +3761,39 @@ export function buildRuntimeApiServer(options: BuildRuntimeApiServerOptions = {}
         },
         importGithub: async (input) => {
           const ws = resolveCanonicalWs();
-          const result = await importSkillFromGithub({
+          const results = await importSkillFromGithub({
             workspaceDir: store.workspaceDir(ws),
             url: input.url,
             ref: input.ref,
             skillPath: input.skillPath,
             includeContent: true,
           });
-          if (typeof result.content !== "string") {
-            throw new Error("GitHub skill import did not return SKILL.md content.");
+          // Handle single skill (old behavior) or multi-skill repo installs
+          const primary = results[0];
+          if (!primary) {
+            throw new Error("GitHub skill import returned no results.");
           }
-          return { ...result, content: result.content };
+          // Single skill keeps its raw SKILL.md; multi-skill repos get one
+          // concatenated body so the legacy single-content contract still works.
+          const content = results.map((r) => `
+
+== SKILL.md: ${r.id} ==
+${r.content ?? ""}`).join("").trim();
+          return {
+            ...primary,
+            content: results.length === 1 ? (primary.content ?? "") : content,
+            skills: results.map((r) => ({
+              id: r.id,
+              name: r.name,
+              description: r.description,
+              content: r.content ?? "",
+              granted_tools: r.granted_tools,
+              files: r.files,
+              source_url: r.source_url,
+              ref: r.ref,
+              replaced: r.replaced,
+            })),
+          };
         },
         previewGithub: async (input) => previewSkillsFromGithub(input),
       },

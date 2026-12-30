@@ -125,10 +125,10 @@ test("SSH chat titles and task indicators share the general conversation row", a
   );
 
   assert.match(section, /<SidebarConversationRow/);
+  // The working directory remains available in the tooltip; the visible title
+  // uses the same single-line label as a local conversation.
   assert.match(section, /running=\{Boolean\(chat\.running\)\}/);
   assert.match(section, /tooltip=\{/);
-  // The working directory stays available in the tooltip; the visible title
-  // uses the same single-line label as a local conversation.
   assert.doesNotMatch(section, /onClick=\{changeFolder\}[\s\S]{0,80}\{workspacePath\}/);
   const sharedRow = await read(
     "components",

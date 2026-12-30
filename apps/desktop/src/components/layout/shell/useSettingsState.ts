@@ -41,7 +41,7 @@ function loadColorScheme(): ColorScheme {
   } catch {
     // ignore
   }
-  return "system";
+  return "dark";
 }
 
 /**

@@ -90,6 +90,8 @@ import { ThinkingValueSelect } from "./ThinkingValueSelect";
 import { HarnessModelPicker } from "@/components/harness/HarnessModelPicker";
 import { RemoteSshConnectDialog } from "@/components/projects/RemoteSshConnectDialog";
 import { RemoteSshWorkspaceDialog } from "@/components/projects/RemoteSshWorkspaceDialog";
+import { CreateProjectDialog } from "@/components/projects/CreateProjectDialog";
+import type { CreateProjectFormResult } from "@/components/projects/CreateProjectDialog";
 import { useRemoteSshWorkspace } from "@/lib/useRemoteSshWorkspace";
 
 interface ComposerProps {
@@ -136,6 +138,9 @@ interface ComposerProps {
   projectOptions: WorkspaceProjectRecordPayload[];
   showProjectPicker: boolean;
   onProjectChange: (projectId: string | null) => void;
+  /** Opens the create-project modal from the composer's project picker;
+   *  resolves with the new project id so the picker binds the chat to it. */
+  onCreateProject?: (result: CreateProjectFormResult) => Promise<string | null>;
   onModelChange: (value: string) => void;
   onThinkingValueChange: (value: string | null) => void;
   onOpenModelProviders: () => void;
@@ -308,6 +313,7 @@ export function Composer({
   projectOptions,
   showProjectPicker,
   onProjectChange,
+  onCreateProject,
   onModelChange,
   onThinkingValueChange,
   onOpenModelProviders,
@@ -342,6 +348,14 @@ export function Composer({
     );
   }, [projectOptions, selectedProjectId, t]);
   const [isDragActive, setIsDragActive] = useState(false);
+  const [createProjectOpen, setCreateProjectOpen] = useState(false);
+  const handleCreateProject = async (result: CreateProjectFormResult) => {
+    const projectId = await onCreateProject?.(result);
+    setCreateProjectOpen(false);
+    if (projectId) {
+      onProjectChange(projectId);
+    }
+  };
   const openDiscover = useOpenDiscover();
   const imageMode = useAtomValue(imageComposerModeAtom);
   const setImageMode = useSetAtom(imageComposerModeAtom);
@@ -962,8 +976,7 @@ export function Composer({
 
           {!imageMode &&
           !videoMode &&
-          showProjectPicker &&
-          projectOptions.length > 0 ? (
+          showProjectPicker ? (
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -1005,9 +1018,23 @@ export function Composer({
                     <span className="truncate">{project.name}</span>
                   </DropdownMenuItem>
                 ))}
+                <DropdownMenuSeparator className="my-1" />
+                <DropdownMenuItem
+                  className="gap-2.5 rounded-lg px-2.5 py-2 text-[13px]"
+                  onClick={() => setCreateProjectOpen(true)}
+                >
+                  <Plus className="size-4 text-muted-foreground" />
+                  {t("chat.createProject")}
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}
+
+          <CreateProjectDialog
+            open={createProjectOpen}
+            onOpenChange={setCreateProjectOpen}
+            onConfirm={handleCreateProject}
+          />
 
           {/* Right cluster: model / thinking / send. ml-auto pushes the
               whole group flush to the right edge so it reads as the

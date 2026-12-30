@@ -127,6 +127,7 @@ import {
 } from "./remote-tool-operations.js";
 import { preflightRemoteWorkspace } from "./remote-ssh-transport.js";
 import { createRemoteSshTransport } from "./remote-transport-factory.js";
+import { RemoteAgentTransport } from "./remote-agent-transport.js";
 import { consolidateRuntimeToolFamilies } from "./consolidate-tool-family.js";
 import { installBenignStdioEpipeGuard } from "./stdio-epipe.js";
 import {
@@ -925,9 +926,11 @@ export async function buildPiPromptPayload(
   if (request.remote_ssh) {
     sections.push([
       "SSH workspace routing:",
-      `This conversation is connected to ${request.remote_ssh.username}@${request.remote_ssh.host}:${request.remote_ssh.port}. Its project files and coding tools run on that SSH host.`,
-      "Use the supplied bash, read, write, edit, find, and ls tools for project commands and files; they operate over SSH.",
-      "Do not use a local terminal or local filesystem tool for this project. Background terminal sessions are not available in SSH conversations because they would run on the local runtime machine.",
+  const remoteTransportMode = (process.env.MIRAOS_REMOTE_TRANSPORT ?? "").trim().toLowerCase();
+  const useSshTransport = ["ssh", "ssh2", "rust", "1", "true"].includes(remoteTransportMode);
+  const remoteTransport: RemoteWorkspaceTransport | null = request.remote_ssh
+    ? useSshTransport
+      ? createRemoteSshTransport({
     ].join("\n"));
   }
 
@@ -3375,6 +3378,11 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
   const runtimeTools = filterPiRuntimeToolDefinitionsForRequest(
     request,
     resolvedRuntimeTools,
+  ).filter((tool) =>
+    // Terminal sessions are owned by api-server's local PTY manager. Exposing
+    // them to an SSH run made the agent start commands on this machine even
+    // though its workspace and ordinary coding tools were remote.
+    !(request.remote_ssh && /^terminal_sessions?_/.test(tool.name.trim().toLowerCase())),
   );
   const runtimeToolsForHost = consolidateRuntimeToolFamilies(
     filterPiRuntimeToolDefinitionsForHost(runtimeTools),
@@ -3389,8 +3397,10 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
   // a path ON THE HOST, and each tool's I/O primitives go through that
   // connection — no tool may fall back to the local filesystem, or the agent
   // would silently read and edit the wrong machine.
-  const remoteTransport = request.remote_ssh
-    ? createRemoteSshTransport({
+      "This conversation is connected to " + request.remote_ssh.username + "@" + request.remote_ssh.host + ":" + request.remote_ssh.port + ". Its project files and coding tools run on that SSH host.",
+      "Use the supplied bash, read, write, edit, find, and ls tools for project commands and files; they operate over SSH.",
+      "Do not use a local terminal or local filesystem tool for this project. Background terminal sessions are not available in SSH conversations because they would run on the local runtime machine.",
+      "For long-running work, start the process detached from the SSH bash tool and save its output and process ID under the remote project, then inspect it with another SSH bash call.",
           host: request.remote_ssh.host,
           port: request.remote_ssh.port,
           username: request.remote_ssh.username,

@@ -3578,8 +3578,50 @@ export function ChatPane({
   const [selectedChatProjectId, setSelectedChatProjectId] = useState<
     string | null
   >(null);
-  const { projects: workspaceProjects } = useWorkspaceProjects(
-    selectedWorkspace?.id ?? null,
+  const { projects: workspaceProjects, setProjects: setWorkspaceProjects } =
+    useWorkspaceProjects(selectedWorkspace?.id ?? null);
+  // Create-project from the composer's project picker: run the same IPC the
+  // Projects page uses, insert the record at the top of the list, and hand the
+  // new id back so the picker binds the chat to it.
+  const handleCreateProject = useCallback(
+    async ({
+      name,
+      projectPath,
+      createIfMissing,
+    }: {
+      name: string;
+      projectPath: string;
+      createIfMissing: boolean;
+    }): Promise<string | null> => {
+      const workspaceId = selectedWorkspace?.id;
+      if (!workspaceId) {
+        toast.error(t("chat.noWorkspaceForProject"));
+        return null;
+      }
+      try {
+        const response = await window.electronAPI.workspace.createProject(
+          workspaceId,
+          {
+            name,
+            project_path: projectPath,
+            create_if_missing: createIfMissing,
+          },
+        );
+        setWorkspaceProjects((current) => [
+          response.project,
+          ...current.filter(
+            (p) => p.project_id !== response.project.project_id,
+          ),
+        ]);
+        return response.project.project_id;
+      } catch (error) {
+        toast.error(
+          error instanceof Error ? error.message : String(error),
+        );
+        return null;
+      }
+    },
+    [selectedWorkspace?.id, setWorkspaceProjects, t],
   );
   // Re-run the project lookup whenever the sidebar's selected session
   // changes — the new session may belong to a different project (or no
@@ -11069,6 +11111,7 @@ export function ChatPane({
                                 projectOptions={workspaceProjects}
                                 showProjectPicker={true}
                                 onProjectChange={setSelectedChatProjectId}
+                                onCreateProject={handleCreateProject}
                                 onModelChange={applyComposerModelSelection}
                                 onThinkingValueChange={composerOnThinkingValueChange}
                                 onOpenModelProviders={() =>
@@ -11348,6 +11391,7 @@ export function ChatPane({
                           projectOptions={workspaceProjects}
                           showProjectPicker={true}
                           onProjectChange={setSelectedChatProjectId}
+                          onCreateProject={handleCreateProject}
                           onModelChange={applyComposerModelSelection}
                           onThinkingValueChange={composerOnThinkingValueChange}
                           onOpenModelProviders={() =>
