@@ -1881,6 +1881,8 @@ declare global {
 		thinking_value?: string | null;
 		/** Owning MiraApp — stamps owning_app_id when this lazily creates the session. */
 		app_id?: string | null;
+		remote_workspace_expected?: boolean;
+		remote_workspace_origin?: { profileKey: string; workspacePath: string };
 	}
 
 	interface MiraOSStreamSessionOutputsPayload {

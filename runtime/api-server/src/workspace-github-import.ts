@@ -4,9 +4,9 @@ import path from "node:path";
 
 import * as tar from "tar";
 
-const MAX_TARBALL_BYTES = 25 * 1024 * 1024;
-const MAX_ARCHIVE_ENTRIES = 10_000;
-const MAX_EXTRACTED_BYTES = 128 * 1024 * 1024;
+const MAX_TARBALL_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB
+const MAX_ARCHIVE_ENTRIES = 100_000; // generous limit
+const MAX_EXTRACTED_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB
 
 export interface GithubRepositoryRef {
   owner: string;

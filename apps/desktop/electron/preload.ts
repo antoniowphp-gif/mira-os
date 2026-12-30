@@ -1037,6 +1037,7 @@ interface MiraOSQueueSessionInputPayload {
 	 * this machine.
 	 */
 	remote_workspace_expected?: boolean;
+	remote_workspace_origin?: { profileKey: string; workspacePath: string };
 }
 
 interface MiraOSPauseSessionRunPayload {

@@ -113,18 +113,14 @@ test("anchor presence never changes when a turn settles", () => {
   }
 });
 
-test("terminal error wins over duration", () => {
+test("terminal errors do not leave a permanent turn-level banner", () => {
   const segments = [
     exec([
       step({ id: "p", kind: "phase", status: "error", recoverable: false }),
     ]),
   ];
   const status = resolveTurnStatus(segments, { live: false, workedMs: 5000 });
-  assert.deepEqual(status, {
-    label: "Run failed",
-    spinning: false,
-    tone: "error",
-  });
+  assert.equal(status, null);
 });
 
 test("recoverable phase error does not fail the turn", () => {

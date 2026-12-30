@@ -128,7 +128,7 @@ test("importSkillFromGithub: extracts folder, maps frontmatter, writes all files
   globalThis.fetch = (async () => new Response(new Uint8Array(tarball), { status: 200 })) as typeof fetch;
 
   const workspaceDir = mkTmp("hb-skill-ws-");
-  const result = await importSkillFromGithub({
+  const [result] = await importSkillFromGithub({
     workspaceDir,
     url: "https://github.com/acme/repo/tree/main/skills/pdf",
     includeContent: true,
@@ -160,7 +160,7 @@ test("importSkillFromGithub: re-import reports replaced=true", async () => {
   const workspaceDir = mkTmp("hb-skill-ws-");
   const url = "https://github.com/acme/repo/tree/main/skills/pdf";
   await importSkillFromGithub({ workspaceDir, url });
-  const second = await importSkillFromGithub({ workspaceDir, url });
+  const [second] = await importSkillFromGithub({ workspaceDir, url });
   assert.equal(second.replaced, true);
 });
 
@@ -171,8 +171,8 @@ test("importSkillFromGithub updates the same canonical source across refs", asyn
   const firstUrl = "https://github.com/acme/claude-skill-awesome.git/tree/main/skills/pdf";
   const secondUrl = "https://github.com/acme/claude-skill-awesome/tree/release/skills/pdf";
 
-  const first = await importSkillFromGithub({ workspaceDir, url: firstUrl });
-  const second = await importSkillFromGithub({ workspaceDir, url: secondUrl });
+  const [first] = await importSkillFromGithub({ workspaceDir, url: firstUrl });
+  const [second] = await importSkillFromGithub({ workspaceDir, url: secondUrl });
   const skillDir = path.join(workspaceDir, "skills", "awesome-skills");
   const ownership = JSON.parse(fs.readFileSync(path.join(skillDir, ".miraos-source.json"), "utf8")) as {
     sourceId: string;
@@ -193,7 +193,7 @@ test("importSkillFromGithub removes stale managed files and overwrites edits", a
   globalThis.fetch = (async () => new Response(new Uint8Array(initialTarball), { status: 200 })) as typeof fetch;
   const workspaceDir = mkTmp("hb-skill-ws-");
   const url = "https://github.com/acme/repo";
-  const first = await importSkillFromGithub({ workspaceDir, url });
+  const [first] = await importSkillFromGithub({ workspaceDir, url });
   const skillDir = path.join(workspaceDir, "skills", first.id);
   fs.writeFileSync(path.join(skillDir, "SKILL.md"), "local edit");
   fs.mkdirSync(path.join(skillDir, "references"), { recursive: true });
@@ -201,7 +201,7 @@ test("importSkillFromGithub removes stale managed files and overwrites edits", a
 
   const updatedTarball = await buildRepoTarball({ includeScript: false, body: "Updated from GitHub." });
   globalThis.fetch = (async () => new Response(new Uint8Array(updatedTarball), { status: 200 })) as typeof fetch;
-  const updated = await importSkillFromGithub({ workspaceDir, url });
+  const [updated] = await importSkillFromGithub({ workspaceDir, url });
 
   assert.equal(updated.replaced, true);
   assert.match(fs.readFileSync(path.join(skillDir, "SKILL.md"), "utf8"), /Updated from GitHub/);
@@ -215,11 +215,11 @@ test("importSkillFromGithub preserves a colliding different source", async () =>
   globalThis.fetch = (async () => new Response(new Uint8Array(tarball), { status: 200 })) as typeof fetch;
   const workspaceDir = mkTmp("hb-skill-ws-");
 
-  const first = await importSkillFromGithub({
+  const [first] = await importSkillFromGithub({
     workspaceDir,
     url: "https://github.com/acme/repo/tree/main/skills/pdf",
   });
-  const second = await importSkillFromGithub({
+  const [second] = await importSkillFromGithub({
     workspaceDir,
     url: "https://github.com/other/repo/tree/main/skills/pdf",
   });
@@ -240,7 +240,7 @@ test("importSkillFromGithub installs the selected candidate path", async () => {
   globalThis.fetch = (async () => new Response(new Uint8Array(tarball), { status: 200 })) as typeof fetch;
   const workspaceDir = mkTmp("hb-skill-ws-");
 
-  const imported = await importSkillFromGithub({
+  const [imported] = await importSkillFromGithub({
     workspaceDir,
     url: "https://github.com/acme/skill-collection",
     skillPath: "skills/csv",
@@ -256,7 +256,7 @@ test("importSkillFromGithub leaves the old install intact when staging fails", a
   globalThis.fetch = (async () => new Response(new Uint8Array(tarball), { status: 200 })) as typeof fetch;
   const workspaceDir = mkTmp("hb-skill-ws-");
   const url = "https://github.com/acme/repo";
-  const first = await importSkillFromGithub({ workspaceDir, url });
+  const [first] = await importSkillFromGithub({ workspaceDir, url });
   const skillDir = path.join(workspaceDir, "skills", first.id);
   const originalContent = fs.readFileSync(path.join(skillDir, "SKILL.md"), "utf8");
   const originalCopyFileSync = fs.copyFileSync;
@@ -283,7 +283,7 @@ test("importSkillFromGithub: bare repo URL auto-discovers a lone skill folder", 
   globalThis.fetch = (async () => new Response(new Uint8Array(tarball), { status: 200 })) as typeof fetch;
 
   const workspaceDir = mkTmp("hb-skill-ws-");
-  const result = await importSkillFromGithub({
+  const [result] = await importSkillFromGithub({
     workspaceDir,
     url: "https://github.com/acme/repo", // bare repo, no sub-path
   });
@@ -366,18 +366,5 @@ test("previewSkillsFromGithub limits a tree URL to its selected folder", async (
   assert.deepEqual(
     candidates.map(({ skillPath, description }) => ({ skillPath, description })),
     [{ skillPath: "skills/csv", description: "Use for csv files." }],
-  );
-});
-
-// A collection with several skills can't be auto-resolved — the error tells the
-// user to point the URL at one skill folder.
-test("importSkillFromGithub: bare repo URL with multiple skills asks you to pick one", async () => {
-  const tarball = await buildMultiSkillTarball();
-  globalThis.fetch = (async () => new Response(new Uint8Array(tarball), { status: 200 })) as typeof fetch;
-
-  const workspaceDir = mkTmp("hb-skill-ws-");
-  await assert.rejects(
-    importSkillFromGithub({ workspaceDir, url: "https://github.com/acme/repo" }),
-    /point the URL at one skill folder/,
   );
 });

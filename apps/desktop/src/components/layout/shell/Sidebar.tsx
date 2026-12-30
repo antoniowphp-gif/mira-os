@@ -7,8 +7,9 @@ import { slugifyFilePathForMention } from "@/components/panes/ChatPane/helpers";
 import { useReferenceFileInChat } from "./useReferenceFileInChat";
 import { SidebarEmployeesSection } from "./SidebarEmployeesSection";
 import { SidebarRemoteSection } from "./SidebarRemoteSection";
+import { SidebarConversationRow } from "./SidebarConversationRow";
 import type { RemoteChatRow } from "./SidebarRemoteSection";
-import { remoteSshSessionIdsAtom } from "./state/remoteWorkspace";
+import { remoteSshSessionIdsAtom, remoteSshSessionOriginsAtom } from "./state/remoteWorkspace";
 import { RemoteSshConnectDialog } from "@/components/projects/RemoteSshConnectDialog";
 import { RemoteSshWorkspaceDialog } from "@/components/projects/RemoteSshWorkspaceDialog";
 import { useRemoteSshWorkspace } from "@/lib/useRemoteSshWorkspace";
@@ -65,6 +66,7 @@ import { cn } from "@/lib/utils";
 import { useWorkspaceSelection } from "@/lib/workspaceSelection";
 import { appKind, catalogEntryToOpenParams } from "@/lib/miraAppMarketplace";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { toast } from "sonner";
 import {
   memo,
   useCallback,
@@ -285,6 +287,7 @@ function SidebarExpanded() {
   const remoteSessionIds = useAtomValue(remoteSshSessionIdsAtom);
   const setSelectedRemoteSessionIds = useSetAtom(remoteSshSessionIdsAtom);
   const { selectedWorkspaceId } = useWorkspaceSelection();
+  const runningSessionIds = useRunningSessionIds(selectedWorkspaceId || null);
   const { sessions: allMainSessions, setSessions: setAllMainSessions } =
     useWorkspaceMainSessions(selectedWorkspaceId || null);
   const [renameRemoteTarget, setRenameRemoteTarget] =
@@ -304,8 +307,9 @@ function SidebarExpanded() {
       .map((session) => ({
         sessionId: session.session_id,
         title: session.title ?? "",
+        running: runningSessionIds.has(session.session_id),
       }));
-  }, [allMainSessions, remoteSessionIds]);
+  }, [allMainSessions, remoteSessionIds, runningSessionIds]);
   const { startNewChat } = useStartNewChat(selectedWorkspaceId || null);
   const setProjectView = useSetAtom(projectViewAtom);
   const setWorkspaceOverlay = useSetAtom(workspaceOverlayAtom);
@@ -355,23 +359,22 @@ function SidebarExpanded() {
         if (!selectedWorkspaceId) {
           return;
         }
-        setAllMainSessions((current) =>
-          current.filter((s) => s.session_id !== chat.sessionId),
-        );
-        setSelectedRemoteSessionIds((current) =>
-          current.filter((id) => id !== chat.sessionId),
-        );
-        // Deleting the chat on screen must not leave the pane on a dead id.
-        if (chat.sessionId === selectedSessionId) {
-          void startNewChat("remote");
-        }
         try {
           await window.electronAPI.workspace.deleteMainSession(
             selectedWorkspaceId,
             chat.sessionId,
           );
+          setAllMainSessions((current) =>
+            current.filter((s) => s.session_id !== chat.sessionId),
+          );
+          setSelectedRemoteSessionIds((current) =>
+            current.filter((id) => id !== chat.sessionId),
+          );
+          if (chat.sessionId === selectedSessionId) {
+            void startNewChat("local");
+          }
         } catch {
-          // Best-effort; the next list refresh reconciles on failure.
+          toast.error("Could not delete the remote chat.");
         }
       })();
     },
@@ -413,10 +416,10 @@ function SidebarExpanded() {
               onDeleteChat={deleteRemoteChat}
               chats={remoteChats}
             />
-            {isPersonal ? <SidebarMiraAppsSection /> : null}
+            {isPersonal ? <SidebarInstalledAppsSection /> : null}
             <SidebarPinnedSection />
             <SidebarPersonalDivider />
-            <SidebarSessionsSection />
+            <SidebarSessionsSection runningSessionIds={runningSessionIds} />
           </>
         ) : (
           <SidebarEmployeeMode />
@@ -430,6 +433,9 @@ function SidebarExpanded() {
         onProfileDeleted={remoteSsh.clearBindingForProfile}
         onConnected={(session, secretPersisted) => {
           remoteSsh.onConnected(session, secretPersisted);
+          if (remoteSsh.binding?.profileKey === session.profileId && remoteSsh.binding.workspacePath) {
+            void startNewChat("remote");
+          }
         }}
       />
       {remoteSsh.session && !remoteSsh.workspacePath ? (
@@ -1381,14 +1387,17 @@ function useRunningSessionIds(workspaceId: string | null): Set<string> {
   return runningIds;
 }
 
-function SidebarSessionsSection() {
+function SidebarSessionsSection({
+  runningSessionIds,
+}: {
+  runningSessionIds: Set<string>;
+}) {
   const { t } = useI18n();
   const { selectedWorkspaceId } = useWorkspaceSelection();
   const { sessions, setSessions } = useWorkspaceMainSessions(
     selectedWorkspaceId || null,
   );
   const { projects } = useWorkspaceProjects(selectedWorkspaceId || null);
-  const runningSessionIds = useRunningSessionIds(selectedWorkspaceId || null);
   const setProjectView = useSetAtom(projectViewAtom);
   const setWorkspaceOverlay = useSetAtom(workspaceOverlayAtom);
   const [renameTarget, setRenameTarget] = useState<{
@@ -1453,7 +1462,7 @@ function SidebarSessionsSection() {
       // Deleting the chat you're looking at would leave the pane on a dead
       // session — drop into a fresh New-chat draft instead.
       if (sessionId === activeSessionId) {
-        void startNewChat();
+        void startNewChat("local");
       }
       try {
         await window.electronAPI.workspace.deleteMainSession(
@@ -1477,11 +1486,12 @@ function SidebarSessionsSection() {
   // among local chats — otherwise the same session appears twice, and in a
   // place where its remote cwd is not visible.
   const remoteSessionIdsForList = useAtomValue(remoteSshSessionIdsAtom);
+  const remoteSessionOrigins = useAtomValue(remoteSshSessionOriginsAtom);
   const { generalSessions, sessionsByProject, scheduledSessions } = useMemo(() => {
     const general: MainSessionRecordPayload[] = [];
     const scheduled: MainSessionRecordPayload[] = [];
     const byProject = new Map<string, MainSessionRecordPayload[]>();
-    const remoteIds = new Set(remoteSessionIdsForList);
+    const remoteIds = new Set([...remoteSessionIdsForList, ...Object.keys(remoteSessionOrigins)]);
     for (const session of sessions) {
       if (remoteIds.has(session.session_id)) continue;
       if (session.archived_at) continue;
@@ -1515,7 +1525,7 @@ function SidebarSessionsSection() {
       sessionsByProject: byProject,
       scheduledSessions: scheduled,
     };
-  }, [sessions, remoteSessionIdsForList]);
+  }, [sessions, remoteSessionIdsForList, remoteSessionOrigins]);
 
   const handleRequestDelete = useCallback(
     (s: MainSessionRecordPayload) => {
@@ -1569,7 +1579,7 @@ function SidebarSessionsSection() {
         // Always present, so no disclosure arrow: it would promise a collapse
         // the user does not expect on the default list.
         collapsible={false}
-        onNewChat={() => void startNewChat()}
+        onNewChat={() => void startNewChat("local")}
         onRequestDelete={handleRequestDelete}
         onRequestRename={handleRequestRename}
         runningSessionIds={runningSessionIds}
@@ -1807,38 +1817,13 @@ const SessionRow = memo(function SessionRow({
   const label = session.title?.trim() || "Untitled session";
 
   return (
-    <div
-      className={cn(
-        "group/session relative flex h-7 items-center rounded-md text-sm transition-colors",
-        selected
-          ? "bg-foreground/[0.07] text-foreground"
-          : "text-foreground hover:bg-foreground/4",
-      )}
+    <SidebarConversationRow
+      onOpen={() => void handleOpen()}
+      running={running}
+      selected={selected}
+      title={label}
+      unread={unread}
     >
-      <button
-        className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pr-7 pl-2 text-left"
-        onClick={() => void handleOpen()}
-        title={label}
-        type="button"
-      >
-        <span
-          aria-hidden
-          className={cn(
-            "size-2 shrink-0 rounded-full",
-            // A solid blue dot marks a session with new activity you haven't
-            // looked at yet (completed but not viewed); hollow means seen/idle.
-            unread ? "bg-blue-500" : "border border-muted-foreground/40",
-          )}
-          title={unread ? "New activity" : undefined}
-        />
-        <span className="flex-1 truncate">{label}</span>
-      </button>
-      {running ? (
-        <Loader2
-          aria-label="Working"
-          className="pointer-events-none absolute top-1/2 right-2 size-3 -translate-y-1/2 animate-spin text-muted-foreground transition-opacity group-hover/session:opacity-0"
-        />
-      ) : null}
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
@@ -1874,7 +1859,7 @@ const SessionRow = memo(function SessionRow({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-    </div>
+    </SidebarConversationRow>
   );
 });
 
@@ -2023,13 +2008,10 @@ function SidebarMiraAppRow({
   );
 }
 
-function SidebarMiraAppsSection() {
+function SidebarInstalledAppsSection() {
   const openMiraApp = useOpenMiraApp();
   const openMiraAppDraftChat = useOpenMiraAppDraftChat();
   const { installed, refresh, uninstall } = useMiraAppCatalog();
-  const setProjectView = useSetAtom(projectViewAtom);
-  const setWorkspaceOverlay = useSetAtom(workspaceOverlayAtom);
-  const setCustomizeTab = useSetAtom(customizeTabAtom);
   // The MiraApp currently occupying the center pane — used to highlight its
   // sidebar row, mirroring how a selected session is marked (see SessionRow).
   const activeWebAppSurface = useAtomValue(activeWebAppSurfaceAtom);
@@ -2037,14 +2019,6 @@ function SidebarMiraAppsSection() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
-
-  // The MiraApps section entry point → Customize's Apps tab, where local apps and
-  // available provider connections are managed.
-  const openInstalledApps = () => {
-    setProjectView(null);
-    setCustomizeTab("apps");
-    setWorkspaceOverlay("customize");
-  };
 
   const handleRequestUninstall = useCallback(
     (app: { holaAppId: string; title: string }) => {
@@ -2069,31 +2043,8 @@ function SidebarMiraAppsSection() {
     (app) => !app.teamNative && appKind(app) !== "connection",
   );
 
-  // Always render the section (header + Store entry point) so the marketplace stays
-  // reachable even when the catalogue is empty — `catalog` and `installed` may both be
-  // empty (nothing installed yet, or the catalogue still loading / unavailable).
-
-  return (
-    <div className="mt-3 mb-2 flex flex-col gap-0.5 px-2">
-      <div className="group flex items-center justify-between px-2 py-0.5">
-        <button
-          className="font-medium text-muted-foreground text-xs transition-colors hover:text-foreground"
-          onClick={openInstalledApps}
-          title="Manage installed apps"
-          type="button"
-        >
-          MiraApps
-        </button>
-        <button
-          aria-label="Manage apps"
-          className="grid size-5 place-items-center rounded text-muted-foreground opacity-0 transition-[color,opacity] duration-snappy ease-out-expo hover:bg-foreground/6 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 motion-reduce:transition-none"
-          onClick={openInstalledApps}
-          title="Manage apps"
-          type="button"
-        >
-          <GridFilled className="size-3" />
-        </button>
-      </div>
+  return storeApps.length > 0 ? (
+    <div className="mt-1 mb-1 flex flex-col gap-0.5 px-2">
       {storeApps.map((app) => (
         <SidebarMiraAppRow
           holaAppId={app.holaAppId}
@@ -2119,17 +2070,8 @@ function SidebarMiraAppsSection() {
           title={app.title}
         />
       ))}
-      {storeApps.length === 0 ? (
-        <button
-          className="px-2 py-1 text-left text-muted-foreground text-xs transition-colors hover:text-foreground"
-          onClick={openInstalledApps}
-          type="button"
-        >
-          Browse apps to install…
-        </button>
-      ) : null}
     </div>
-  );
+  ) : null;
 }
 
 function SidebarPinnedSection() {

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const source = readFileSync(path.join(here, "index.tsx"), "utf-8");
+const source = readFileSync(path.join(here, "index.tsx"), "utf-8").replace(/\r\n/g, "\n");
 
 /**
  * STRUCTURAL guard, in a `.test.ts` deliberately: `src/**` + `/*.test.mjs` is
@@ -49,7 +49,7 @@ test("the completion path names the turn it is waiting for", () => {
   // Which requires the commit to hand back an id rather than a bare boolean.
   assert.match(
     source,
-    /function commitLiveAssistantMessage\(options\?: \{[\s\S]*?\}\): string \| null \{/,
+    /function commitLiveAssistantMessage\(\): string \| null \{/,
   );
 });
 

@@ -18,7 +18,7 @@ const mainSourcePath = path.join(__dirname, "main.ts");
  */
 
 test("the pre-window state loads cannot abort the ready chain", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
 
   // Each of these can throw on a read-only/full userData dir or a corrupt or
   // locked SQLite file, and none is needed to show a window.
@@ -45,7 +45,7 @@ test("the pre-window state loads cannot abort the ready chain", async () => {
 });
 
 test("the ready chain has a terminal catch", async () => {
-  const source = await readFile(mainSourcePath, "utf8");
+  const source = (await readFile(mainSourcePath, "utf8")).replace(/\r\n/g, "\n");
 
   const index = source.indexOf("app.whenReady().then(async () => {");
   assert.notEqual(index, -1, "the main ready chain was not found");

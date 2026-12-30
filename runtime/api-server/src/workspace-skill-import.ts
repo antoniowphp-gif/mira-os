@@ -26,13 +26,12 @@ import {
  * `name` is aligned to the installed skill id. Unknown fields are preserved.
  */
 
-const MAX_SKILL_BYTES = 100 * 1024 * 1024;
-const MAX_FILES = 5000;
+const MAX_SKILL_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB
+const MAX_FILES = 10000;
 const GITHUB_SOURCE_FILE = ".miraos-source.json";
-// Uploads ride base64-encoded inside the remote-api body. The /rpc route gets
-// a dedicated 80 MB body limit in app.ts so a 50 MB skill archive (~67 MB as
-// base64 plus JSON envelope) still fits.
-const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+// Uploads are base64-encoded through the remote API. The 3 GB JSON body
+// limit allows a 2 GB archive plus its encoded representation and envelope.
+const MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024;
 
 export class SkillImportError extends Error {
   readonly statusCode: number;
@@ -720,30 +719,57 @@ export async function importSkillFromGithub(params: {
   ref?: string;
   skillPath?: string;
   includeContent?: boolean;
-}): Promise<SkillImportResult> {
+}): Promise<SkillImportResult[]> {
   const ref = parseGithubSkillRef(params.url, params.ref);
   const buffer = await mapGithubImportErrorAsync(() => downloadGithubRepositoryArchive(ref));
-  const { skillSrc, skillPath, repoSkillCount, cleanup } = await extractSkillFolder(
-    buffer,
-    ref,
-    params.skillPath,
-  );
+  const extracted = await mapGithubImportErrorAsync(() => extractGithubRepositoryArchive(buffer, ref));
   try {
-    const raw = fs.readFileSync(path.join(skillSrc, "SKILL.md"), "utf8");
-    const skillName = parseSkillMarkdown(raw).name || path.basename(skillSrc);
-    const skillId =
-      repoSkillCount === 1 ? repoSkillId(ref.repo) : slugifySkillId(skillName);
-    const sourceId = mapGithubImportError(() => canonicalGithubSourceId(ref, skillPath));
-    return installSkillFolder({
-      workspaceDir: params.workspaceDir,
-      skillSrc,
-      sourceUrl: params.url.trim(),
-      ref: ref.ref,
-      includeContent: params.includeContent,
-      skillId,
-      sourceId,
-    });
+    const repoRoot = extracted.repoRoot;
+    let skillDirs: string[];
+    if (params.skillPath) {
+      // Specific skill path requested - find that one
+      const resolved = path.resolve(repoRoot, ...params.skillPath.split("/").filter(Boolean));
+      if (resolved !== repoRoot && !resolved.startsWith(`${repoRoot}${path.sep}`)) {
+        throw new SkillImportError(400, "selected skill path escapes the repository");
+      }
+      if (!fs.existsSync(path.join(resolved, "SKILL.md"))) {
+        throw new SkillImportError(404, `no SKILL.md found at "${params.skillPath}"`);
+      }
+      skillDirs = [resolved];
+    } else {
+      // No specific path - find ALL skill dirs in the repo
+      skillDirs = findAllSkillDirs(repoRoot);
+      if (skillDirs.length === 0) {
+        throw new SkillImportError(404, "no SKILL.md found; point the URL at the skill folder");
+      }
+    }
+
+    // Install each skill
+    const results: SkillImportResult[] = [];
+    for (const skillSrc of skillDirs) {
+      const raw = fs.readFileSync(path.join(skillSrc, "SKILL.md"), "utf8");
+      const skillName = parseSkillMarkdown(raw).name || path.basename(skillSrc);
+      const skillPath = path.relative(repoRoot, skillSrc).split(path.sep).join("/");
+      // An explicit skillPath means the user picked one candidate folder —
+      // name the install after the skill itself, not the whole repo.
+      const skillId =
+        params.skillPath || skillDirs.length > 1
+          ? slugifySkillId(skillName)
+          : repoSkillId(ref.repo);
+      const sourceId = mapGithubImportError(() => canonicalGithubSourceId(ref, skillPath));
+      const result = installSkillFolder({
+        workspaceDir: params.workspaceDir,
+        skillSrc,
+        sourceUrl: params.url.trim(),
+        ref: ref.ref,
+        includeContent: params.includeContent,
+        skillId,
+        sourceId,
+      });
+      results.push(result);
+    }
+    return results;
   } finally {
-    cleanup();
+    extracted.cleanup();
   }
 }

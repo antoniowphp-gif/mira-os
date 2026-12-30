@@ -1,5 +1,6 @@
 import { HarnessAvatar } from "@/components/harness/HarnessAvatar";
 import {
+  harnessDisplayName,
   harnessLoginHint,
   isBetaHarness,
 } from "@/components/harness/harnessMeta";
@@ -180,7 +181,7 @@ function AgentRow({
             entry.available ? "text-foreground" : "text-muted-foreground",
           )}
         >
-          {entry.display_name}
+          {harnessDisplayName(entry.id, entry.display_name)}
         </span>
         {isBetaHarness(entry.id) ? (
           <span className="shrink-0 text-xs font-medium uppercase tracking-wide text-amber-600 dark:text-amber-500">
@@ -243,7 +244,7 @@ function AgentDetailsMenu({
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label={`${entry.display_name} details`}
+            aria-label={`${harnessDisplayName(entry.id, entry.display_name)} details`}
             className="text-muted-foreground"
           />
         }
@@ -268,10 +269,10 @@ function AgentDetailsMenu({
                   }
                   className="font-medium text-foreground underline underline-offset-2 transition-colors hover:text-primary"
                 >
-                  {entry.display_name} CLI
+                  {harnessDisplayName(entry.id, entry.display_name)} CLI
                 </button>
               ) : (
-                `${entry.display_name} CLI`
+                `${harnessDisplayName(entry.id, entry.display_name)} CLI`
               )}
               , then re-detect.
             </span>
@@ -282,7 +283,10 @@ function AgentDetailsMenu({
           <div className="flex items-start gap-2 border-b border-border/60 px-3 py-2.5 text-xs leading-5 text-amber-700 dark:text-amber-400">
             <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
             <span className="wrap-break-word">
-              {harnessLoginHint(entry.id, entry.display_name)}
+              {harnessLoginHint(
+                entry.id,
+                harnessDisplayName(entry.id, entry.display_name),
+              )}
               {loginDetail ? (
                 <span className="mt-0.5 block text-amber-700/70 dark:text-amber-400/70">
                   Last check: {loginDetail}

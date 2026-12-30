@@ -58,7 +58,7 @@ test("desktop updater uses electron-updater and exposes install-now state", asyn
   ]);
 
   assert.match(source, /import \{[\s\S]*autoUpdater,[\s\S]*\} from "electron-updater";/);
-  assert.match(source, /const APP_UPDATE_SUPPORTED_PLATFORMS = new Set\(\["darwin", "win32"\]\);/);
+  assert.match(source, /const APP_UPDATE_SUPPORTED_PLATFORMS = new Set\(\["darwin", "win32", "linux"\]\);/);
   assert.match(source, /const GITHUB_RELEASES_REPO = "MiraOS-releases";/);
   assert.match(source, /const DEFAULT_APP_UPDATE_CHANNEL =/);
   assert.match(source, /function preferredAppUpdateChannel\(\): AppUpdateChannel \| null \{/);

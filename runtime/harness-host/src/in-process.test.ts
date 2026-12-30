@@ -182,14 +182,15 @@ test("a run that emits nothing trips the first-event watchdog", async () => {
   });
 
   assert.equal(result.sawEvent, false);
-  assert.match(result.stderr, /no events within 20ms/);
+  assert.match(result.stderr, /did not start the turn within 20ms/);
 });
 
 test("the watchdog does not fire once an event has arrived", async () => {
   const deps = withPi(async (request, deps) => {
-    deps.emitEvent?.(request, 1, "run_started", {});
+    deps.emitEvent?.(request, 1, "harness_starting", { phase: "session_setup" });
+    deps.emitEvent?.(request, 2, "run_started", {});
     await new Promise((r) => setTimeout(r, 60));
-    deps.emitEvent?.(request, 2, "run_completed", {});
+    deps.emitEvent?.(request, 3, "run_completed", {});
     return 0;
   });
 
@@ -202,6 +203,24 @@ test("the watchdog does not fire once an event has arrived", async () => {
 
   assert.equal(result.sawEvent, true);
   assert.equal(result.stderr, "", "a slow-but-alive run is not a timeout");
+});
+
+test("startup progress does not clear the watchdog before run_started", async () => {
+  const deps = withPi(async (request, deps) => {
+    deps.emitEvent?.(request, 1, "harness_starting", { phase: "session_setup" });
+    await new Promise((r) => setTimeout(r, 80));
+    return 0;
+  });
+
+  const result = await runPiInProcess({
+    requestPayload: REQUEST,
+    deps,
+    emitEvent: async () => {},
+    firstEventTimeoutMs: 20,
+  });
+
+  assert.equal(result.sawEvent, true);
+  assert.match(result.stderr, /did not start the turn within 20ms/);
 });
 
 test("first-event and first-token timings are reported for the TTFT line", async () => {

@@ -1,5 +1,6 @@
-import { useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { useCallback } from "react";
+import { toast } from "sonner";
 import {
   activeWebAppSurfaceAtom,
   chatPanelViewAtom,
@@ -10,13 +11,26 @@ import {
   selectedSessionIdAtom,
   workspaceOverlayAtom,
 } from "./state/ui";
-import { remoteSshNewChatDraftAtom } from "./state/remoteWorkspace";
+import {
+  remoteSshBindingAtom,
+  remoteSshNewChatDraftAtom,
+  remoteSshSessionAtom,
+  remoteSshSessionOriginsAtom,
+} from "./state/remoteWorkspace";
+import {
+  inferLastChatTarget,
+  lastChatTargetsAtom,
+  resolveNewChatTarget,
+  type LastChatTarget,
+  type NewChatTarget,
+} from "./state/newChatTarget";
 
-export type NewChatTarget = "local" | "remote";
+export type { NewChatTarget } from "./state/newChatTarget";
 
 /**
- * Opens a fresh chat as an unsaved draft. New chats are local unless a caller
- * explicitly starts one from the SSH host. ChatPane lazily creates and
+ * Opens a fresh chat as an unsaved draft. The default follows the last
+ * successfully started workspace chat. Callers can explicitly choose a root.
+ * ChatPane lazily creates and
  * activates the session on the first sent message, so abandoned clicks never
  * leave empty session rows behind.
  */
@@ -32,9 +46,37 @@ export function useStartNewChat(workspaceId: string | null): {
   const setSelectedSessionId = useSetAtom(selectedSessionIdAtom);
   const setSessionOpenRequest = useSetAtom(chatSessionOpenRequestAtom);
   const setRemoteSshNewChatDraft = useSetAtom(remoteSshNewChatDraftAtom);
+  const lastChatTargets = useAtomValue(lastChatTargetsAtom);
+  const remoteBinding = useAtomValue(remoteSshBindingAtom);
+  const remoteSession = useAtomValue(remoteSshSessionAtom);
+  const remoteOrigins = useAtomValue(remoteSshSessionOriginsAtom);
 
-  const startNewChat = useCallback(async (target: NewChatTarget = "local") => {
+  const startNewChat = useCallback(async (requestedTarget?: NewChatTarget) => {
     if (!workspaceId) return;
+    let last: LastChatTarget | undefined = lastChatTargets[workspaceId];
+    if (!requestedTarget && !last) {
+      try {
+        const result = await window.electronAPI.workspace.listMainSessions(workspaceId, null);
+        last = inferLastChatTarget(result.sessions ?? [], remoteBinding, remoteOrigins);
+      } catch (error) {
+        // History is only needed to choose the default destination. A failed
+        // lookup must not prevent a new local draft from opening; explicit SSH
+        // actions pass `requestedTarget: "remote"` and never enter this branch.
+        console.warn(
+          "Could not determine the last workspace chat; opening a local draft instead.",
+          error,
+        );
+      }
+    }
+    const target = requestedTarget ?? resolveNewChatTarget(
+      last,
+      remoteBinding,
+      remoteSession?.profileId ?? null,
+    );
+    if (!target) {
+      toast.error("Reconnect to the last remote workspace to start a new chat.");
+      return;
+    }
     setProjectView(null);
     setWorkspaceOverlay(null);
     // Leave any open MiraApp surface — a New chat isn't tied to an app, so this
@@ -54,6 +96,10 @@ export function useStartNewChat(workspaceId: string | null): {
     });
   }, [
     workspaceId,
+    lastChatTargets,
+    remoteBinding,
+    remoteSession,
+    remoteOrigins,
     setProjectView,
     setWorkspaceOverlay,
     setActiveWebAppSurface,

@@ -38,6 +38,7 @@ describe("remoteApiRouter.skills", () => {
       source_url: url,
       ref: "main",
       replaced: false,
+      skills: [],
     };
     const importGithub = vi.fn(async () => imported);
     const client = makeTestClient({ skills: { importGithub } });
@@ -58,6 +59,7 @@ describe("remoteApiRouter.skills", () => {
       source_url: url,
       ref: "release",
       replaced: false,
+      skills: [],
     };
     const importGithub = vi.fn(async () => imported);
     const client = makeTestClient({ skills: { importGithub } });

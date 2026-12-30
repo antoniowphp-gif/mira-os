@@ -121,11 +121,13 @@ import { wrapToolWithImageCap } from "./tool-image-cap.js";
 import { createPiSearchToolDefinition } from "./pi-search-tool.js";
 import {
   createRemoteToolOperations,
+  remoteAbsolutePath,
   type RemoteTransport,
   type RemoteWorkspaceTransport,
 } from "./remote-tool-operations.js";
 import { preflightRemoteWorkspace } from "./remote-ssh-transport.js";
 import { createRemoteSshTransport } from "./remote-transport-factory.js";
+import { RemoteAgentTransport } from "./remote-agent-transport.js";
 import { consolidateRuntimeToolFamilies } from "./consolidate-tool-family.js";
 import { installBenignStdioEpipeGuard } from "./stdio-epipe.js";
 import {
@@ -213,8 +215,12 @@ export function createPiWorkspaceTools(
   cwd: string,
   remoteOperations: ReturnType<typeof createRemoteToolOperations> | null = null,
 ) {
+  // Normalize a remote root before the SDK's tools resolve relative paths.
+  // On Linux/macOS, a Windows-looking SSH path otherwise becomes a local path
+  // such as `<repo>/C:\home\user`, which is then sent to the remote host.
+  const toolCwd = remoteOperations ? remoteAbsolutePath(cwd) : cwd;
   const codingTools = createCodingTools(
-    cwd,
+    toolCwd,
     remoteOperations
       ? {
           bash: { operations: remoteOperations.bash },
@@ -232,8 +238,8 @@ export function createPiWorkspaceTools(
     // these same remote operations, never local fs.
     return [
       ...codingTools,
-      createFindTool(cwd, { operations: remoteOperations.find }),
-      createLsTool(cwd, { operations: remoteOperations.ls }),
+      createFindTool(toolCwd, { operations: remoteOperations.find }),
+      createLsTool(toolCwd, { operations: remoteOperations.ls }),
     ];
   }
 
@@ -915,6 +921,16 @@ export async function buildPiPromptPayload(
   const instruction = quotedSkills.body.trim();
   if (instruction) {
     sections.push(instruction);
+  }
+
+  if (request.remote_ssh) {
+    sections.push([
+      "SSH workspace routing:",
+      `This run is connected to ${request.remote_ssh.username}@${request.remote_ssh.host}:${request.remote_ssh.port}; the project directory and coding tools are on that host.`,
+      "Use the supplied bash, read, write, edit, find, and ls tools for project commands and files. These tools operate over SSH.",
+      "Do not use a local terminal or local filesystem tool for this project. Background terminal_session tools are unavailable on SSH runs because they would start on the runtime machine.",
+      "For a long-running process, start it detached from the SSH bash tool with its output and process ID saved under the remote project, then inspect it with another SSH bash call.",
+    ].join("\n"));
   }
 
   const runtimeContextBlock = runtimeContextMessagesBlock(request);
@@ -3180,6 +3196,16 @@ export function filterPiToolDefinitionsForRequest<TTool extends { name: string }
   return tools.filter((tool) => toolEnabledForPiRequest(request, tool.name));
 }
 
+/** Hide local PTY sessions from a run whose project tools execute over SSH. */
+export function filterPiRuntimeToolDefinitionsForRequest<TTool extends { name: string }>(
+  request: Pick<HarnessHostPiRequest, "tools" | "remote_ssh">,
+  tools: readonly TTool[],
+): TTool[] {
+  return filterPiToolDefinitionsForRequest(request, tools).filter((tool) =>
+    !(request.remote_ssh && /^terminal_sessions?_/.test(tool.name.trim().toLowerCase())),
+  );
+}
+
 export function filterPiRuntimeToolDefinitionsForHost<TTool extends { name: string }>(
   tools: readonly TTool[],
 ): TTool[] {
@@ -3348,9 +3374,14 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
         ? timedSetup("web_search", () => resolvePiWebSearchToolDefinitions())
         : Promise.resolve([]),
     ]);
-  const runtimeTools = filterPiToolDefinitionsForRequest(
+  const runtimeTools = filterPiRuntimeToolDefinitionsForRequest(
     request,
     resolvedRuntimeTools,
+  ).filter((tool) =>
+    // Terminal sessions are owned by api-server's local PTY manager. Exposing
+    // them to an SSH run made the agent start commands on this machine even
+    // though its workspace and ordinary coding tools were remote.
+    !(request.remote_ssh && /^terminal_sessions?_/.test(tool.name.trim().toLowerCase())),
   );
   const runtimeToolsForHost = consolidateRuntimeToolFamilies(
     filterPiRuntimeToolDefinitionsForHost(runtimeTools),
@@ -3362,24 +3393,25 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
   // loadable; the boundary policy lists workspace_dir as an allowed
   // external dir for reads from the agent.
   // A remote request binds every coding tool to the SSH host. agentCwd is then
-  // a path ON THE HOST, and each tool's I/O primitives go through that
-  // connection — no tool may fall back to the local filesystem, or the agent
-  // would silently read and edit the wrong machine.
-  const remoteTransport = request.remote_ssh
-    ? createRemoteSshTransport({
-          host: request.remote_ssh.host,
-          port: request.remote_ssh.port,
-          username: request.remote_ssh.username,
-          ...(request.remote_ssh.password
-            ? { password: request.remote_ssh.password }
-            : {}),
-          ...(request.remote_ssh.private_key
-            ? { privateKey: request.remote_ssh.private_key }
-            : {}),
-          ...(request.remote_ssh.private_key_passphrase
-            ? { passphrase: request.remote_ssh.private_key_passphrase }
-            : {}),
-        })
+  // a path on that host, and each tool's I/O goes through this connection.
+  const remoteTransportMode = (process.env.MIRAOS_REMOTE_TRANSPORT ?? "").trim().toLowerCase();
+  const useSshTransport = ["ssh", "ssh2", "rust", "1", "true"].includes(remoteTransportMode);
+  const remoteOptions = request.remote_ssh
+    ? {
+        host: request.remote_ssh.host,
+        port: request.remote_ssh.port,
+        username: request.remote_ssh.username,
+        ...(request.remote_ssh.password ? { password: request.remote_ssh.password } : {}),
+        ...(request.remote_ssh.private_key ? { privateKey: request.remote_ssh.private_key } : {}),
+        ...(request.remote_ssh.private_key_passphrase
+          ? { passphrase: request.remote_ssh.private_key_passphrase }
+          : {}),
+      }
+    : null;
+  const remoteTransport: RemoteWorkspaceTransport | null = remoteOptions
+    ? useSshTransport
+      ? createRemoteSshTransport(remoteOptions)
+      : new RemoteAgentTransport(remoteOptions)
     : null;
   const remoteOperations = remoteTransport
     ? createRemoteToolOperations(remoteTransport)
@@ -4090,7 +4122,22 @@ function mapPiEvent(
         state.pendingRetryableFailure = null;
       }
       const terminalFailure = maybeMapAssistantTerminalFailure(event, sessionFile, state);
-      return terminalFailure == null ? [nativeEvent] : [nativeEvent, ...terminalFailure];
+      if (terminalFailure?.length || state.terminalState === "failed") {
+        return [nativeEvent, ...(terminalFailure ?? [])];
+      }
+      if (
+        event.type === "message_end" &&
+        settledMessage?.role === "assistant" &&
+        settledMessage.stopReason !== "error" &&
+        settledMessage.stopReason !== "aborted"
+      ) {
+        // A compact boundary for clients that do not subscribe to native events.
+        return [nativeEvent, {
+          event_type: "assistant_message_end",
+          payload: { source: "pi" },
+        }];
+      }
+      return [nativeEvent];
     }
     case "tool_execution_start": {
       state.toolArgsByCallId.set(event.toolCallId, jsonValue(event.args));
@@ -4323,6 +4370,13 @@ export async function runPi(request: HarnessHostPiRequest, deps: PiDeps = defaul
     return sequence;
   };
   const emitEvent = deps.emitEvent ?? emitRunnerEvent;
+
+  // Session setup can take a while while MCP and other resources are opened.
+  // Tell the parent and the chat UI that the harness is alive before awaiting
+  // that work; run_started still marks the point where the model turn begins.
+  emitEvent(request, nextSequence(), "harness_starting", {
+    phase: "session_setup",
+  });
 
   // createSession is the one heavy await before run_started (pi session + the
   // serial MCP/composio/runtime/browser tool setup). Time it so the TTFT

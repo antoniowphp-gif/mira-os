@@ -554,9 +554,9 @@ export class RuntimeQueueWorker implements QueueWorkerLike {
           (event) => event.eventType !== "run_claimed",
         );
         if (startedBeforeInterruption) {
-          // The interrupted attempt already emitted run_started/streaming
-          // events; clear them so the retry produces a clean event stream
-          // rather than duplicating sequence numbers on top of the old run.
+          // The interrupted attempt emitted bootstrap or streaming events;
+          // clear them so the retry produces a clean event stream rather than
+          // duplicating sequence numbers on top of the old run.
           this.#store.deleteOutputEventsForInput({
             workspaceId: record.workspaceId,
             sessionId: record.sessionId,
@@ -731,8 +731,15 @@ export class RuntimeQueueWorker implements QueueWorkerLike {
       // Real work was already committed for this turn — never replay it.
       return false;
     }
-    // A run that was only claimed (never started) is always safe to retry.
-    if (events.every((event) => event.eventType === "run_claimed")) {
+    // A run that has only claimed the input or begun harness session setup is
+    // safe to retry: run_started is the boundary where the model turn begins.
+    if (
+      events.every(
+        (event) =>
+          event.eventType === "run_claimed" ||
+          event.eventType === "harness_starting",
+      )
+    ) {
       return true;
     }
     // Cron/scheduled runs are fire-and-forget retries: when a runtime restart

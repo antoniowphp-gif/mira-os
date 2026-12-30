@@ -15,7 +15,7 @@ import {
 import { Check, ChevronDown, ChevronRight } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import { HarnessAvatar } from "./HarnessAvatar";
-import { isBetaHarness } from "./harnessMeta";
+import { harnessDisplayName, isBetaHarness } from "./harnessMeta";
 import {
   sortHarnessesByStatus,
   useHarnessReadiness,
@@ -69,7 +69,10 @@ export function HarnessPicker({
     if (isLoading && harnesses.length === 0) {
       return "Loading…";
     }
-    return harnesses.find((h) => h.id === value)?.display_name ?? value;
+    return harnessDisplayName(
+      value,
+      harnesses.find((h) => h.id === value)?.display_name,
+    );
   }, [harnesses, isLoading, value]);
 
   return (
@@ -139,7 +142,9 @@ export function HarnessPicker({
                   aligned. */}
               <HarnessAvatar harnessId={entry.id} size="md" />
               <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                <span className="truncate text-sm">{entry.display_name}</span>
+                <span className="truncate text-sm">
+                  {harnessDisplayName(entry.id, entry.display_name)}
+                </span>
                 {isBetaHarness(entry.id) ? (
                   <span className="shrink-0 rounded-sm border border-amber-500/30 bg-amber-500/10 px-1 text-[9px] font-medium text-amber-700 dark:text-amber-400">
                     Beta

@@ -11,7 +11,7 @@ const ARCHIVE = /\.(zip|skill)$/i;
 const MARKDOWN = /\.(md|markdown)$/i;
 // Mirrors MAX_UPLOAD_BYTES in the runtime — checked here too so an oversized
 // file fails instantly instead of after a base64 round trip.
-const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024;
 
 async function toBase64(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -69,7 +69,8 @@ export function SkillUploadDialog({
       return;
     }
     if (file.size > MAX_UPLOAD_BYTES) {
-      setError(`That file is over ${MAX_UPLOAD_BYTES / 1024 / 1024} MB.`);
+      const gb = (MAX_UPLOAD_BYTES / (1024 * 1024 * 1024)).toFixed(0);
+      setError(`That file is over ${gb} GB.`);
       return;
     }
     // A bare .md can be checked here; an archive's SKILL.md is only reachable

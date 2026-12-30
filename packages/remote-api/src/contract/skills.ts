@@ -49,6 +49,27 @@ const importGithubOutputSchema = z.object({
   source_url: z.string(),
   ref: z.string(),
   replaced: z.boolean(),
+  // Multi-skill repos (plugin/collection layout, e.g. skills/<name>/SKILL.md)
+  // install every discovered skill; this carries each one individually.
+  skills: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      description: z.string(),
+      content: z.string(),
+      granted_tools: z.array(z.string()),
+      files: z.array(
+        z.object({
+          path: z.string(),
+          size: z.number(),
+          executable: z.boolean(),
+        }),
+      ),
+      source_url: z.string(),
+      ref: z.string(),
+      replaced: z.boolean(),
+    }),
+  ),
 });
 
 const previewGithubOutputSchema = z.array(

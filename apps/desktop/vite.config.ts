@@ -37,6 +37,10 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    strictPort: true
+    strictPort: true,
+    watch: {
+      // Generated desktop bundles can be large and change during builds.
+      ignored: ["**/out/**"]
+    }
   }
 });

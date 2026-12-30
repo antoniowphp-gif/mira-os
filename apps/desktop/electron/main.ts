@@ -1,5 +1,6 @@
 // miraos-2026.616.1 bundle cycle: cdhash 1ee72b15 stuck in Apple notary; bump bytes to force fresh ticket.
 import { loadDesktopEnv } from "./desktopEnv";
+import { resolveChatRunWorkspace, type RemoteChatWorkspaceOrigin } from "./chat-run-workspace";
 import {
   API_ANYTHING_SERVER_ID,
   API_ANYTHING_TIMEOUT_MS,
@@ -453,7 +454,7 @@ const APP_THEMES = new Set([
   "vitesse-dark",
   "vitesse-light",
 ]);
-const DEFAULT_APP_THEME = "miraos-light";
+const DEFAULT_APP_THEME = "miraos-dark";
 const GITHUB_RELEASES_OWNER = "antoniowphp-gif";
 const GITHUB_RELEASES_REPO = "MiraOS-releases";
 const APP_UPDATE_CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
@@ -1386,7 +1387,7 @@ let authPopupCloseTimer: ReturnType<typeof setTimeout> | null = null;
 let statusItemTray: Tray | null = null;
 const unresponsiveDesktopWindows = new WeakSet<BrowserWindow>();
 let attachedAppSurfaceView: BrowserView | null = null;
-let currentTheme = "miraos-light";
+let currentTheme = "miraos-dark";
 let activeBrowserWorkspaceId = "";
 let activeBrowserSpaceId: BrowserSpaceId = "agent";
 let activeBrowserSessionId = "";
@@ -1476,15 +1477,19 @@ function remoteSshProfileService(): RemoteSshProfileStore {
 
 /**
  * Build the `remote_ssh` block for a run, or null when the conversation is
- * local.
+ * local. Resolve the exact profile and folder captured by the conversation;
+ * another connected SSH session must never take its place.
  *
  * A session is "remote" only when the renderer has BOTH a live connection and a
  * chosen working directory — a connection with no folder would give the agent an
  * undefined cwd, which is worse than running locally. Credentials are read from
  * the OS keychain here and forwarded for this request only.
  */
-async function resolveRemoteSshTargetForRun(): Promise<
+async function resolveRemoteSshTargetForRun(
+  expectedOrigin?: RemoteChatWorkspaceOrigin,
+): Promise<
   | {
+      profileKey: string;
       target: {
         host: string;
         port: number;
@@ -1498,9 +1503,16 @@ async function resolveRemoteSshTargetForRun(): Promise<
     }
   | null
 > {
+  const expectedProfileId = expectedOrigin?.profileKey.trim();
+  const remoteCwd = expectedOrigin?.workspacePath.trim();
+  if (!expectedProfileId || !remoteCwd || !remoteCwd.startsWith("/")) {
+    return null;
+  }
   const session = remoteSshSessions
     .listSessions()
-    .find((candidate) => candidate.state === "connected");
+    .find((candidate) =>
+      candidate.state === "connected" && candidate.profileId === expectedProfileId,
+    );
   if (!session) {
     return null;
   }
@@ -1510,17 +1522,12 @@ async function resolveRemoteSshTargetForRun(): Promise<
   if (!profile) {
     return null;
   }
-  // A connection with no chosen folder would leave the agent with an undefined
-  // cwd; running locally instead is wrong, so the turn is not bound at all.
-  const remoteCwd = (profile.defaultRemotePath ?? "").trim();
-  if (!remoteCwd) {
-    return null;
-  }
   const secrets = await remoteSshProfileService()
     .readSecret(profile.id)
     .catch(() => ({}) as { password?: string; privateKeyPassphrase?: string });
 
   return {
+    profileKey: profile.id,
     agentCwd: remoteCwd,
     target: {
       host: profile.host,
@@ -3244,39 +3251,39 @@ function isLightAppTheme(theme: string): boolean {
 function getPopupThemePalette(theme: string): PopupThemePalette {
   if (isLightAppTheme(theme)) {
     return {
-      fontFamily: '"IBM Plex Sans", "Aptos", "Segoe UI Variable", sans-serif',
-      text: "rgba(33, 38, 49, 0.94)",
-      textMuted: "rgba(96, 102, 114, 0.82)",
-      textSubtle: "rgba(120, 128, 142, 0.66)",
-      accent: "rgb(245, 132, 25)",
-      accentStrong: "rgb(214, 95, 18)",
-      border: "rgba(214, 220, 230, 0.7)",
-      borderSoft: "rgba(214, 220, 230, 0.38)",
-      hover: "rgba(245, 132, 25, 0.08)",
-      panelBg: "rgba(255, 255, 255, 0.98)",
-      panelBgAlt: "rgba(249, 250, 252, 0.98)",
-      controlBg: "rgba(248, 250, 253, 0.94)",
-      shadow: "0 10px 28px rgba(20, 28, 48, 0.10)",
-      emptyBg: "rgba(250, 250, 251, 0.92)",
-      error: "rgba(184, 67, 67, 0.94)",
+      fontFamily: '"Inter Variable", "Inter", "Segoe UI", sans-serif',
+      text: "rgba(27, 26, 23, 0.94)",
+      textMuted: "rgba(110, 107, 96, 0.86)",
+      textSubtle: "rgba(110, 107, 96, 0.66)",
+      accent: "rgb(63, 143, 105)",
+      accentStrong: "rgb(47, 116, 86)",
+      border: "rgba(217, 211, 195, 0.85)",
+      borderSoft: "rgba(217, 211, 195, 0.45)",
+      hover: "rgba(63, 143, 105, 0.08)",
+      panelBg: "rgba(250, 248, 242, 0.98)",
+      panelBgAlt: "rgba(242, 239, 230, 0.98)",
+      controlBg: "rgba(232, 227, 214, 0.94)",
+      shadow: "0 10px 28px rgba(27, 26, 23, 0.10)",
+      emptyBg: "rgba(232, 227, 214, 0.92)",
+      error: "rgba(180, 72, 63, 0.94)",
     };
   }
   return {
-    fontFamily: '"IBM Plex Sans", "Aptos", "Segoe UI Variable", sans-serif',
-    text: "rgba(232, 234, 238, 0.94)",
-    textMuted: "rgba(168, 174, 184, 0.84)",
-    textSubtle: "rgba(146, 152, 162, 0.66)",
-    accent: "rgb(245, 132, 25)",
-    accentStrong: "rgb(255, 158, 76)",
-    border: "rgba(255, 255, 255, 0.08)",
+    fontFamily: '"Inter Variable", "Inter", "Segoe UI", sans-serif',
+    text: "rgba(242, 239, 230, 0.94)",
+    textMuted: "rgba(165, 162, 148, 0.88)",
+    textSubtle: "rgba(144, 141, 127, 0.66)",
+    accent: "rgb(116, 195, 156)",
+    accentStrong: "rgb(147, 215, 180)",
+    border: "rgba(255, 255, 255, 0.085)",
     borderSoft: "rgba(255, 255, 255, 0.05)",
-    hover: "rgba(245, 132, 25, 0.10)",
-    panelBg: "rgba(24, 26, 30, 0.98)",
-    panelBgAlt: "rgba(20, 22, 26, 0.98)",
-    controlBg: "rgba(28, 30, 34, 0.94)",
-    shadow: "0 10px 28px rgba(0, 0, 0, 0.28)",
-    emptyBg: "rgba(28, 30, 34, 0.92)",
-    error: "rgba(255, 145, 145, 0.92)",
+    hover: "rgba(116, 195, 156, 0.10)",
+    panelBg: "rgba(23, 23, 20, 0.98)",
+    panelBgAlt: "rgba(18, 18, 16, 0.98)",
+    controlBg: "rgba(30, 30, 26, 0.94)",
+    shadow: "0 10px 28px rgba(0, 0, 0, 0.35)",
+    emptyBg: "rgba(30, 30, 26, 0.92)",
+    error: "rgba(224, 122, 114, 0.92)",
   };
 }
 
@@ -4421,6 +4428,7 @@ interface MiraOSQueueSessionInputPayload {
    * this machine.
    */
   remote_workspace_expected?: boolean;
+  remote_workspace_origin?: RemoteChatWorkspaceOrigin;
 }
 
 interface MiraOSPauseSessionRunPayload {
@@ -16918,7 +16926,11 @@ async function queueSessionInput(
   // A conversation bound to an SSH workspace must run its tools ON that host.
   // Credentials are read here (from the OS keychain) and travel with this one
   // request — they are never written into the runtime config on disk.
-  const remoteBinding = await resolveRemoteSshTargetForRun();
+  const remoteBinding = await resolveChatRunWorkspace(
+    payload.remote_workspace_expected,
+    payload.remote_workspace_origin,
+    resolveRemoteSshTargetForRun,
+  );
   // The renderer knows whether this conversation belongs to a host; if it does
   // but no connection is live (app restarted, link dropped), running locally
   // would silently edit THIS machine while the sidebar says otherwise. Fail with
@@ -26748,7 +26760,7 @@ function createMainWindow() {
     center: true,
     // Keep the native window fill opaque so the renderer's selected palette
     // is not composited with an OS material during the first paint.
-    backgroundColor: "#2B2A27",
+    backgroundColor: "#121210",
     autoHideMenuBar: true,
     icon: appIcon,
     ...platformOptions,
@@ -28604,10 +28616,32 @@ app.whenReady().then(async () => {
     await requireAuthClient().requestAuth();
   });
   handleTrustedIpc("auth:signOut", ["main", "auth-popup"], async () => {
-    localProfileService().signOut();
-    localProfile = null;
-    pendingAuthError = null;
-    emitAuthUserUpdated(null);
+    try {
+      if (authCookieHeader()) {
+        await requireAuthClient().signOut();
+      }
+    } finally {
+      try {
+        localProfileService().signOut();
+      } finally {
+        localProfile = null;
+        pendingAuthError = null;
+        try {
+          clearPersistedAuthCookie();
+          clearPlaintextAuthCache();
+          try {
+            await clearManagedMiraOSDefaultSelection("auth_sign_out");
+          } finally {
+            const runtimeConfig = await readRuntimeConfigFile();
+            if (runtimeConfigIsControlPlaneManaged(runtimeConfig)) {
+              await clearRuntimeBindingSecrets("auth_sign_out");
+            }
+          }
+        } finally {
+          emitAuthUserUpdated(null);
+        }
+      }
+    }
   });
   handleTrustedIpc(
     "auth:showPopup",

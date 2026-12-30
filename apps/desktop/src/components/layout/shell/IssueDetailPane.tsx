@@ -26,7 +26,8 @@ import {
 } from "@/components/ui/icons";
 import { AttachmentList } from "@/components/panes/ChatPane/AttachmentList";
 import { ConversationTurns } from "@/components/panes/ChatPane/ConversationTurns";
-import { SimpleMarkdown } from "@/components/marketplace/SimpleMarkdown";
+import { RunErrorNotice } from "@/components/panes/ChatPane/RunErrorNotice";
+import { resolveTraceStepOccurrence } from "@/components/panes/ChatPane/transcriptPresentation";
 import {
   appendAssistantExecutionSegment,
   appendAssistantOutputSegment,
@@ -269,6 +270,7 @@ export function IssueDetailPane({
   );
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [historyError, setHistoryError] = useState("");
+  const [runErrorMessage, setRunErrorMessage] = useState("");
   const [isHistoryLoading, setIsHistoryLoading] = useState(false);
   const [threadRefreshToken, setThreadRefreshToken] = useState(0);
   const [collapsedTraceByStepId, setCollapsedTraceByStepId] = useState<
@@ -312,13 +314,18 @@ export function IssueDetailPane({
   const [isReplySubmitting, setIsReplySubmitting] = useState(false);
   const [replyError, setReplyError] = useState("");
   const [instructionsOpen, setInstructionsOpen] = useState(false);
-  const [progressOpen, setProgressOpen] = useState(false);
+  const [progressOpen, setProgressOpen] = useState(true);
   const issueFileInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const replyTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [pendingComposerFocus, setPendingComposerFocus] = useAtom(
     pendingIssueComposerFocusAtom,
   );
+
+  useEffect(() => {
+    setRunErrorMessage("");
+    setProgressOpen(true);
+  }, [issueId, workspaceId]);
 
   // One-shot composer focus when the user opened this tab via "Reply" on a
   // blocked board card. Waits for the issue record to load so the textarea
@@ -469,6 +476,11 @@ export function IssueDetailPane({
       return;
     }
     flushLiveAssistantOutputSegment();
+    step = resolveTraceStepOccurrence(
+      liveAssistantSegmentsRef.current,
+      liveExecutionItemsRef.current,
+      step,
+    );
     const nextSegments = upsertAssistantExecutionTraceStep(
       liveAssistantSegmentsRef.current,
       step,
@@ -497,39 +509,6 @@ export function IssueDetailPane({
       finalizeExecutionTimelineTraceItems(
         liveExecutionItemsRef.current,
         status,
-      ),
-    );
-  }
-
-  function liveAssistantHasVisibleOutput() {
-    return (
-      Boolean(liveAssistantTextRef.current.trim()) ||
-      liveAssistantSegments.some(
-        (segment) =>
-          segment.kind === "output" && Boolean(segment.text.trim()),
-      )
-    );
-  }
-
-  function persistLiveFailureOutput(detail: string) {
-    if (!detail.trim()) {
-      return;
-    }
-    flushLiveExecutionSegment();
-    if (
-      liveAssistantTextRef.current.trim() ||
-      liveAssistantSegmentsRef.current.some(
-        (segment) =>
-          segment.kind === "output" && Boolean(segment.text.trim()),
-      )
-    ) {
-      return;
-    }
-    setLiveAssistantSegmentsState(
-      appendAssistantOutputSegment(
-        liveAssistantSegmentsRef.current,
-        detail,
-        "error",
       ),
     );
   }
@@ -858,7 +837,7 @@ export function IssueDetailPane({
         }
 
         if (payload.type === "error") {
-          setHistoryError(payload.error || "The issue run stream failed.");
+          setRunErrorMessage(payload.error || "The issue run stream failed.");
           setIsResponding(false);
           activeStreamIdRef.current = null;
           activeStreamInputIdRef.current = null;
@@ -875,8 +854,20 @@ export function IssueDetailPane({
         }
 
         if (eventType === "run_claimed" || eventType === "run_started") {
+          setRunErrorMessage("");
           setIsResponding(true);
           setLiveAgentStatus("Checking workspace context");
+        }
+
+        if (eventType === "auto_retry_start") {
+          cancelLiveAssistantFlush();
+          liveAssistantTextRef.current = "";
+          setLiveAssistantText("");
+          return;
+        }
+        if (eventType === "assistant_message_end") {
+          flushLiveAssistantOutputSegment();
+          return;
         }
 
         const phaseStep = phaseTraceStepFromEvent(
@@ -916,9 +907,7 @@ export function IssueDetailPane({
             return;
           }
           finalizeLiveTraceSteps("error");
-          if (!liveAssistantHasVisibleOutput()) {
-            persistLiveFailureOutput(runFailedDetail(eventPayload));
-          }
+          setRunErrorMessage(runFailedDetail(eventPayload));
           setIsResponding(false);
           setLiveAgentStatus("");
           activeStreamIdRef.current = null;
@@ -1000,12 +989,8 @@ export function IssueDetailPane({
               ? "error"
               : "completed",
         );
-        if (
-          status === "ERROR" &&
-          !liveAssistantHasVisibleOutput() &&
-          currentState?.last_error
-        ) {
-          persistLiveFailureOutput(runFailedDetail(currentState.last_error));
+        if (status === "ERROR" && currentState?.last_error) {
+          setRunErrorMessage(runFailedDetail(currentState.last_error));
         }
         setIsResponding(false);
         setLiveAgentStatus("");
@@ -1268,6 +1253,7 @@ export function IssueDetailPane({
           },
         ]);
         resetLiveTurn();
+        setRunErrorMessage("");
         setIsResponding(true);
         setLiveAgentStatus(
           runtimeStateStatus(queued.effective_state ?? queued.runtime_status) ===
@@ -1352,29 +1338,6 @@ export function IssueDetailPane({
   const isTaskRunning = Boolean(issue.active_subagent_id);
   const isTaskBlocked = issue.status === "blocked";
   const isTaskDone = issue.status === "done";
-  // Result = the agent's final answer, rendered in ONE place so it never
-  // "jumps": while running it's the live stream; once settled it's the last
-  // committed assistant message. Progress (the full trace) stays a
-  // collapsed-by-default disclosure, so the answer only visibly streams here.
-  const outputTextOfSegments = (
-    segments: ChatAssistantSegment[] | undefined,
-  ): string =>
-    (segments ?? [])
-      .filter((segment) => segment.kind === "output")
-      .map((segment) => (segment.kind === "output" ? segment.text : ""))
-      .join("\n\n")
-      .trim();
-  const lastCommittedAssistant = [...messages]
-    .reverse()
-    .find((message) => message.role === "assistant");
-  const settledResultText = lastCommittedAssistant
-    ? outputTextOfSegments(lastCommittedAssistant.segments) ||
-      lastCommittedAssistant.text.trim()
-    : "";
-  const liveResultText =
-    outputTextOfSegments(renderedLiveAssistantSegments) ||
-    (liveAssistantText || "").trim();
-  const taskResultText = isTaskRunning ? liveResultText : settledResultText;
   const taskNowActivity =
     (liveAgentStatus || "").trim() || (isResponding ? "Working…" : "");
   const taskStatusLabel = isTaskRunning
@@ -1542,35 +1505,6 @@ export function IssueDetailPane({
               </div>
             ) : null}
 
-            {isAgentTask && !isEditingDetails ? (
-              <section className="space-y-2.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wide text-foreground/40">
-                  Result
-                </div>
-                {taskResultText ? (
-                  <div className="rounded-xl border border-border bg-card px-4 py-3.5 text-[14px] leading-7 text-foreground/85">
-                    <SimpleMarkdown
-                      className="chat-markdown max-w-full text-foreground/85"
-                      onLinkClick={(url) => {
-                        void openUrlInBrowserTab(url, { dedupBy: "exact" });
-                      }}
-                    >
-                      {taskResultText}
-                    </SimpleMarkdown>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2.5 rounded-xl border border-dashed border-border bg-background/40 px-4 py-4 text-[13px] text-foreground/45">
-                    {isTaskRunning ? (
-                      <Loader2 className="size-4 shrink-0 animate-spin text-foreground/35" />
-                    ) : null}
-                    {isTaskRunning
-                      ? "The result will appear here when the task finishes."
-                      : "No result produced yet."}
-                  </div>
-                )}
-              </section>
-            ) : null}
-
             {isEditingDetails ? (
               <Textarea
                 value={draftDescription}
@@ -1688,6 +1622,9 @@ export function IssueDetailPane({
                   </Button>
                 </div>
               </div>
+            ) : null}
+            {runErrorMessage ? (
+              <RunErrorNotice text={runErrorMessage} onDismiss={() => setRunErrorMessage("")} />
             ) : null}
             <div className="space-y-4">
               {isAgentTask ? (

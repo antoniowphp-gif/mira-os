@@ -744,7 +744,7 @@ test("runtime queue worker recovers a stale claimed input from another worker be
   store.close();
 });
 
-test("runtime queue worker requeues a stale claimed input when execution never started", async () => {
+test("runtime queue worker requeues a stale input still in harness session setup", async () => {
   const root = makeTempDir("hb-runtime-queue-worker-stale-prestart-");
   const store = new RuntimeStateStore({
     dbPath: path.join(root, "runtime.db"),
@@ -773,6 +773,14 @@ test("runtime queue worker requeues a stale claimed input when execution never s
     sequence: 1,
     eventType: "run_claimed",
     payload: { instruction_preview: "stale" },
+  });
+  store.appendOutputEvent({
+    workspaceId: "workspace-1",
+    sessionId: "session-main",
+    inputId: stale.inputId,
+    sequence: 2,
+    eventType: "harness_starting",
+    payload: { phase: "session_setup" },
   });
   store.updateRuntimeState({
     workspaceId: "workspace-1",
