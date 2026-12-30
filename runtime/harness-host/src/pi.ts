@@ -926,11 +926,10 @@ export async function buildPiPromptPayload(
   if (request.remote_ssh) {
     sections.push([
       "SSH workspace routing:",
-  const remoteTransportMode = (process.env.MIRAOS_REMOTE_TRANSPORT ?? "").trim().toLowerCase();
-  const useSshTransport = ["ssh", "ssh2", "rust", "1", "true"].includes(remoteTransportMode);
-  const remoteTransport: RemoteWorkspaceTransport | null = request.remote_ssh
-    ? useSshTransport
-      ? createRemoteSshTransport({
+      `This run is connected to ${request.remote_ssh.username}@${request.remote_ssh.host}:${request.remote_ssh.port}; the project directory and coding tools are on that host.`,
+      "Use the supplied bash, read, write, edit, find, and ls tools for project commands and files. These tools operate over SSH.",
+      "Do not use a local terminal or local filesystem tool for this project. Background terminal_session tools are unavailable on SSH runs because they would start on the runtime machine.",
+      "For a long-running process, start it detached from the SSH bash tool with its output and process ID saved under the remote project, then inspect it with another SSH bash call.",
     ].join("\n"));
   }
 
@@ -3394,26 +3393,25 @@ async function defaultCreateSession(request: HarnessHostPiRequest): Promise<PiSe
   // loadable; the boundary policy lists workspace_dir as an allowed
   // external dir for reads from the agent.
   // A remote request binds every coding tool to the SSH host. agentCwd is then
-  // a path ON THE HOST, and each tool's I/O primitives go through that
-  // connection — no tool may fall back to the local filesystem, or the agent
-  // would silently read and edit the wrong machine.
-      "This conversation is connected to " + request.remote_ssh.username + "@" + request.remote_ssh.host + ":" + request.remote_ssh.port + ". Its project files and coding tools run on that SSH host.",
-      "Use the supplied bash, read, write, edit, find, and ls tools for project commands and files; they operate over SSH.",
-      "Do not use a local terminal or local filesystem tool for this project. Background terminal sessions are not available in SSH conversations because they would run on the local runtime machine.",
-      "For long-running work, start the process detached from the SSH bash tool and save its output and process ID under the remote project, then inspect it with another SSH bash call.",
-          host: request.remote_ssh.host,
-          port: request.remote_ssh.port,
-          username: request.remote_ssh.username,
-          ...(request.remote_ssh.password
-            ? { password: request.remote_ssh.password }
-            : {}),
-          ...(request.remote_ssh.private_key
-            ? { privateKey: request.remote_ssh.private_key }
-            : {}),
-          ...(request.remote_ssh.private_key_passphrase
-            ? { passphrase: request.remote_ssh.private_key_passphrase }
-            : {}),
-        })
+  // a path on that host, and each tool's I/O goes through this connection.
+  const remoteTransportMode = (process.env.MIRAOS_REMOTE_TRANSPORT ?? "").trim().toLowerCase();
+  const useSshTransport = ["ssh", "ssh2", "rust", "1", "true"].includes(remoteTransportMode);
+  const remoteOptions = request.remote_ssh
+    ? {
+        host: request.remote_ssh.host,
+        port: request.remote_ssh.port,
+        username: request.remote_ssh.username,
+        ...(request.remote_ssh.password ? { password: request.remote_ssh.password } : {}),
+        ...(request.remote_ssh.private_key ? { privateKey: request.remote_ssh.private_key } : {}),
+        ...(request.remote_ssh.private_key_passphrase
+          ? { passphrase: request.remote_ssh.private_key_passphrase }
+          : {}),
+      }
+    : null;
+  const remoteTransport: RemoteWorkspaceTransport | null = remoteOptions
+    ? useSshTransport
+      ? createRemoteSshTransport(remoteOptions)
+      : new RemoteAgentTransport(remoteOptions)
     : null;
   const remoteOperations = remoteTransport
     ? createRemoteToolOperations(remoteTransport)

@@ -291,6 +291,7 @@ const STREAM_IDLE_FALLBACK_MS = 250;
 // timer is unref'd and cleared at `ready` — it costs nothing after boot.
 const BOOT_WATCHDOG_INTERVAL_MS = 1_000;
 const DEFAULT_BODY_LIMIT_BYTES = 3 * 1024 * 1024 * 1024; // 3 GB JSON body — base64 of a 2 GB upload is about 2.7 GB. This is memory-buffered JSON; switch to multipart streaming if uploads exceed this ceiling.
+const REMOTE_API_BODY_LIMIT_BYTES = DEFAULT_BODY_LIMIT_BYTES;
 const DEFAULT_APP_SETUP_TIMEOUT_MS = 900_000;
 const DEFAULT_TERMINAL_COLS = 120;
 const DEFAULT_TERMINAL_ROWS = 36;

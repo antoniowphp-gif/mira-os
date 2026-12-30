@@ -11,7 +11,7 @@
 
 import { Client, type SFTPWrapper } from "ssh2";
 
-import type { RemoteWorkspaceTransport } from "./remote-tool-operations.js";
+import type { RemoteTransport } from "./remote-tool-operations.js";
 
 export interface SshTransportConfig {
   host: string;
