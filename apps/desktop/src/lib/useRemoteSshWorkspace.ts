@@ -12,6 +12,32 @@ import {
 } from "@/components/layout/shell/state/remoteWorkspace";
 
 /**
+ * Re-opening a saved profile is shared across every caller: this hook is mounted
+ * by the sidebar, the remote section and the composer at the same time, and
+ * three simultaneous reconnects used to open three sockets for the same host
+ * (only one of which the renderer could ever hold, leaving the other two live
+ * in main and invisible).
+ */
+const reconnectInFlight = new Map<string, Promise<RemoteSshSessionInfo>>();
+
+function reconnectRemoteProfileOnce(
+  profileId: string,
+): Promise<RemoteSshSessionInfo> {
+  const pending = reconnectInFlight.get(profileId);
+  if (pending) {
+    return pending;
+  }
+  const attempt = window.electronAPI.remoteSsh
+    .reconnect({ profileId })
+    .then((result) => result.session)
+    .finally(() => {
+      reconnectInFlight.delete(profileId);
+    });
+  reconnectInFlight.set(profileId, attempt);
+  return attempt;
+}
+
+/**
  * Renderer-side state for the single active SSH workspace.
  *
  * One session at a time on purpose: a chat is bound to one working directory, so
@@ -57,9 +83,18 @@ export function useRemoteSshWorkspace() {
         if (cancelled) {
           return;
         }
-        const connected = sessions.find(
-          (candidate) => candidate.state === "connected",
-        );
+        const bindingProfileId = binding?.profileKey?.trim() || null;
+        // Prefer the session this workspace is bound to. Adopting whatever
+        // connection happens to be live made the sidebar show one host while
+        // the binding (and its chats) pointed at another, and the next
+        // "New chat" was then refused as disconnected.
+        const connected = bindingProfileId
+          ? sessions.find(
+              (candidate) =>
+                candidate.state === "connected" &&
+                candidate.profileId === bindingProfileId,
+            )
+          : sessions.find((candidate) => candidate.state === "connected");
         if (connected) {
           setSession(connected);
           return;
@@ -75,11 +110,11 @@ export function useRemoteSshWorkspace() {
         reconnectedProfileRef.current = persistedProfileId;
         setConnecting(true);
         try {
-          const result = await window.electronAPI.remoteSsh.reconnect({
-            profileId: persistedProfileId,
-          });
+          const reconnected = await reconnectRemoteProfileOnce(
+            persistedProfileId,
+          );
           if (!cancelled) {
-            setSession(result.session);
+            setSession(reconnected);
             setError(null);
           }
         } catch (caught) {

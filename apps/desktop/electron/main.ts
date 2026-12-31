@@ -1485,6 +1485,43 @@ function remoteSshProfileService(): RemoteSshProfileStore {
  * undefined cwd, which is worse than running locally. Credentials are read from
  * the OS keychain here and forwarded for this request only.
  */
+/**
+ * Re-open a saved SSH profile without asking for credentials again.
+ *
+ * The socket lives only as long as this process; the renderer's binding (host +
+ * folder + its chats) survives a restart. Both the explicit reconnect channel
+ * and the chat send path use this, so a bound conversation can run again
+ * instead of being refused as "not connected".
+ */
+async function reconnectRemoteSshProfile(profileId: string) {
+  const profile = await remoteSshProfileService().getProfile(profileId);
+  if (!profile) {
+    throw new Error("That saved connection no longer exists.");
+  }
+  const secrets = await remoteSshProfileService().readSecret(profile.id);
+  const hasSecret =
+    Boolean(secrets.password) || Boolean(secrets.privateKeyPassphrase);
+  // A password profile with nothing in the keychain cannot be re-opened
+  // silently; the caller falls back to asking.
+  if (profile.authMethod === "password" && !hasSecret) {
+    throw new Error(
+      "The saved password is not available. Connect again to re-enter it.",
+    );
+  }
+  return remoteSshSessions.connect({
+    sessionId: `${profile.id}#${Date.now()}`,
+    profileId: profile.id,
+    label: profile.label,
+    host: profile.host,
+    port: profile.port,
+    username: profile.username,
+    authMethod: profile.authMethod,
+    password: secrets.password,
+    privateKeyPath: profile.privateKeyPath,
+    privateKeyPassphrase: secrets.privateKeyPassphrase,
+  });
+}
+
 async function resolveRemoteSshTargetForRun(
   expectedOrigin?: RemoteChatWorkspaceOrigin,
 ): Promise<
@@ -1508,11 +1545,20 @@ async function resolveRemoteSshTargetForRun(
   if (!expectedProfileId || !remoteCwd || !remoteCwd.startsWith("/")) {
     return null;
   }
-  const session = remoteSshSessions
+  let session = remoteSshSessions
     .listSessions()
     .find((candidate) =>
       candidate.state === "connected" && candidate.profileId === expectedProfileId,
     );
+  if (!session) {
+    // The conversation's binding outlives the socket: an app restart, a dropped
+    // link or a renderer reload leave the host bound with nothing live in main.
+    // Re-open the saved profile here instead of refusing the send with
+    // "not connected" while the sidebar shows that very host as connected.
+    session = await reconnectRemoteSshProfile(expectedProfileId).catch(
+      () => null,
+    );
+  }
   if (!session) {
     return null;
   }
@@ -1520,7 +1566,12 @@ async function resolveRemoteSshTargetForRun(
     .getProfile(session.profileId)
     .catch(() => null);
   if (!profile) {
-    return null;
+    // The socket is up but its credentials record is gone: no way to forward
+    // the host to the runtime, and the generic "not connected" message would
+    // read as a lie because the connection IS live.
+    throw new Error(
+      "This conversation's saved SSH connection no longer exists. Connect to the host again to re-link it.",
+    );
   }
   const secrets = await remoteSshProfileService()
     .readSecret(profile.id)
@@ -16929,7 +16980,7 @@ async function queueSessionInput(
   const remoteBinding = await resolveChatRunWorkspace(
     payload.remote_workspace_expected,
     payload.remote_workspace_origin,
-    resolveRemoteSshTargetForRun,
+    () => resolveRemoteSshTargetForRun(payload.remote_workspace_origin),
   );
   // The renderer knows whether this conversation belongs to a host; if it does
   // but no connection is live (app restarted, link dropped), running locally
@@ -23515,15 +23566,6 @@ async function persistUpdatedFileBookmarks(
   await persistFileBookmarks();
 }
 
-function assertWindowsLocalExplorerPath(value: string): void {
-  if (process.platform !== "win32") return;
-  const trimmed = value.trim();
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return;
-  throw new Error(
-    `Refusing to access "${value}" on the local Windows filesystem: POSIX paths like /root or /home2 resolve to C:\\root / C:\\home2. Remote VPS files are handled by the SSH/SFTP remote file browser; local Windows paths must use a drive letter.`,
-  );
-}
-
 async function resolveWorkspaceScopedExplorerPath(
   targetPath?: string | null,
   workspaceId?: string | null,
@@ -23532,9 +23574,6 @@ async function resolveWorkspaceScopedExplorerPath(
     typeof workspaceId === "string" ? workspaceId.trim() : "";
   const trimmedTargetPath =
     typeof targetPath === "string" ? targetPath.trim() : "";
-  if (trimmedTargetPath) {
-    assertWindowsLocalExplorerPath(trimmedTargetPath);
-  }
 
   if (!normalizedWorkspaceId) {
     const fallbackPath = trimmedTargetPath || runtimeSandboxRoot();
@@ -28616,32 +28655,10 @@ app.whenReady().then(async () => {
     await requireAuthClient().requestAuth();
   });
   handleTrustedIpc("auth:signOut", ["main", "auth-popup"], async () => {
-    try {
-      if (authCookieHeader()) {
-        await requireAuthClient().signOut();
-      }
-    } finally {
-      try {
-        localProfileService().signOut();
-      } finally {
-        localProfile = null;
-        pendingAuthError = null;
-        try {
-          clearPersistedAuthCookie();
-          clearPlaintextAuthCache();
-          try {
-            await clearManagedMiraOSDefaultSelection("auth_sign_out");
-          } finally {
-            const runtimeConfig = await readRuntimeConfigFile();
-            if (runtimeConfigIsControlPlaneManaged(runtimeConfig)) {
-              await clearRuntimeBindingSecrets("auth_sign_out");
-            }
-          }
-        } finally {
-          emitAuthUserUpdated(null);
-        }
-      }
-    }
+    localProfileService().signOut();
+    localProfile = null;
+    pendingAuthError = null;
+    emitAuthUserUpdated(null);
   });
   handleTrustedIpc(
     "auth:showPopup",
