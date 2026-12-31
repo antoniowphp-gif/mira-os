@@ -23566,6 +23566,15 @@ async function persistUpdatedFileBookmarks(
   await persistFileBookmarks();
 }
 
+function assertWindowsLocalExplorerPath(value: string): void {
+  if (process.platform !== "win32") return;
+  const trimmed = value.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return;
+  throw new Error(
+    `Refusing to access "${value}" on the local Windows filesystem: POSIX paths like /root or /home2 resolve to C:\\root / C:\\home2. Remote VPS files are handled by the SSH/SFTP remote file browser; local Windows paths must use a drive letter.`,
+  );
+}
+
 async function resolveWorkspaceScopedExplorerPath(
   targetPath?: string | null,
   workspaceId?: string | null,
@@ -23574,6 +23583,9 @@ async function resolveWorkspaceScopedExplorerPath(
     typeof workspaceId === "string" ? workspaceId.trim() : "";
   const trimmedTargetPath =
     typeof targetPath === "string" ? targetPath.trim() : "";
+  if (trimmedTargetPath) {
+    assertWindowsLocalExplorerPath(trimmedTargetPath);
+  }
 
   if (!normalizedWorkspaceId) {
     const fallbackPath = trimmedTargetPath || runtimeSandboxRoot();
@@ -28655,10 +28667,32 @@ app.whenReady().then(async () => {
     await requireAuthClient().requestAuth();
   });
   handleTrustedIpc("auth:signOut", ["main", "auth-popup"], async () => {
-    localProfileService().signOut();
-    localProfile = null;
-    pendingAuthError = null;
-    emitAuthUserUpdated(null);
+    try {
+      if (authCookieHeader()) {
+        await requireAuthClient().signOut();
+      }
+    } finally {
+      try {
+        localProfileService().signOut();
+      } finally {
+        localProfile = null;
+        pendingAuthError = null;
+        try {
+          clearPersistedAuthCookie();
+          clearPlaintextAuthCache();
+          try {
+            await clearManagedMiraOSDefaultSelection("auth_sign_out");
+          } finally {
+            const runtimeConfig = await readRuntimeConfigFile();
+            if (runtimeConfigIsControlPlaneManaged(runtimeConfig)) {
+              await clearRuntimeBindingSecrets("auth_sign_out");
+            }
+          }
+        } finally {
+          emitAuthUserUpdated(null);
+        }
+      }
+    }
   });
   handleTrustedIpc(
     "auth:showPopup",
