@@ -325,7 +325,8 @@ test("a bound host reconnects on startup using the saved profile", async () => {
 
   // Binding survives a restart; the socket does not. Without the reconnect every
   // send was refused until credentials were re-entered.
-  assert.match(hook, /remoteSsh\.reconnect\(\{\s*\n\s*profileId: persistedProfileId,/);
+  assert.match(hook, /reconnectRemoteProfileOnce\(\s*\n\s*persistedProfileId,/);
+  assert.match(hook, /remoteSsh\s*\.reconnect\(\{\s*profileId\s*\}\)/);
   assert.match(hook, /reconnectedProfileRef/);
   // Once per profile, not on every binding mutation (chat ids append constantly).
   assert.match(hook, /binding\?\.profileKey\]\);/);
