@@ -1556,7 +1556,7 @@ async function resolveRemoteSshTargetForRun(
     // Re-open the saved profile here instead of refusing the send with
     // "not connected" while the sidebar shows that very host as connected.
     session = await reconnectRemoteSshProfile(expectedProfileId).catch(
-      () => null,
+      () => undefined,
     );
   }
   if (!session) {
